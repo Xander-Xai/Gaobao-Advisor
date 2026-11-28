@@ -97,16 +97,21 @@ manifest for file hash and full aggregate data-quality details.
 
 ### Candidate gold and human review
 
-145 consultation/security/runtime candidate cases were prepared privately:
-35 SQL, 20 RAG, 20 multi-turn, 20 edge/refusal, 30 security and 20 runtime.
-A separate 25-scope complex-research candidate set is partial-only and does
-not satisfy the existing research contract's positive/full-coverage split
-requirement. The 145-case v2 split is 100 development / 45 holdout (31%
-holdout), with 0 institution-entity leakage across splits. All 145 remain
-`PENDING`; **0 cases were human reviewed**. The one-off case generator source
-is not present in the persistent tree, so regenerating the oracle-labeled case
-content is not yet reproducible. These candidates are not formal gold and are
-excluded from quality denominators.
+The official private Round 1 review queue contains 60 business candidates:
+22 SQL, 13 policy RAG, 13 multi-turn and 12 edge/refusal. The split is 41
+development / 19 holdout, with exact-query and institution/corpus-source
+leakage checks passing. **0 cases have been human reviewed**; every candidate
+remains `PENDING` and is excluded from quality denominators.
+
+An exploratory 145-case expanded draft (35 SQL, 20 RAG, 20 multi-turn, 20
+edge/refusal, 30 security and 20 runtime) and a separate 25-scope
+complex-research draft remain private and unreviewed. They are not formal gold.
+All 25 research scopes are partial-only and cannot satisfy the current
+research contract's full-coverage positive cases. The initial oracle-labeled
+case-generation helper was not retained in the persistent tree; round-1
+selection/splitting is reproducible from the private draft, but regenerating
+all oracle facts from the source snapshot is not. Human review must happen
+before any expansion or quality score is treated as acceptance evidence.
 
 ### Agent, harness, security and system checks
 
