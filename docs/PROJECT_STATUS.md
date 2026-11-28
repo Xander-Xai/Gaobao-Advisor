@@ -127,6 +127,8 @@ before any expansion or quality score is treated as acceptance evidence.
 | Scripted Context A/B | 4/4 holdout and 4/4 development per arm | Observation bytes 15,613 → 12,211; tokens/model benefit `NOT_MEASURED` |
 | SQL/RAG serial vs parallel | P95 35.91 / 39.23 ms | Decision `HOLD`; no significance or production gain |
 | Private SQL-oracle/application comparison | 137 checks, 0 mismatches | Internal agreement only; no source correctness claim |
+| SiliconFlow tool-call compatibility probe | 1 synthetic tool call returned; 182 input / 123 output tokens | Capability smoke only; billing not reconciled and no business evaluation |
+| Synthetic decision-card model probe | 1 case blocked as `planner_failed`; usage unavailable | Not a pass; no admission or personal data sent |
 | Local synthetic SQLite Compose + browser consultation | API, frontend, Nginx health 200; synthetic disclaimer rendered | No real model; response was degraded/no-key |
 | Local full Java/MySQL/Redis/Worker Compose build | Blocked | Registry TLS timeout resolving Java runtime base image; exact-head CI full Compose E2E passed separately |
 | Locust | Not measured | Local Python namespace conflict prevents `zope.event` import |
@@ -147,21 +149,23 @@ and refuses scores below the available band. A private cross-check changed
 from 10 mismatches in 15 probes to 0. Regression tests also verify the fallback
 source track. The Deep Agents model-ID allowlist accepts one slash-qualified
 provider model ID such as `Qwen/Qwen3-8B`. PR #222 merged at
-`830cb23a83f0c76e4b80cb40f68943f5015d6914`; provider tool-call compatibility
-has not been verified.
+`830cb23a83f0c76e4b80cb40f68943f5015d6914`. One SiliconFlow tool-call
+compatibility probe succeeded on synthetic content, but no business-task model
+evaluation or real-data inference was completed.
 
-No real provider call was made, provider usage/cost is `NOT_MEASURED`, the
-human-reviewed gold count is zero, full Compose is blocked, and no business UAT
-or production sign-off was performed. The verdict remains **HOLD**; none of
-these results closes E1–E4 or establishes `PRODUCTION_VALIDATED`.
+No real admissions rows or personal conversation data were sent to a provider.
+Provider billing/cost remains `NOT_MEASURED`; the human-reviewed gold count is
+zero, full local Compose is blocked, and no business UAT or production sign-off
+was performed. The verdict remains **HOLD**; none of these results closes E1–E4
+or establishes `PRODUCTION_VALIDATED`.
 
 ## External acceptance still pending
 
 | Acceptance | Status | Required evidence / owner dependency |
 |---|---|---|
-| E1: real provider experiment on frozen synthetic business cases | BLOCKED / NOT_MEASURED | Explicit provider/model authorization, operator-managed key and budget; complete runs, usage, failure denominator and independently checked results |
+| E1: real provider experiment on frozen synthetic business cases | BLOCKED / NOT_MEASURED | Use an operator-managed rotated key loaded from the private local env file; then run the bounded canary/development/holdout with complete usage, failure denominator and independent checks |
 | E2: Context / Skills / Memory comparison | BLOCKED / NOT_MEASURED | Same approved model/version, frozen independent cases, controlled single-variable arms, complete cost/latency/quality receipts and independent review |
-| E3: authorized real admissions data and independent gold | BLOCKED | Data rights and version manifest, independently prepared/reviewed gold, operator approval and protected data environment |
+| E3: authorized real admissions data and independent gold | BLOCKED | Owner authorized external transfer, but source rights remain independently unverified; needs source/license evidence, independent reviewed gold and protected evaluation environment |
 | E4: production-like deployment and UAT | BLOCKED | Authorized environment, privacy/security review, TLS/credential controls, backup/restore and failure recovery, actual user acceptance and operational sign-off |
 
 No production metrics, real admissions accuracy, model quality improvement,
