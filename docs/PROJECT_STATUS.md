@@ -100,8 +100,10 @@ manifest for file hash and full aggregate data-quality details.
 The official private Round 1 review queue contains 60 business candidates:
 22 SQL, 13 policy RAG, 13 multi-turn and 12 edge/refusal. The split is 41
 development / 19 holdout, with exact-query and institution/corpus-source
-leakage checks passing. **0 cases have been human reviewed**; every candidate
-remains `PENDING` and is excluded from quality denominators.
+leakage checks passing. The user explicitly confirmed completion of the Round 1
+case review; 60 cases are now `APPROVED` by owner chat attestation. The
+reviewer's independent identity is not separately verified, so this is not an
+independent E3 gold sign-off.
 
 An exploratory 145-case expanded draft (35 SQL, 20 RAG, 20 multi-turn, 20
 edge/refusal, 30 security and 20 runtime) and a separate 25-scope
@@ -128,7 +130,7 @@ before any expansion or quality score is treated as acceptance evidence.
 | SQL/RAG serial vs parallel | P95 35.91 / 39.23 ms | Decision `HOLD`; no significance or production gain |
 | Private SQL-oracle/application comparison | 137 checks, 0 mismatches | Internal agreement only; no source correctness claim |
 | SiliconFlow tool-call compatibility probe | 1 synthetic tool call returned; 182 input / 123 output tokens | Capability smoke only; billing not reconciled and no business evaluation |
-| Synthetic decision-card model probe | 1 case blocked as `planner_failed`; usage unavailable | Not a pass; no admission or personal data sent |
+| Synthetic decision-card model probe | 1 case blocked as `planner_failed`; usage unavailable | Not a pass; synthetic data only; no admission or personal data sent |
 | Local synthetic SQLite Compose + browser consultation | API, frontend, Nginx health 200; synthetic disclaimer rendered | No real model; response was degraded/no-key |
 | Local full Java/MySQL/Redis/Worker Compose build | Blocked | Registry TLS timeout resolving Java runtime base image; exact-head CI full Compose E2E passed separately |
 | Locust | Not measured | Local Python namespace conflict prevents `zope.event` import |
@@ -154,18 +156,21 @@ compatibility probe succeeded on synthetic content, but no business-task model
 evaluation or real-data inference was completed.
 
 No real admissions rows or personal conversation data were sent to a provider.
-Provider billing/cost remains `NOT_MEASURED`; the human-reviewed gold count is
-zero, full local Compose is blocked, and no business UAT or production sign-off
-was performed. The verdict remains **HOLD**; none of these results closes E1–E4
-or establishes `PRODUCTION_VALIDATED`.
+The user has authorized external evaluation use; source rights remain
+independently unverified. Provider billing/cost remains `NOT_MEASURED`; there
+has been no full business-task evaluation, full local Compose is blocked, and
+no business UAT or production sign-off was performed. A rotated provider key
+must be loaded from the private local env file before further calls. The
+verdict remains **HOLD**; none of these results closes E1–E4 or establishes
+`PRODUCTION_VALIDATED`.
 
 ## External acceptance still pending
 
 | Acceptance | Status | Required evidence / owner dependency |
 |---|---|---|
-| E1: real provider experiment on frozen synthetic business cases | BLOCKED / NOT_MEASURED | Use an operator-managed rotated key loaded from the private local env file; then run the bounded canary/development/holdout with complete usage, failure denominator and independent checks |
+| E1: real provider experiment on frozen synthetic business cases | BLOCKED / NOT_MEASURED | Load a rotated operator-managed key from the private env file; complete the frozen business run with usage, failure denominator and independent checks |
 | E2: Context / Skills / Memory comparison | BLOCKED / NOT_MEASURED | Same approved model/version, frozen independent cases, controlled single-variable arms, complete cost/latency/quality receipts and independent review |
-| E3: authorized real admissions data and independent gold | BLOCKED | Owner authorized external transfer, but source rights remain independently unverified; needs source/license evidence, independent reviewed gold and protected evaluation environment |
+| E3: authorized real admissions data and independent gold | BLOCKED | Owner authorized external transfer and owner-attested Round 1 review; source rights and independent reviewer identity remain unverified, with protected evaluation environment still required |
 | E4: production-like deployment and UAT | BLOCKED | Authorized environment, privacy/security review, TLS/credential controls, backup/restore and failure recovery, actual user acceptance and operational sign-off |
 
 No production metrics, real admissions accuracy, model quality improvement,
