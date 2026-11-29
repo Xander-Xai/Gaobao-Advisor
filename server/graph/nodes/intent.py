@@ -51,6 +51,23 @@ _KNOWLEDGE_KEYWORDS: list[str] = [
     "转专业",
     "专科",
     "高职",
+    # Explanatory phrasings that do not name a specific policy term. Without
+    # them a legitimate knowledge question is answered with a profile question
+    # instead of the corpus content.
+    "规划",
+    "怎么开始",
+    "有哪些建议",
+    "数据可信度",
+    "来源标注",
+    "速查表",
+    "术语",
+    "城市选择",
+    "新兴行业",
+    "深造",
+    "职业路径",
+    "教师路径",
+    "医生路径",
+    "资格类",
 ]
 
 

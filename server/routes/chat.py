@@ -86,7 +86,11 @@ _MANAGED_RESEARCH_PATTERNS = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
         r"(?:比较|对比).{0,36}(?:院校|学校|大学|专业|志愿|选校)",
-        r"(?:院校|学校|大学|专业).{0,24}(?:比较|对比|筛选|排序|规划|方案)",
+        # A selection verb needs an institution-selection noun. "大学生活规划" is
+        # a personal-planning question, not a multi-school research request, so
+        # the generic "大学" prefix plus "规划" must not trigger the route.
+        r"(?:院校|学校|专业|志愿).{0,24}(?:比较|对比|筛选|排序)",
+        r"(?:院校|选校).{0,24}(?:规划|方案)",
         r"(?:多校|多院校|多专业).{0,30}(?:研究|分析|比较|筛选|规划)",
         r"(?:志愿|选校|选专业).{0,16}(?:方案|规划|组合|约束|冲稳保)",
         r"\bcompare\b.{0,36}\b(?:schools?|universities|colleges|majors)\b",

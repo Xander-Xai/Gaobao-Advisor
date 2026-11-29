@@ -99,7 +99,15 @@ def test_managed_research_intent_detector_is_narrow(message):
 
 @pytest.mark.parametrize(
     "message",
-    ["河北考生600分物理类想学计算机", "请解释什么是平行志愿", "比较这两个分数的差距"],
+    [
+        "河北考生600分物理类想学计算机",
+        "请解释什么是平行志愿",
+        "比较这两个分数的差距",
+        # A personal-planning question must not be routed into the managed
+        # research form, otherwise the policy answer is never delivered.
+        "大学生活规划应该怎么开始？",
+        "大学生活规划建议有哪些？",
+    ],
 )
 def test_managed_research_intent_detector_keeps_simple_questions_on_chat(message):
     from server.routes.chat import requires_managed_admissions_research

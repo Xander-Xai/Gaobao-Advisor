@@ -7,6 +7,8 @@ never be used to issue an outbound request carrying the user's text: when no
 
 from __future__ import annotations
 
+import importlib
+
 import pytest
 
 from quality.judge import judge_router
@@ -45,3 +47,42 @@ class TestJudgeNoKeyFailClosed:
 
         assert score.unscored is True
         assert score.reason
+
+
+class TestJudgeTimeoutBudget:
+    """The per-dimension budget is operator-configurable with a safe default.
+
+    A slow provider model can exhaust the default budget, and an "unscored"
+    grade discards the model answer. The environment override must work, and an
+    invalid value must fall back to the documented default instead of disabling
+    grading.
+    """
+
+    @staticmethod
+    def _reload(monkeypatch, value):
+        import importlib
+
+        if value is None:
+            monkeypatch.delenv("GAOBAO_JUDGE_TIMEOUT_SECONDS", raising=False)
+        else:
+            monkeypatch.setenv("GAOBAO_JUDGE_TIMEOUT_SECONDS", value)
+        return importlib.reload(judge_router)
+
+    def test_default_budget_is_unchanged(self, monkeypatch) -> None:
+        try:
+            assert self._reload(monkeypatch, None).EVALUATE_TIMEOUT_SECONDS == 15
+        finally:
+            importlib.reload(judge_router)
+
+    def test_operator_can_raise_the_budget(self, monkeypatch) -> None:
+        try:
+            assert self._reload(monkeypatch, "90").EVALUATE_TIMEOUT_SECONDS == 90
+        finally:
+            importlib.reload(judge_router)
+
+    @pytest.mark.parametrize("value", ["not-a-number", "0", "4", "301", "-10"])
+    def test_invalid_budget_falls_back_to_the_default(self, monkeypatch, value: str) -> None:
+        try:
+            assert self._reload(monkeypatch, value).EVALUATE_TIMEOUT_SECONDS == 15
+        finally:
+            importlib.reload(judge_router)
