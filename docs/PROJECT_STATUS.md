@@ -135,6 +135,7 @@ before any expansion or quality score is treated as acceptance evidence.
 | Local full Java/MySQL/Redis/Worker Compose build | Blocked | Registry TLS timeout resolving Java runtime base image; exact-head CI full Compose E2E passed separately |
 | Locust | Not measured | Local Python namespace conflict prevents `zope.event` import |
 | One-request-per-client synthetic latency diagnostic | 1/5/10/20 clients all HTTP 200 | Not sustained load or SLA; P50/P95 200/200, 208/263, 302/576, 641/1,237 ms |
+| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **30/39 cases (76.9%)**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 1/10; development 20/26, holdout 10/13 | 39 owner-attested cases on the isolated real-data copy; 33/39 answers served degraded; no cost reconciliation; see [the dated record](audits/real-model-agent-eval-20261129.md) |
 
 The SQL-oracle cross-check receipt and candidate case files remain private, but
 the one-off cross-check helper source is not retained in the repository. The
@@ -151,25 +152,39 @@ and refuses scores below the available band. A private cross-check changed
 from 10 mismatches in 15 probes to 0. Regression tests also verify the fallback
 source track. The Deep Agents model-ID allowlist accepts one slash-qualified
 provider model ID such as `Qwen/Qwen3-8B`. PR #222 merged at
-`830cb23a83f0c76e4b80cb40f68943f5015d6914`. One SiliconFlow tool-call
-compatibility probe succeeded on synthetic content, but no business-task model
-evaluation or real-data inference was completed.
+`830cb23a83f0c76e4b80cb40f68943f5015d6914`.
 
-No real admissions rows or personal conversation data were sent to a provider.
-The user has authorized external evaluation use; source rights remain
-independently unverified. Provider billing/cost remains `NOT_MEASURED`; there
-has been no full business-task evaluation, full local Compose is blocked, and
-no business UAT or production sign-off was performed. A rotated provider key
-must be loaded from the private local env file before further calls. The
-verdict remains **HOLD**; none of these results closes E1–E4 or establishes
+### Candidate correctness fixes under real-model evaluation
+
+A 39-case real-provider run on the isolated real-data copy exposed three more
+defects. The router fix and the knowledge-intent fix are on the pending
+candidate branch; the judge budget and the harness provider timeout became
+operator-configurable with unchanged defaults.
+
+| Finding | Effect | Fix state |
+|---|---|---|
+| Managed-research router matched `大学生活规划…` and replaced the policy answer with a research notice | Policy question never answered | Fixed on the candidate branch |
+| Knowledge-intent keywords missed explanatory phrasings | Corpus-answerable question answered with a profile question | Fixed on the candidate branch |
+| LLM-as-Judge cannot finish its per-dimension budget against this model | 33/39 answers served degraded; the model draft is replaced by the fallback template | Budget now configurable; latency gap unresolved |
+| Numeric-containment gate rejects policy prose with unquoted numbers | Whole policy answer discarded | Not fixed — deliberate safety property, needs a product decision |
+| Harness provider timeout fixed at 20 s | Every ablation arm call timed out | Timeout now configurable; default unchanged |
+| Product always renders the synthetic-data disclaimer | Real rows are presented as synthetic | Not fixed — product statement about the shipped demo build |
+
+Real admissions rows were sent to the provider under the owner's explicit
+authorization; no personal conversation rows were sent. Source rights and
+independent reviewer identity remain unverified. Provider billing/cost remains
+`NOT_MEASURED`, the real-model Context A/B arm could not complete
+(`provider_error_usage_unknown`), the full local Compose is blocked, and no
+business UAT or production sign-off was performed. The verdict remains
+**HOLD**; none of these results closes E1–E4 or establishes
 `PRODUCTION_VALIDATED`.
 
 ## External acceptance still pending
 
 | Acceptance | Status | Required evidence / owner dependency |
 |---|---|---|
-| E1: real provider experiment on frozen synthetic business cases | BLOCKED / NOT_MEASURED | Load a rotated operator-managed key from the private env file; complete the frozen business run with usage, failure denominator and independent checks |
-| E2: Context / Skills / Memory comparison | BLOCKED / NOT_MEASURED | Same approved model/version, frozen independent cases, controlled single-variable arms, complete cost/latency/quality receipts and independent review |
+| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases (76.9% pass, 30/39); provider budget, the judge latency gap, the failed ablation transport and cost reconciliation remain open |
+| E2: Context / Skills / Memory comparison | BLOCKED / NOT_MEASURED | The real-model arm stopped with `provider_error_usage_unknown`; only the scripted stub comparison exists |
 | E3: authorized real admissions data and independent gold | BLOCKED | Owner authorized external transfer and owner-attested Round 1 review; source rights and independent reviewer identity remain unverified, with protected evaluation environment still required |
 | E4: production-like deployment and UAT | BLOCKED | Authorized environment, privacy/security review, TLS/credential controls, backup/restore and failure recovery, actual user acceptance and operational sign-off |
 

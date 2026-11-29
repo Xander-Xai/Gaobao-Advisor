@@ -9,6 +9,7 @@ import asyncio
 import json
 import logging
 import math
+import os
 from typing import Any
 
 from openai import AsyncOpenAI
@@ -19,8 +20,33 @@ from quality.judge.scorecard import DIMENSION_WEIGHTS, DimensionScore
 
 logger = logging.getLogger(__name__)
 
+
+def _judge_timeout_seconds() -> int:
+    """Read the per-dimension judge budget from the operator environment.
+
+    Invalid or out-of-range values fall back to the documented default so a
+    misconfigured environment cannot silently disable grading.
+    """
+    raw = os.getenv("GAOBAO_JUDGE_TIMEOUT_SECONDS", "").strip()
+    if not raw:
+        return 15
+    try:
+        value = int(raw)
+    except ValueError:
+        logger.warning("GAOBAO_JUDGE_TIMEOUT_SECONDS is not an integer; using the default budget")
+        return 15
+    if not 5 <= value <= 300:
+        logger.warning("GAOBAO_JUDGE_TIMEOUT_SECONDS must be between 5 and 300; using the default budget")
+        return 15
+    return value
+
+
 # ── 超时和重试常量 ──────────────────────────────────────────────────
-EVALUATE_TIMEOUT_SECONDS = 15
+# The per-dimension budget is operator-configurable because a slow provider
+# model can exceed the default and turn every graded answer into an
+# "unscored" result, which in turn discards the answer. The default is
+# unchanged; the environment override only raises or lowers the budget.
+EVALUATE_TIMEOUT_SECONDS = _judge_timeout_seconds()
 MAX_RETRIES = 1
 RETRY_DELAY_SECONDS = 1.0
 
