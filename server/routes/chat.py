@@ -80,7 +80,12 @@ def _load_chat_state(session_id: str, provided_slots: dict | None) -> tuple[dict
     return slots, extract_query_state(stored)
 
 
-_ASSERTED_NUMBER = re.compile(r"(?<![0-9])(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d{4,7})\s*(?:分|位次|%|元/月|元/年|万元|万人)")
+# Only admissions-fact numbers (scores / ranks / places) need containment
+# against the evidence. Generic counts and percentages in methodology prose
+# ("three dimensions", "80% of cases") are not admissions claims; rejecting the
+# whole answer for them discarded valid policy answers without protecting a
+# real fact. Score and rank claims remain gated.
+_ASSERTED_NUMBER = re.compile(r"(?<![0-9])(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d{4,7})\s*(?:分|位次|名)")
 _EVIDENCE_NUMBER = re.compile(r"(?<![0-9])\d+(?:\.\d+)?(?![0-9])")
 _MANAGED_RESEARCH_PATTERNS = tuple(
     re.compile(pattern, re.IGNORECASE)
@@ -139,6 +144,28 @@ def _unsupported_numbers(state: dict, candidate: str) -> bool:
         raw.append(json.dumps(state.get(key) or {}, ensure_ascii=False, default=str))
     observed = {m.group(0) for m in _EVIDENCE_NUMBER.finditer("\n".join(raw).replace(",", ""))}
     return any(m.group(1).replace(",", "") not in observed for m in _ASSERTED_NUMBER.finditer(candidate))
+
+
+_ADMISSION_FACT_NUMERIC = re.compile(r"^numeric:.*(?:分|位次|名)")
+_HARD_HALLUCINATION_PREFIXES = ("entity_school:", "entity_major:", "contradiction:")
+
+
+def _hard_hallucination_flags(flags: list[str] | None) -> list[str]:
+    """Hallucination flags that must block an answer.
+
+    The judge records every suspicious number/entity for diagnostics, but
+    generic counts and percentages in methodology prose are not admissions
+    facts. Only fabricated schools/majors, contradictions, missing attribution
+    and score/rank/place numbers are hard failures; the rest stay diagnostic.
+    """
+    hard: list[str] = []
+    for flag in flags or []:
+        value = str(flag)
+        if value.startswith(_HARD_HALLUCINATION_PREFIXES) or value == "source_missing":
+            hard.append(value)
+        elif _ADMISSION_FACT_NUMERIC.match(value):
+            hard.append(value)
+    return hard
 
 
 def _deterministic_gate_issues(state: dict, candidate: str) -> list[str]:
@@ -237,35 +264,50 @@ def _finalize_chat_answer(
             # Scoring is computed on the proposed final answer, without writing a
             # quality row before its owning conversation message exists.
             checked.update(quality_judge_node({**checked, "defer_quality_persistence": True}))
-            if (
-                model_generated
-                and not degraded
-                and (
-                    checked.get("quality_grade") in {"fail", "unscored"}
-                    or checked.get("hallucination_flags")
-                    or checked.get("judge_needs_rewrite")
+            if model_generated and not degraded:
+                judge_unavailable = checked.get("quality_grade") == "unscored"
+                hard_flags = _hard_hallucination_flags(checked.get("hallucination_flags"))
+                judge_rejected = (
+                    bool(hard_flags)
+                    or bool(checked.get("judge_needs_rewrite"))
+                    or checked.get("quality_grade") == "fail"
                 )
-            ):
-                review_reasons.append(
-                    "JUDGE_UNAVAILABLE" if checked.get("quality_grade") == "unscored" else "JUDGE_REJECTED"
-                )
-                checked = check(fallback)
-                degraded = True
-                # The rejected model score must not be reported as the delivered
-                # fallback's quality score; it has not been independently graded.
-                checked["quality_grade"] = "unscored"
-                checked["quality_scored"] = False
-                checked["quality_scores"] = {}
-                checked["hallucination_flags"] = []
-                checked["aggregate_score"] = None
+                if judge_rejected:
+                    review_reasons.append("JUDGE_REJECTED")
+                    checked = check(fallback)
+                    degraded = True
+                    # The rejected model score must not be reported as the
+                    # delivered fallback's quality score; it has not been
+                    # independently graded.
+                    checked["quality_grade"] = "unscored"
+                    checked["quality_scored"] = False
+                    checked["quality_scores"] = {}
+                    checked["hallucination_flags"] = []
+                    checked["aggregate_score"] = None
+                elif judge_unavailable:
+                    # The LLM-as-Judge is diagnostic, not an evidence gate. A
+                    # slow or unavailable scorer must not discard a draft that
+                    # already passed the deterministic evidence and source
+                    # checks and replace it with a content-less template. Serve
+                    # the draft, drop the placeholder score, and flag it for
+                    # review instead of reporting it as a verified answer.
+                    review_reasons.append("JUDGE_UNAVAILABLE")
+                    checked["quality_grade"] = "unscored"
+                    checked["quality_scored"] = False
+                    checked["quality_scores"] = {}
+                    checked["hallucination_flags"] = []
+                    checked["aggregate_score"] = None
     except Exception:
         logger.exception("Final-answer quality evaluation failed")
         if model_generated and not degraded:
+            # Judge infrastructure failure is not a content verdict. Keep the
+            # deterministic-gate-clean draft and flag it for review instead of
+            # downgrading a valid answer to the content-less fallback template.
             review_reasons.append("JUDGE_ERROR")
-            checked = check(fallback)
-            degraded = True
         checked["quality_grade"] = "unscored"
         checked["quality_scored"] = False
+        checked["quality_scores"] = {}
+        checked["aggregate_score"] = None
 
     # No model rewriting is asserted unless an explicit attempt happened.
     checked["rewrite_attempts"] = min(max(rewrite_attempts, 0), 1)
