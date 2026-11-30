@@ -59,6 +59,8 @@ _KNOWLEDGE_KEYWORDS: list[str] = [
     "有哪些建议",
     "数据可信度",
     "来源标注",
+    "标注来源",
+    "来源",
     "速查表",
     "术语",
     "城市选择",
@@ -68,6 +70,14 @@ _KNOWLEDGE_KEYWORDS: list[str] = [
     "教师路径",
     "医生路径",
     "资格类",
+    # Selection-method phrasings. A query such as "选专业时应该关注哪些课程
+    # 要求" is a method/知识 question, but it names neither a policy term nor
+    # a known scene keyword, so it used to fall through to a profile question.
+    "选专业",
+    "选科",
+    "课程要求",
+    "核心课程",
+    "课程",
 ]
 
 

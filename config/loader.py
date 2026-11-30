@@ -10,8 +10,11 @@ LLM 配置加载器 — 从 YAML 配置文件 + 环境变量合并生成最终�
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 def _load_yaml_simple(path: str) -> dict[str, Any]:
@@ -76,6 +79,38 @@ def _parse_yaml_value(value: str) -> Any:
     # 去除引号
     if (value.startswith('"') and value.endswith('"')) or (value.startswith("'") and value.endswith("'")):
         return value[1:-1]
+    return value
+
+
+# 默认草稿生成超时（秒）。与文档化的历史行为一致：120 秒。
+DEFAULT_LLM_TIMEOUT_SECONDS = 120.0
+MIN_LLM_TIMEOUT_SECONDS = 5.0
+MAX_LLM_TIMEOUT_SECONDS = 600.0
+
+
+def llm_timeout_seconds() -> float:
+    """读取草稿生成的超时预算（秒）。
+
+    默认值不变，仍为 120 秒。环境变量 `GAOBAO_LLM_TIMEOUT_SECONDS` 只允许
+    运维在部署时调整：慢速或自托管模型常常超过 120 秒，此时草稿会被丢弃
+    并退回确定性模板，而调用方看不到任何原因。非法取值回退到默认值，避免
+    因配置错误而关闭超时保护。
+    """
+    raw = os.getenv("GAOBAO_LLM_TIMEOUT_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_LLM_TIMEOUT_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        logger.warning("GAOBAO_LLM_TIMEOUT_SECONDS is not a number; using the default budget")
+        return DEFAULT_LLM_TIMEOUT_SECONDS
+    if not MIN_LLM_TIMEOUT_SECONDS <= value <= MAX_LLM_TIMEOUT_SECONDS:
+        logger.warning(
+            "GAOBAO_LLM_TIMEOUT_SECONDS must be between %s and %s; using the default budget",
+            MIN_LLM_TIMEOUT_SECONDS,
+            MAX_LLM_TIMEOUT_SECONDS,
+        )
+        return DEFAULT_LLM_TIMEOUT_SECONDS
     return value
 
 
@@ -149,4 +184,5 @@ def load_llm_config(config_path: str | None = None) -> dict[str, Any]:
         "max_tokens": max_tokens,
         "temperature": temperature,
         "enable_search": enable_search,
+        "timeout": llm_timeout_seconds(),
     }

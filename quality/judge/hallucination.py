@@ -73,6 +73,81 @@ class HallucinationDetector:
         re.compile(r"(?<![一-鿿])([一-鿿]{2,6}(?:工程|科学|技术|管理|经济|教育|医学|法学|文学|艺术|学))"),
     ]
 
+    # ── 通用措辞片段（不是具体专业名，不应触发实体幻觉） ─────────────
+    # The major pattern is intentionally broad, so prose such as "创新或管理"
+    # or "如部分新兴技术" is captured as a fake major. Those phrases are
+    # methodology wording, not entities, and flagging them discards otherwise
+    # correct answers. Reject captures that contain these generic fragments.
+    _MAJOR_GENERIC_FRAGMENTS: tuple[str, ...] = (
+        "或",
+        "如",
+        "例如",
+        "比如",
+        "部分",
+        "新兴",
+        "跨领域",
+        "这种",
+        "各类",
+        "相关",
+        "其他",
+        "整体",
+        "综合",
+        "长期",
+        "短期",
+        "基础",
+        "职业",
+        "岗位",
+        "领域",
+        "行业",
+        "能力",
+        "方向",
+        # Function words / verbs that prose surrounds a noun with. A real
+        # major name rarely contains them, and a false negative here is far
+        # cheaper than discarding a correct answer.
+        "的",
+        "和",
+        "与",
+        "及",
+        "等",
+        "以",
+        "需",
+        "应",
+        "该",
+        "要",
+        "关注",
+        "建议",
+        "考虑",
+        "选择",
+        "实际",
+        "决策",
+        "进行",
+        "提供",
+        "说明",
+        "分析",
+        "结合",
+        "通过",
+        "适合",
+        "是否",
+        "可以",
+        "根据",
+        "基于",
+        "用于",
+        "作为",
+        "帮助",
+        "支持",
+        "提升",
+        "了解",
+        "评估",
+        "判断",
+        "确认",
+        "使用",
+        "采用",
+        "优先",
+        "避免",
+        "重视",
+        "培养",
+    )
+
     # ── 来源引用模式 ────────────────────────────────────────────────
     _SOURCE_PATTERNS: list[re.Pattern[str]] = [
         re.compile(r"数据显示[，,]?\s*"),
@@ -203,6 +278,10 @@ class HallucinationDetector:
 
                 # 过滤过短的匹配（可能是误匹配）
                 if len(major) < 3:
+                    continue
+
+                # 过滤通用措辞片段（不是具体专业名）
+                if any(fragment in major for fragment in self._MAJOR_GENERIC_FRAGMENTS):
                     continue
 
                 if knowledge_text:

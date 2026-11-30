@@ -188,7 +188,13 @@ def test_judge_rejection_falls_back_and_discards_untrusted_score(monkeypatch):
     assert captured[0]["reply"] == final["reply"]
 
 
-def test_unscored_judge_never_certifies_model_candidate(monkeypatch):
+def test_unscored_judge_keeps_clean_draft_but_never_certifies_it(monkeypatch):
+    """An unavailable scorer must not turn a clean answer into a blank template.
+
+    The draft already passed the deterministic evidence gates. The judge is
+    diagnostic, so an unscored result is surfaced as a review flag and the
+    placeholder score is discarded, but the answer content is preserved.
+    """
     recorded = []
     monkeypatch.setattr(
         chat,
@@ -205,9 +211,101 @@ def test_unscored_judge_never_certifies_model_candidate(monkeypatch):
     )
     state = {"reply": "可信模板", "template_reply": "可信模板", "input_text": "问题", "trace": []}
     final, degraded = chat._finalize_chat_answer(state, "模型未知答案", model_generated=True)
-    assert degraded
+    assert not degraded
     assert final["review_reason_codes"] == ["JUDGE_UNAVAILABLE"]
-    assert "模型未知答案" not in recorded[0]
+    assert final["quality_grade"] == "unscored"
+    assert final["quality_scored"] is False
+    assert final["aggregate_score"] is None
+    assert "模型未知答案" in final["reply"]
+    assert "模型未知答案" in recorded[0]
+
+
+def test_unscored_judge_still_rejects_deterministic_hallucination(monkeypatch):
+    """A deterministic hallucination flag is a content verdict, not a scorer
+    outage, so the draft is still replaced by the conservative template."""
+    recorded = []
+    monkeypatch.setattr(
+        chat,
+        "quality_judge_node",
+        lambda state: {
+            "quality_grade": "unscored",
+            "quality_scored": False,
+            "hallucination_flags": ["entity_school:火星大学"],
+        },
+    )
+    monkeypatch.setattr(
+        chat,
+        "memory_node",
+        lambda state: (
+            recorded.append(state["reply"])
+            or {"trace": [*state.get("trace", []), {"node": "memory_update", "event": "persisted"}]}
+        ),
+    )
+    state = {"reply": "可信模板", "template_reply": "可信模板", "input_text": "问题", "trace": []}
+    final, degraded = chat._finalize_chat_answer(state, "模型未知答案", model_generated=True)
+    assert degraded
+    assert final["review_reason_codes"] == ["JUDGE_REJECTED"]
+    assert "模型未知答案" not in final["reply"]
+
+
+@pytest.mark.parametrize(
+    "flag",
+    ["entity_school_unverified:某某大学", "entity_major_unverified:某某工程"],
+)
+def test_unverified_entity_without_evidence_is_rejected(monkeypatch, flag: str):
+    """With no knowledge evidence, a named school/major is an unverified claim
+    and must fall back to the conservative template."""
+    recorded = []
+    monkeypatch.setattr(
+        chat,
+        "quality_judge_node",
+        lambda state: {
+            "quality_grade": "unscored",
+            "quality_scored": False,
+            "hallucination_flags": [flag],
+        },
+    )
+    monkeypatch.setattr(
+        chat,
+        "memory_node",
+        lambda state: (
+            recorded.append(state["reply"])
+            or {"trace": [*state.get("trace", []), {"node": "memory_update", "event": "persisted"}]}
+        ),
+    )
+    state = {"reply": "可信模板", "template_reply": "可信模板", "input_text": "问题", "trace": []}
+    final, degraded = chat._finalize_chat_answer(state, "模型给出某大学", model_generated=True)
+    assert degraded
+    assert final["review_reason_codes"] == ["JUDGE_REJECTED"]
+    assert "某大学" not in final["reply"]
+
+
+def test_generic_numeric_flag_is_diagnostic_not_a_rejection(monkeypatch):
+    """A generic percentage/count is not an admissions fact and must not
+    discard an otherwise clean methodology answer."""
+    recorded = []
+    monkeypatch.setattr(
+        chat,
+        "quality_judge_node",
+        lambda state: {
+            "quality_grade": "unscored",
+            "quality_scored": False,
+            "hallucination_flags": ["numeric:80%"],
+        },
+    )
+    monkeypatch.setattr(
+        chat,
+        "memory_node",
+        lambda state: (
+            recorded.append(state["reply"])
+            or {"trace": [*state.get("trace", []), {"node": "memory_update", "event": "persisted"}]}
+        ),
+    )
+    state = {"reply": "可信模板", "template_reply": "可信模板", "input_text": "问题", "trace": []}
+    final, degraded = chat._finalize_chat_answer(state, "模型解释内容", model_generated=True)
+    assert not degraded
+    assert final["review_reason_codes"] == ["JUDGE_UNAVAILABLE"]
+    assert "模型解释内容" in final["reply"]
 
 
 @pytest.mark.asyncio
