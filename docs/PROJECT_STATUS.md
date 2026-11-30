@@ -204,9 +204,10 @@ production sign-off. See the
 ### Final closeout pass, 2026-12-01 (local branch, not merged)
 
 Base: `master` = `0cd13a06129f4851355475d07fecc358a36e724a` (PR #228).
-Work was done on local branch `fix/policy-rag-closeout-20261201`; it is **not
-pushed or merged**, so the default-branch receipt still describes
-`0cd13a06`, not this branch.
+Work is committed locally as `242b022` on branch
+`fix/policy-rag-closeout-20261201`; it is **not pushed or merged**, so the
+default-branch receipt still describes `0cd13a06`, not this branch. The full
+local suite on `242b022` passed: 1,974 passed, 46 skipped, 0 failed.
 
 Fixes on the local branch:
 
@@ -239,7 +240,8 @@ one turn hit the 300 s provider draft timeout and served the deterministic
 fallback (no substantive content), and one served a draft that paraphrased the
 rule without sharing the evidence 4-gram used by the grader. This is a **local
 subset on modified code**; it is not a new 39-case full-suite score, and the
-authoritative full-suite result remains 35/39 on `0cd13a06`.
+authoritative full-suite result remains 35/39 on `0cd13a06`. The private
+receipt is `evidence/policy-closeout-20261201.json` (sha256 `64765a9e…`).
 
 Latency measurement on three representative cases: model generation consumed
 35.2 s of a 35.4 s SQL turn and 42.2 s of a 42.3 s policy turn; routing/SQL/RAG
