@@ -20,10 +20,14 @@ def quality_judge_node(state: dict) -> dict:
         return {}
 
     judge = QualityJudge()
+    # The hallucination detector performs substring containment against the
+    # evidence text. Pass one joined evidence string; a list would be compared
+    # by element identity, flagging every real entity/number as fabricated.
+    knowledge_text = "\n".join(
+        str(c.get("text", "")) for c in state.get("rag_chunks", []) if isinstance(c, dict) and c.get("text")
+    )
     context = {
-        "knowledge_chunks": [
-            c.get("text", "") for c in state.get("rag_chunks", []) if isinstance(c, dict) and "text" in c
-        ],
+        "knowledge_chunks": knowledge_text,
         "conversation_history": state.get("messages", []),
         "slots": state.get("slots", {}),
     }

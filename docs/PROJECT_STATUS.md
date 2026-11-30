@@ -201,6 +201,61 @@ capability set, not independent gold acceptance, real admissions quality or a
 production sign-off. See the
 [remediation record](audits/policy-answer-gate-remediation-20261201.md).
 
+### Final closeout pass, 2026-12-01 (local branch, not merged)
+
+Base: `master` = `0cd13a06129f4851355475d07fecc358a36e724a` (PR #228).
+Work was done on local branch `fix/policy-rag-closeout-20261201`; it is **not
+pushed or merged**, so the default-branch receipt still describes
+`0cd13a06`, not this branch.
+
+Fixes on the local branch:
+
+- The judge received retrieved evidence as a Python list, so every school,
+  major and number was compared by list-element identity instead of substring
+  containment. Evidence is now joined to one text block and the detector also
+  accepts a list defensively.
+- Major-name regex captures glued to prose (`而临床医学`), and the
+  `非官方数据 → source_missing` false positive, no longer raise hard flags.
+- `G4_life_planning` has explicit planning triggers, and a group selected by a
+  direct trigger now contributes its best matching chunk even when no chunk
+  clears the per-chunk BM25 floor, so a selected group always has a citation.
+- A subjective judge `fail`/`needs_rewrite` no longer replaces a draft that
+  already passed the deterministic gates; it is a `JUDGE_LOW_QUALITY` review
+  signal. Hard entity/contradiction/attribution/admissions-number signals still
+  fail closed.
+- Deterministic template answers no longer wait for the paid diagnostic judge.
+
+Focused local re-run (the same 10 policy cases, private harness, provider
+`Qwen/Qwen3-8B`, draft budget 300 s, judge budget 20 s):
+
+| Local slice | Before (0cd13a06) | Local branch |
+|---|---:|---:|
+| Policy RAG | 6/10 | **8/10** |
+| Critical retrieval miss (uncited corpus group) | 1 | **0** |
+| `policy_content_missing` | 3 | **2** |
+
+The two remaining misses are generation/grounding, not retrieval or scoring:
+one turn hit the 300 s provider draft timeout and served the deterministic
+fallback (no substantive content), and one served a draft that paraphrased the
+rule without sharing the evidence 4-gram used by the grader. This is a **local
+subset on modified code**; it is not a new 39-case full-suite score, and the
+authoritative full-suite result remains 35/39 on `0cd13a06`.
+
+Latency measurement on three representative cases: model generation consumed
+35.2 s of a 35.4 s SQL turn and 42.2 s of a 42.3 s policy turn; routing/SQL/RAG
+preparation was 0.04–0.11 s; deterministic finalization/persistence was under
+0.05 s when the judge was skipped; a deterministic edge refusal completed in
+0.04 s. The diagnostic judge still adds up to its 20 s budget only for
+successful model drafts. Provider token usage is **`NOT_MEASURED`**: the chat
+endpoint does not report it.
+
+GitHub state at closeout: PRs #215/#217/#218 are `DIRTY`, #221 is a draft and
+behind `master`; none was merged. Issues #104/#147/#204/#216/#219/#220 remain
+open. The original `gaobao-advisor` checkout still carries its 45 uncommitted
+changes (31 modified + 14 untracked); they were classified and saved as a
+private patch, not applied over parallel work. Credential rotation after the
+historical exposure remains an owner action.
+
 ## External acceptance still pending
 
 | Acceptance | Status | Required evidence / owner dependency |

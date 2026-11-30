@@ -221,6 +221,8 @@ python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini add
 
 唯一动态状态入口为 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)，其中记录当前边界、证据链接及实时 GitHub 查询方式。当前分支、Issue、PR、CI、Release 等可能变化的信息请以 GitHub 为准。
 
+2026-12-01 收尾记录：`master` 仍为 PR #228 的 `0cd13a06`；政策检索/证据检测的局部修复与三用例延迟测量记录在 PROJECT_STATUS 的“Final closeout pass”一节，该局部结果不代表新的 39 用例全量成绩，也不是生产验收。
+
 ## 技术栈
 
 | 职责 | 实际使用 |

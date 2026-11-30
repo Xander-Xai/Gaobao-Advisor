@@ -215,6 +215,9 @@ GROUP_TRIGGERS: dict[str, list[str]] = {
         "北上广",
         "专科",
         "高中规划",
+        "大学生活",
+        "生活规划",
+        "规划",
         "选科",
         "新高考",
         "实习",
@@ -649,6 +652,29 @@ class KbRetriever:
                 dense_ok = dense >= self._min_dense_score
                 if kw_ok or dense_ok:
                     candidates.append((chunk, dense + kw))
+
+        # A group can be selected on a direct trigger match while none of its
+        # chunks clears the per-chunk BM25 floor (its wording may share only
+        # one query term). Without this, the group is "selected" but contributes
+        # no citation, so the answer has no evidence to point at even though the
+        # trigger established topical relevance. Fall back to that group's
+        # best-matching chunk, still only when it shares a query term.
+        covered = {c.group_id for c, _ in candidates}
+        for group_id in group_ids:
+            if group_id in covered:
+                continue
+            if keyword_match_score(user_msg, GROUP_TRIGGERS.get(group_id, [])) <= 0:
+                continue
+            best_idx = max(
+                self._group_indices.get(group_id, []),
+                key=lambda i: bm25_scores[i] if i < len(bm25_scores) else 0.0,
+                default=None,
+            )
+            if best_idx is None:
+                continue
+            best_score = bm25_scores[best_idx] if best_idx < len(bm25_scores) else 0.0
+            if best_score > 0:
+                candidates.append((self._flat_chunks[best_idx], best_score))
 
         candidates.sort(key=lambda x: -x[1])
         selected = [c for c, _ in candidates[: self._max_chunks]]

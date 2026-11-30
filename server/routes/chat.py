@@ -167,7 +167,7 @@ def _hard_hallucination_flags(flags: list[str] | None) -> list[str]:
     hard: list[str] = []
     for flag in flags or []:
         value = str(flag)
-        if value.startswith(_HARD_HALLUCINATION_PREFIXES) or value == "source_missing":
+        if value.startswith(_HARD_HALLUCINATION_PREFIXES) or value in ("source_missing", "contradiction"):
             hard.append(value)
         elif _ADMISSION_FACT_NUMERIC.match(value):
             hard.append(value)
@@ -266,43 +266,54 @@ def _finalize_chat_answer(
             checked["quality_scores"] = {}
             checked["hallucination_flags"] = []
             checked["aggregate_score"] = None
-        else:
+        elif model_generated and not degraded:
             # Scoring is computed on the proposed final answer, without writing a
             # quality row before its owning conversation message exists.
             checked.update(quality_judge_node({**checked, "defer_quality_persistence": True}))
-            if model_generated and not degraded:
-                judge_unavailable = checked.get("quality_grade") == "unscored"
-                hard_flags = _hard_hallucination_flags(checked.get("hallucination_flags"))
-                judge_rejected = (
-                    bool(hard_flags)
-                    or bool(checked.get("judge_needs_rewrite"))
-                    or checked.get("quality_grade") == "fail"
-                )
-                if judge_rejected:
-                    review_reasons.append("JUDGE_REJECTED")
-                    checked = check(fallback)
-                    degraded = True
-                    # The rejected model score must not be reported as the
-                    # delivered fallback's quality score; it has not been
-                    # independently graded.
-                    checked["quality_grade"] = "unscored"
-                    checked["quality_scored"] = False
-                    checked["quality_scores"] = {}
-                    checked["hallucination_flags"] = []
-                    checked["aggregate_score"] = None
-                elif judge_unavailable:
-                    # The LLM-as-Judge is diagnostic, not an evidence gate. A
-                    # slow or unavailable scorer must not discard a draft that
-                    # already passed the deterministic evidence and source
-                    # checks and replace it with a content-less template. Serve
-                    # the draft, drop the placeholder score, and flag it for
-                    # review instead of reporting it as a verified answer.
-                    review_reasons.append("JUDGE_UNAVAILABLE")
-                    checked["quality_grade"] = "unscored"
-                    checked["quality_scored"] = False
-                    checked["quality_scores"] = {}
-                    checked["hallucination_flags"] = []
-                    checked["aggregate_score"] = None
+            judge_unavailable = checked.get("quality_grade") == "unscored"
+            hard_flags = _hard_hallucination_flags(checked.get("hallucination_flags"))
+            if hard_flags:
+                # Only deterministic, admissions-fact content signals reject a
+                # draft. The LLM-as-Judge itself remains diagnostic.
+                review_reasons.append("JUDGE_REJECTED")
+                checked = check(fallback)
+                degraded = True
+                # The rejected model score must not be reported as the
+                # delivered fallback's quality score; it has not been
+                # independently graded.
+                checked["quality_grade"] = "unscored"
+                checked["quality_scored"] = False
+                checked["quality_scores"] = {}
+                checked["hallucination_flags"] = []
+                checked["aggregate_score"] = None
+            elif judge_unavailable:
+                # The LLM-as-Judge is diagnostic, not an evidence gate. A
+                # slow or unavailable scorer must not discard a draft that
+                # already passed the deterministic evidence and source
+                # checks and replace it with a content-less template. Serve
+                # the draft, drop the placeholder score, and flag it for
+                # review instead of reporting it as a verified answer.
+                review_reasons.append("JUDGE_UNAVAILABLE")
+                checked["quality_grade"] = "unscored"
+                checked["quality_scored"] = False
+                checked["quality_scores"] = {}
+                checked["hallucination_flags"] = []
+                checked["aggregate_score"] = None
+            elif checked.get("judge_needs_rewrite") or checked.get("quality_grade") == "fail":
+                # A low subjective grade is a review signal, not a content
+                # verdict: the deterministic evidence gates already passed and
+                # no hard hallucination flag was raised. Keep the draft and
+                # surface the score honestly with a review flag.
+                review_reasons.append("JUDGE_LOW_QUALITY")
+        else:
+            # A deterministic template has already passed the evidence gates
+            # that apply to it. Running the paid, latency-bound LLM judge here
+            # only delays the user's answer, so record it as unscored.
+            checked["quality_grade"] = "unscored"
+            checked["quality_scored"] = False
+            checked["quality_scores"] = {}
+            checked["hallucination_flags"] = []
+            checked["aggregate_score"] = None
     except Exception:
         logger.exception("Final-answer quality evaluation failed")
         if model_generated and not degraded:
