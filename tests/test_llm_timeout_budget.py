@@ -65,7 +65,7 @@ class TestChatDraftUsesTheConfiguredBudget:
             def __init__(self, **kwargs: object) -> None:
                 captured.update(kwargs)
 
-            async def __aenter__(self) -> "_Recorder":
+            async def __aenter__(self) -> _Recorder:
                 return self
 
             async def __aexit__(self, *exc_info: object) -> bool:
