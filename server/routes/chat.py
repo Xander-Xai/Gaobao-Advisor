@@ -147,7 +147,13 @@ def _unsupported_numbers(state: dict, candidate: str) -> bool:
 
 
 _ADMISSION_FACT_NUMERIC = re.compile(r"^numeric:.*(?:分|位次|名)")
-_HARD_HALLUCINATION_PREFIXES = ("entity_school:", "entity_major:", "contradiction:")
+_HARD_HALLUCINATION_PREFIXES = (
+    "entity_school:",
+    "entity_school_unverified:",
+    "entity_major:",
+    "entity_major_unverified:",
+    "contradiction:",
+)
 
 
 def _hard_hallucination_flags(flags: list[str] | None) -> list[str]:

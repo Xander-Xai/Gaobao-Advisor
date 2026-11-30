@@ -248,6 +248,38 @@ def test_unscored_judge_still_rejects_deterministic_hallucination(monkeypatch):
     assert "模型未知答案" not in final["reply"]
 
 
+@pytest.mark.parametrize(
+    "flag",
+    ["entity_school_unverified:某某大学", "entity_major_unverified:某某工程"],
+)
+def test_unverified_entity_without_evidence_is_rejected(monkeypatch, flag: str):
+    """With no knowledge evidence, a named school/major is an unverified claim
+    and must fall back to the conservative template."""
+    recorded = []
+    monkeypatch.setattr(
+        chat,
+        "quality_judge_node",
+        lambda state: {
+            "quality_grade": "unscored",
+            "quality_scored": False,
+            "hallucination_flags": [flag],
+        },
+    )
+    monkeypatch.setattr(
+        chat,
+        "memory_node",
+        lambda state: (
+            recorded.append(state["reply"])
+            or {"trace": [*state.get("trace", []), {"node": "memory_update", "event": "persisted"}]}
+        ),
+    )
+    state = {"reply": "可信模板", "template_reply": "可信模板", "input_text": "问题", "trace": []}
+    final, degraded = chat._finalize_chat_answer(state, "模型给出某大学", model_generated=True)
+    assert degraded
+    assert final["review_reason_codes"] == ["JUDGE_REJECTED"]
+    assert "某大学" not in final["reply"]
+
+
 def test_generic_numeric_flag_is_diagnostic_not_a_rejection(monkeypatch):
     """A generic percentage/count is not an admissions fact and must not
     discard an otherwise clean methodology answer."""
