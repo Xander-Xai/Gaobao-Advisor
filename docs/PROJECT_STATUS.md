@@ -135,7 +135,7 @@ before any expansion or quality score is treated as acceptance evidence.
 | Local full Java/MySQL/Redis/Worker Compose build | Blocked | Registry TLS timeout resolving Java runtime base image; exact-head CI full Compose E2E passed separately |
 | Locust | Not measured | Local Python namespace conflict prevents `zope.event` import |
 | One-request-per-client synthetic latency diagnostic | 1/5/10/20 clients all HTTP 200 | Not sustained load or SLA; P50/P95 200/200, 208/263, 302/576, 641/1,237 ms |
-| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **30/39 cases (76.9%)**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 1/10; development 20/26, holdout 10/13 | 39 owner-attested cases on the isolated real-data copy; 33/39 answers served degraded; no cost reconciliation; see [the dated record](audits/real-model-agent-eval-20261129.md) |
+| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **35/39 cases (89.7%)**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 6/10; development 23/26, holdout 12/13 | 39 owner-attested cases on the isolated real-data copy; 33/39 answers served degraded (judge latency); one policy case still lacks the correct corpus citation; no cost reconciliation; see [the 2026-12-01 remediation record](audits/policy-answer-gate-remediation-20261201.md) |
 
 The SQL-oracle cross-check receipt and candidate case files remain private, but
 the one-off cross-check helper source is not retained in the repository. The
@@ -156,17 +156,20 @@ provider model ID such as `Qwen/Qwen3-8B`. PR #222 merged at
 
 ### Candidate correctness fixes under real-model evaluation
 
-A 39-case real-provider run on the isolated real-data copy exposed three more
-defects. The router fix and the knowledge-intent fix are on the pending
-candidate branch; the judge budget and the harness provider timeout became
+A 39-case real-provider run on the isolated real-data copy exposed more defects.
+The router, knowledge-intent, judge-availability, numeric-scope and unverified
+entity fixes are on candidate branch `fix/policy-rag-answer-gates-20261201`
+(PR #228); the judge budget and the harness provider timeout became
 operator-configurable with unchanged defaults.
 
 | Finding | Effect | Fix state |
 |---|---|---|
-| Managed-research router matched `大学生活规划…` and replaced the policy answer with a research notice | Policy question never answered | Fixed on the candidate branch |
-| Knowledge-intent keywords missed explanatory phrasings | Corpus-answerable question answered with a profile question | Fixed on the candidate branch |
-| LLM-as-Judge cannot finish its per-dimension budget against this model | 33/39 answers served degraded; the model draft is replaced by the fallback template | Budget now configurable; latency gap unresolved |
-| Numeric-containment gate rejects policy prose with unquoted numbers | Whole policy answer discarded | Not fixed — deliberate safety property, needs a product decision |
+| Managed-research router matched `大学生活规划…` and replaced the policy answer with a research notice | Policy question never answered | Fixed on PR #228 |
+| Knowledge-intent keywords missed explanatory phrasings | Corpus-answerable question answered with a profile question | Fixed on PR #228 |
+| LLM-as-Judge cannot finish its per-dimension budget against this model | An unscored judge replaced a clean model draft with the content-less fallback template | Fixed on PR #228 — the draft is served with a review flag; the judge latency gap itself remains |
+| Numeric-containment gate rejects policy prose with unquoted numbers | Whole policy answer discarded | Fixed on PR #228 — hard gate scoped to admissions-fact numbers; generic counts stay diagnostic |
+| Entity regex read generic prose (`创新或管理`) as a fabricated major | Clean policy draft rejected | Fixed on PR #228 |
+| A draft naming a school/major with no retrieved evidence could be served when the judge was unavailable | Ungrounded school recommendation | Fixed on PR #228 — unverified named entities fail closed |
 | Harness provider timeout fixed at 20 s | Every ablation arm call timed out | Timeout now configurable; default unchanged |
 | Product always renders the synthetic-data disclaimer | Real rows are presented as synthetic | Not fixed — product statement about the shipped demo build |
 
@@ -179,11 +182,30 @@ business UAT or production sign-off was performed. The verdict remains
 **HOLD**; none of these results closes E1–E4 or establishes
 `PRODUCTION_VALIDATED`.
 
+### Policy answer-gate remediation, 2026-12-01
+
+PR #228 fixed five delivery/gate defects found while re-validating the policy
+cases: an unscored judge discarded clean drafts; generic prose was read as a
+fabricated major; the numeric gate rejected non-admissions numbers; two
+knowledge phrasings missed the intent list; and an unverified named school
+could be served when the judge was unavailable. A fresh 39-case real-model run
+then passed **35/39 (89.7%)**: SQL 15/15, edge/refusal 10/10, multi-turn 4/4,
+policy RAG 6/10; development 23/26, holdout 12/13.
+
+The single remaining critical case is a retrieval miss (the answer cites the
+wrong corpus group), not a fabricated claim. 33/39 answers are still served
+degraded because the judge cannot finish inside a low per-dimension budget;
+they are now served with a review flag instead of being replaced by the
+content-less template. This is an engineering improvement on the owner-attested
+capability set, not independent gold acceptance, real admissions quality or a
+production sign-off. See the
+[remediation record](audits/policy-answer-gate-remediation-20261201.md).
+
 ## External acceptance still pending
 
 | Acceptance | Status | Required evidence / owner dependency |
 |---|---|---|
-| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases (76.9% pass, 30/39); provider budget, the judge latency gap, the failed ablation transport and cost reconciliation remain open |
+| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases (89.7% pass, 35/39 after the 2026-12-01 gate fix); the judge latency gap, the failed ablation transport and cost reconciliation remain open |
 | E2: Context / Skills / Memory comparison | BLOCKED / NOT_MEASURED | The real-model arm stopped with `provider_error_usage_unknown`; only the scripted stub comparison exists |
 | E3: authorized real admissions data and independent gold | BLOCKED | Owner authorized external transfer and owner-attested Round 1 review; source rights and independent reviewer identity remain unverified, with protected evaluation environment still required |
 | E4: production-like deployment and UAT | BLOCKED | Authorized environment, privacy/security review, TLS/credential controls, backup/restore and failure recovery, actual user acceptance and operational sign-off |
