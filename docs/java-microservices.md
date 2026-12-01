@@ -93,7 +93,7 @@ CI 会通过 Nginx 访问日志证实两个后端都收到了请求、停止其�
 
 Spring Cloud Gateway 使用 Docker DNS 定位服务。自定义 `FailClosedCatalogRateLimiterGatewayFilterFactory` 不使用 Spring Cloud 默认 RedisRateLimiter 的故障放行路径，而是通过 Redis Lua（`TIME` + 原子读改写）执行令牌桶，Redis 故障/脚本失败/超时均返回 HTTP 503。Redis 令牌桶以 `gaobao:catalog:public:v2` 作为**所有匿名目录流量共享的全局 Key**：默认每秒恢复 20 Token，最多突发 40，耗尽返回 HTTP 429。此设计刻意不信任客户端可伪造的代理 IP 头；不是按用户的额度，会让不同用户互相影响。Redis 故障不能静默放行。实际副本均衡需要用压测证据验证；没有引入 Nacos/Eureka，不声称提供跨可用区高可用、分布式事务或生产 SLA。
 
-Catalog 只执行 SELECT，Hikari 连接设为 readOnly。Java overlay 现在先运行一次性 `catalog-db-init`，通过单独的根凭据完成 `gaobao_reader` 授权并在完成后退出；业务 Catalog 只收到自己的 `CATALOG_READ_PASSWORD`，它不是 Python API 使用的写入账号。授权仅覆盖 `schools`、`admission_scores`、`enrollment_plans` 三张表的 SELECT 权限。CI 使用真实 MySQL 账号验证了三表可读、会话表不可读、UPDATE 与 CREATE TABLE 均被拒绝。新增或重建已有 `.env.full` 时使用 `python scripts/setup_full_env.py --add-java-reader`，不会重写已有数据库密码。不要将该演示网络视为公网生产网络。Redis/MySQL 不应映射到公网。生产还需 TLS、Redis 认证、审计、链路追踪和故障演练。
+Catalog 只执行 SELECT，Hikari 连接设为 readOnly。Java overlay 现在先运行一次性 `catalog-db-init`，通过单独的根凭据完成 `gaobao_reader` 授权并在完成后退出；业务 Catalog 只收到自己的 `CATALOG_READ_PASSWORD`，它不是 Python API 使用的写入账号。授权仅覆盖 `schools`、`admission_scores`、`enrollment_plans`、`majors`、`dataset_snapshots` 五张公开读模型表的 SELECT 权限；会话、记忆、审计与写/DDL 权限仍拒绝。CI 使用真实 MySQL 账号验证了五表可读、会话表不可读、UPDATE 与 CREATE TABLE 均被拒绝。新增或重建已有 `.env.full` 时使用 `python scripts/setup_full_env.py --add-java-reader`，不会重写已有数据库密码。不要将该演示网络视为公网生产网络。Redis/MySQL 不应映射到公网。生产还需 TLS、Redis 认证、审计、链路追踪和故障演练。
 
 ## 已取得的演示环境验收证据
 

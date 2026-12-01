@@ -256,8 +256,8 @@ def verify_reader_privileges():
     grants = sql("SHOW GRANTS FOR CURRENT_USER()")
     assert grants.returncode == 0, grants.stderr
     select_grants = [line for line in grants.stdout.splitlines() if "GRANT SELECT" in line]
-    assert len(select_grants) == 3, grants.stdout
-    for table in ("schools", "admission_scores", "enrollment_plans"):
+    assert len(select_grants) == 5, grants.stdout
+    for table in ("schools", "admission_scores", "enrollment_plans", "majors", "dataset_snapshots"):
         assert any(f"`{database}`.`{table}`" in line for line in select_grants), grants.stdout
     allowed = sql("SELECT COUNT(*) FROM schools")
     assert allowed.returncode == 0, allowed.stderr
@@ -269,7 +269,7 @@ def verify_reader_privileges():
         denied = sql(denied_statement)
         assert denied.returncode != 0, (denied_statement, denied.stdout)
         assert "denied" in denied.stderr.lower() or "1142" in denied.stderr, denied.stderr
-    print("MySQL Catalog dedicated account: 3 SELECT-only table grants; private read/write/DDL denied: PASS")
+    print("MySQL Catalog dedicated account: 5 SELECT-only table grants; private read/write/DDL denied: PASS")
 
 
 def verify_nginx_replica_ha():
