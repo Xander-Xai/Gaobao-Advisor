@@ -18,6 +18,32 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
+## MiniMax real-model acceptance (2026-12-01)
+
+Real MiniMax pay-as-you-go calls (国内站 OpenAI 兼容, `MiniMax-M3.1-Flash`) through
+the managed Deep Agents lifecycle against the isolated evaluation database. Full
+evidence and boundaries: [`validation/minimax-real-acceptance-20261201.md`](validation/minimax-real-acceptance-20261201.md).
+
+- Function-calling preflight: raw SDK tool-call round-trip and ChatOpenAI multi-turn
+  flow PASS; `reasoning_content` may appear but is not preserved by `ChatOpenAI`
+  1.3.0 (upstream limitation) and is never logged or user-visible.
+- Deep Agents Harness: 3/3 representative scopes (法学/北京, 经济学/湖北,
+  行政管理/江苏) reached `VERIFIED_PARTIAL_RESEARCH` with two independent SQL
+  receipts and `VERIFIED_DESCRIPTIVE_ANALYSIS` sandbox output; TaskRun terminal
+  state `NEEDS_REVIEW`. Two scopes succeeded through the official dispatch CLI;
+  法学/北京 succeeded through the same managed `execute_approved` function after
+  flaky `unverified_finish` CLI attempts (retained as evidence; no limits raised).
+- Context A/B (2 trials × 2 arms × 8 frozen cases): 5/8 in both arms, no holdout
+  regression, median holdout token delta −917.5; significance `NOT_ESTABLISHED`.
+- Cost: recorded usage 236,725 prompt / 32,373 completion tokens ≈ ¥0.365 at the
+  2026-12-01 CNY snapshot; ≈ ¥0.035 per successful research task; billing
+  `NOT_RECONCILED` (no platform invoice). Well under the ¥10 round cap.
+- Architecture: research clients read independent `RESEARCH_LLM_*` config; the
+  hardcoded 400/600/1800/320 output caps were replaced by a bounded
+  `RESEARCH_LLM_MAX_OUTPUT_TOKENS` (default 4096, max 8192). No gate, approval,
+  Oracle or evidence check was weakened. Production deployment and real
+  admissions quality remain `NOT_MEASURED`.
+
 ## Current product and architecture
 
 | Capability | Code path / business integration | Evidence | Status and boundary |

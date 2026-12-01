@@ -143,6 +143,61 @@ def provider_timeout_seconds() -> float:
     return value
 
 
+DEFAULT_RESEARCH_OUTPUT_TOKENS = 4096
+MAX_RESEARCH_OUTPUT_TOKENS = 8192
+MIN_RESEARCH_OUTPUT_TOKENS = 512
+
+
+def load_research_llm_config(config_path: str | None = None) -> dict[str, Any]:
+    """研究链路独立模型配置。
+
+    只读取 RESEARCH_LLM_* / MINIMAX_* 与 Provider 预设，不写回 OPENAI_* 或
+    LLM_* 环境变量，避免覆盖普通 Chat、Judge 或其他供应商的全局配置。
+    未显式配置时回退到既有 OPENAI_* 研究变量，保持历史行为。
+    """
+    if config_path is None:
+        config_path = os.environ.get(
+            "LLM_CONFIG_PATH",
+            os.path.join(os.path.dirname(__file__), "llm_providers.yaml"),
+        )
+    yaml_config: dict[str, Any] = {}
+    if os.path.exists(config_path):
+        yaml_config = _load_yaml_simple(config_path)
+
+    provider_name = os.getenv("RESEARCH_LLM_PROVIDER", "").lower()
+    preset = yaml_config.get("providers", {}).get(provider_name, {}) if provider_name else {}
+
+    raw_limit = os.getenv("RESEARCH_LLM_MAX_OUTPUT_TOKENS", "").strip()
+    try:
+        output_tokens = int(raw_limit) if raw_limit else int(preset.get("max_tokens") or DEFAULT_RESEARCH_OUTPUT_TOKENS)
+    except (ValueError, TypeError):
+        output_tokens = DEFAULT_RESEARCH_OUTPUT_TOKENS
+    if not MIN_RESEARCH_OUTPUT_TOKENS <= output_tokens <= MAX_RESEARCH_OUTPUT_TOKENS:
+        logger.warning("RESEARCH_LLM_MAX_OUTPUT_TOKENS out of range; clamping to a bounded budget")
+        output_tokens = min(max(output_tokens, MIN_RESEARCH_OUTPUT_TOKENS), MAX_RESEARCH_OUTPUT_TOKENS)
+
+    return {
+        "provider": provider_name,
+        "api_key": (
+            os.getenv("RESEARCH_LLM_API_KEY") or os.getenv("MINIMAX_API_KEY") or os.getenv("OPENAI_API_KEY", "")
+        ),
+        "base_url": (
+            os.getenv("RESEARCH_LLM_BASE_URL")
+            or os.getenv("MINIMAX_BASE_URL")
+            or preset.get("base_url")
+            or os.getenv("OPENAI_BASE_URL")
+            or os.getenv("OPENAI_API_BASE")
+            or ""
+        ),
+        "model": (os.getenv("RESEARCH_LLM_MODEL") or os.getenv("MINIMAX_MODEL") or preset.get("model") or ""),
+        "max_output_tokens": output_tokens,
+        "reasoning_effort": os.getenv("RESEARCH_LLM_REASONING_EFFORT", "low").strip() or "low",
+        "is_minimax": provider_name.startswith("minimax")
+        or "minimax" in (os.getenv("RESEARCH_LLM_BASE_URL", "") + os.getenv("MINIMAX_BASE_URL", "")).lower(),
+        "timeout": provider_timeout_seconds(),
+    }
+
+
 def load_llm_config(config_path: str | None = None) -> dict[str, Any]:
     """加载 LLM 配置，合并 YAML + 环境变量。
 

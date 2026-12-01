@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
-from config.loader import provider_timeout_seconds
+from config.loader import load_research_llm_config, provider_timeout_seconds
 from server.agent.decision_card_model_planner import DecisionCardModelPlanner
 from server.agent.readonly_tools import _require_demo_database
 from server.agent.synthetic_decision_card import DecisionCardProfile, build_synthetic_decision_card
@@ -25,9 +24,10 @@ def run_native_harness(profile: DecisionCardProfile, model: str, *, lease_guard:
     _require_demo_database()
     from openai import OpenAI
 
+    research = load_research_llm_config()
     with OpenAI(
-        api_key=os.environ["OPENAI_API_KEY"],
-        base_url=os.environ.get("OPENAI_API_BASE") or None,
+        api_key=research["api_key"],
+        base_url=research["base_url"] or None,
         timeout=provider_timeout_seconds(),
         max_retries=0,
     ) as client:

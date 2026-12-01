@@ -31,7 +31,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from benchmarks.decision_card_business_eval import ProviderBudget, frozen_cases, run_cases
-from config.loader import provider_timeout_seconds
+from config.loader import load_research_llm_config, provider_timeout_seconds
 from server.agent.context_ablation import ContextABPlanner
 from server.agent.decision_card_model_planner import DecisionCardModelPlanner, prompt_for_variant
 
@@ -101,9 +101,10 @@ def run_arm(
             raise ValueError("Context arm call cap must be between 1 and 64")
         from openai import OpenAI
 
+        research = load_research_llm_config()
         delegate = OpenAI(
-            api_key=os.environ["OPENAI_API_KEY"],
-            base_url=os.environ.get("OPENAI_API_BASE") or None,
+            api_key=research["api_key"],
+            base_url=research["base_url"] or None,
             timeout=provider_timeout_seconds(),
             max_retries=0,
         ).chat.completions
@@ -122,7 +123,7 @@ def run_arm(
     frozen_prompt = prompt_for_variant("baseline")
 
     def factory(profile: Any) -> ContextABPlanner:
-        base = DecisionCardModelPlanner(client, model_id, profile, system_prompt=frozen_prompt)
+        base = DecisionCardModelPlanner(client, model_id.removeprefix("openai:"), profile, system_prompt=frozen_prompt)
         adapter = ContextABPlanner(base, arm)
         instances.append(adapter)
         return adapter
@@ -548,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
             and args.confirm_provider_charges
             and isinstance(args.model, str)
             and _MODEL_RE.fullmatch(args.model)
-            and os.environ.get("OPENAI_API_KEY")
+            and load_research_llm_config()["api_key"]
             and os.environ.get("APP_ENV", "development").lower() != "production"
         ):
             parser.error(

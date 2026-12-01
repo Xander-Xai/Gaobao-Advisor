@@ -177,6 +177,13 @@ export LLM_MODEL='your-model-id'
 uvicorn server.main:app --reload
 ```
 
+MiniMax（OpenAI 兼容，按量付费）可选预设：`LLM_PROVIDER=minimax-m3`（`MiniMax-M3`）或
+`LLM_PROVIDER=minimax-m3-flash`（`MiniMax-M3.1-Flash`），国内站 `https://api.minimax.cn/v1`，
+国际站 `https://api.minimax.io/v1`，以 Key 所属平台为准、不要混用。复杂研究链路使用独立变量
+（`RESEARCH_LLM_PROVIDER/RESEARCH_LLM_API_KEY/RESEARCH_LLM_BASE_URL/RESEARCH_LLM_MODEL`、
+`RESEARCH_LLM_MAX_OUTPUT_TOKENS`、`RESEARCH_LLM_REASONING_EFFORT`），不会覆盖普通 Chat/Judge 的
+`LLM_*` 或全局 `OPENAI_*` 配置；建议单次请求超时 `GAOBAO_PROVIDER_TIMEOUT_SECONDS=120`。
+
 前端另开终端运行 `cd frontend && npm ci && npm run dev`，默认地址 <http://localhost:3080>。删除或停止模型配置后即可回到无 Key 的确定性路径。`LLM_API_KEY` 不要写入 shell 历史、截图、日志或仓库。
 停止 API 和前端开发服务器分别按 Ctrl+C。
 
@@ -212,7 +219,7 @@ python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini add
 |---|---|---|---|
 | 普通咨询与来源治理 | IMPLEMENTED / INTEGRATED / MERGED | 合成 SQL/RAG、证据与拒答回归 | 真实招生结论与用户效果 `NOT_MEASURED` |
 | Chat 复杂研究入口 | IMPLEMENTED / INTEGRATED / MERGED | 会话归属、请求幂等、审批、Worker、私有报告的合成 HTTP 测试 | 真实数据/模型/生产 UAT 尚未完成 |
-| Deep Agents Harness | IMPLEMENTED / INTEGRATED | 显式授权研究 Worker、受限工具和报告校验；SDK 无外呼构建检查 | 真实模型成功率/费用/延迟 `NOT_MEASURED` |
+| Deep Agents Harness | IMPLEMENTED / INTEGRATED / VERIFIED（MiniMax 真实调用） | 显式授权研究 Worker、受限工具和报告校验；MiniMax-M3.1-Flash 3/3 代表性研究任务经独立 SQL 回执与沙箱校验，真实 Token/延迟见 [`docs/validation/minimax-real-acceptance-20261201.md`](docs/validation/minimax-real-acceptance-20261201.md) | 更大规模成功率/稳定性、独立账单对账与生产 UAT 未完成 |
 | Context / Session Snapshot | IMPLEMENTED / INTEGRATED | 标准本地合成全栈快照与隐私负例 | 用户真实记忆收益、生产隐私验收未完成 |
 | Skills 与长期偏好记忆 | IMPLEMENTED；记忆为 opt-in 实验 | 合成与隔离测试 | 真实用户偏好安全与效果未测 |
 | Sandbox | IMPLEMENTED / INTEGRATED（研究分析范围） | CI Docker 安全负例与合成描述性分析 | 多租户生产隔离未验证 |
