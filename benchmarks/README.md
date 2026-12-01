@@ -32,6 +32,9 @@ accuracy, billing, and real-user quality remain `NOT_MEASURED`. Real-model
 commands require a separately approved model and explicit budget. Approved
 real-data research receipts are evaluated offline using the [authorized
 research evaluation contract](../docs/validation/authorized-research-eval.md).
+The 2026-12-02 frozen 39-case real-model run is recorded in the [business
+evaluation receipt](../docs/validation/real-model-eval-20261202.md); its
+private raw receipts are intentionally not in Git.
 Do not treat the admin synthetic decision-card API as user-facing volunteer-plan
 review.
 

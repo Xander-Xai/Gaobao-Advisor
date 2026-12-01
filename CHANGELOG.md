@@ -30,6 +30,36 @@ not imply production validation. The application version is maintained in
   between local engineering delivery and production acceptance, and the final
   classification of the four deferred pull requests.
 
+## 3.1.0 — 2026-12-02
+
+Engineering closeout release. Synthetic/demo deployment only; production
+acceptance remains HOLD.
+
+- Fixed the flaky Docker Sandbox output-limit probe: the negative probe now
+  streams while the container is alive, so the bounded host reader reliably
+  raises `SandboxOutputExceeded`; added non-sensitive per-probe diagnostics.
+- Extracted the security-relevant parts of PR #221: the Java Catalog token
+  bucket now persists a non-regressing logical clock and returns an exact
+  `(allowed, retry_after)` pair; Gateway 429s carry `Retry-After`; malformed
+  decisions remain 503; the industrial Nginx edge appends `X-Forwarded-For` for
+  right-to-left trusted-proxy resolution and closes the unused `/ws/` edge;
+  industrial Compose requires explicit `TRUSTED_PROXIES`.
+- Kept PR #215's admissions-history composite index and the Python rate-limit
+  clock/`Retry-After`/trusted-proxy corrections from the earlier #231
+  extraction.
+- Real-model business evaluation on the frozen consultation/RAG/Judge path:
+  **36/39 (92.31%)**, 0 critical failures; SQL 15/15, refusal 10/10, multi-turn
+  4/4, policy RAG 7/10. The three policy failures are non-critical
+  `policy_content_missing`; one passed on a single targeted retry and two
+  returned empty model drafts twice. Judge timeouts flag answers for review but
+  do not discard deterministic-gate-clean drafts.
+- Recorded honest evidence boundaries: data rights and independent reviewer
+  identity unverified, provider billing/usage not reconciled, real admissions
+  quality and production UAT `NOT_MEASURED`.
+- Disposed the legacy PR queue: #215 superseded by #231; #221's valuable code
+  extracted via #235; #217 and #218 remain deferred to their production-gate
+  Issues (#216, #219) with archived patches and branches retained.
+
 ## 3.0.0 Preview — 2026-11-26
 
 - Isolated the standard Compose topology by project name, removed fixed
@@ -64,10 +94,12 @@ not imply production validation. The application version is maintained in
 
 ## Version history
 
-- `3.0.0` is the current application version declared in
-  `server/__init__.py` and `pyproject.toml`; GitHub Release `v3.0.0` is published
-  as a prerelease preview at `fbcf979ff22bc8a3746106f99f0217568ba70837`.
-  It distributes source only, uses synthetic demo data, and does not establish
-  real admissions quality or production validation.
+- `3.1.0` is the current application version declared in
+  `server/__init__.py` and `pyproject.toml`. GitHub Release `v3.1.0` is the
+  2026-12-02 engineering closeout; it distributes source only, uses synthetic
+  demo data, and does not establish real admissions quality or production
+  validation.
+- `3.0.0` was published as a prerelease preview at
+  `fbcf979ff22bc8a3746106f99f0217568ba70837` on 2026-11-26.
 - Prior notable changes are preserved in Git history and dated records under
   `docs/audits/`, `docs/governance/`, `docs/validation/` and `docs/performance/`.
