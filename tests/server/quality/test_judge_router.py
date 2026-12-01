@@ -86,3 +86,23 @@ class TestJudgeTimeoutBudget:
             assert self._reload(monkeypatch, value).EVALUATE_TIMEOUT_SECONDS == 15
         finally:
             importlib.reload(judge_router)
+
+
+class TestJudgeThinkingCompatibility:
+    """Hybrid-reasoning models must not spend the judge budget on hidden thought."""
+
+    def test_qwen3_disables_thinking_by_default(self, monkeypatch) -> None:
+        monkeypatch.delenv("GAOBAO_JUDGE_DISABLE_THINKING", raising=False)
+        assert judge_router._judge_extra_body("Qwen/Qwen3-8B") == {"enable_thinking": False}
+
+    def test_non_reasoning_model_is_untouched_by_default(self, monkeypatch) -> None:
+        monkeypatch.delenv("GAOBAO_JUDGE_DISABLE_THINKING", raising=False)
+        assert judge_router._judge_extra_body("gpt-4o") == {}
+
+    def test_operator_can_disable_the_override(self, monkeypatch) -> None:
+        monkeypatch.setenv("GAOBAO_JUDGE_DISABLE_THINKING", "false")
+        assert judge_router._judge_extra_body("Qwen/Qwen3-8B") == {}
+
+    def test_operator_can_force_the_override(self, monkeypatch) -> None:
+        monkeypatch.setenv("GAOBAO_JUDGE_DISABLE_THINKING", "true")
+        assert judge_router._judge_extra_body("some-other-model") == {"enable_thinking": False}

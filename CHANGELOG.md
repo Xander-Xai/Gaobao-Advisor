@@ -4,6 +4,30 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## 3.1.2 — 2026-12-02
+
+- Fixed the `JUDGE_UNAVAILABLE` root cause. Hybrid-reasoning models such as
+  SiliconFlow `Qwen/Qwen3-8B` were spending hundreds of hidden reasoning tokens
+  per Judge dimension and exceeding the 8 s diagnostic budget. Structured Judge
+  calls now send `enable_thinking: false` for Qwen3/QwQ families by default
+  (`GAOBAO_JUDGE_DISABLE_THINKING=auto`), with one fallback if a provider rejects
+  the vendor field. The Judge remains diagnostic; deterministic evidence and
+  safety gates are unchanged. Three representative real-model cases scored all
+  dimensions in 2.8–5.4 s; the frozen 39-case suite was not re-run.
+- Added provider-usage observation for the ordinary chat draft, Judge and Deep
+  Agents through the existing Prometheus registry: model, provider, input/output
+  tokens, cached prompt tokens, call count and latency. Cost is an optional local
+  CNY estimate under an operator-supplied rate card; provider billing remains
+  unreconciled.
+- Clarified the evaluation record: 39/39 is a deterministic content/citation
+  check on frozen owner-attested cases, not model or admissions accuracy. The
+  holdout split is not an independent generalization test because
+  `GAOBAO-REAL-RAG-018` directed the policy-fallback remediation.
+- Closed the archived feature PRs #217 and #218 after verifying their saved
+  patches reproduce the exact PR head trees. Their remaining production scope
+  stays with #216 and #219, and the corresponding development branches were
+  removed.
+
 ## 3.1.1 — 2026-12-02
 
 - Policy answers now degrade to an extractive, cited answer built from the

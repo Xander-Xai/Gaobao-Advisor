@@ -15,6 +15,7 @@ import json
 import os
 import re
 import threading
+import time
 from collections.abc import Callable
 from contextlib import ExitStack
 from pathlib import Path
@@ -28,6 +29,7 @@ from server.agent.synthetic_decision_card import (
     _fetch_row,
     compose_synthetic_decision_card,
 )
+from server.llm_usage import observe_llm_usage, provider_label
 from server.observability.agent_trace import safe_agent_span
 
 _MODEL_RE = re.compile(r"^openai:[A-Za-z0-9_.-]{2,100}$")
@@ -382,6 +384,7 @@ def run_deepagents_research(
         },
         ensure_ascii=False,
     )
+    invoke_started = time.monotonic()
     invoke_kwargs: dict[str, Any] = {"config": {"configurable": {"thread_id": task_id}, "recursion_limit": 24}}
     if optional_checkpoint_path:
         # In the opt-in durable mode, flush each graph checkpoint before
@@ -407,6 +410,16 @@ def run_deepagents_research(
     )
     input_tokens = sum(v["input_tokens"] for v in used) if known else None
     output_tokens = sum(v["output_tokens"] for v in used) if known else None
+    if agent_factory is None:
+        research_cfg = load_research_llm_config()
+        observe_llm_usage(
+            model=model_id.removeprefix("openai:") or research_cfg.get("model", "unknown"),
+            provider=provider_label(research_cfg.get("base_url")),
+            kind="deep_agents",
+            usage={"input_tokens": input_tokens, "output_tokens": output_tokens} if known else None,
+            latency_seconds=time.monotonic() - invoke_started,
+            calls=max(1, len(used)),
+        )
     with lock:
         successful = receipts == ["complete"]
         abstained = receipts == ["abstained"]

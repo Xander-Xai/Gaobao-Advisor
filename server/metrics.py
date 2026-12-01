@@ -47,6 +47,39 @@ LLM_API_CALLS = Counter("llm_api_calls_total", "Total LLM API calls", ["model", 
 
 LLM_API_ERRORS = Counter("llm_api_errors_total", "Total LLM API errors", ["model", "provider", "error_type"])
 
+# Provider-reported usage. `source` distinguishes reported provider usage from
+# a local estimate; `actual_billing` is never inferred here.
+LLM_USAGE_CALLS = Counter(
+    "llm_usage_calls_total",
+    "LLM calls with a usage observation, by provider-report source",
+    ["model", "provider", "kind", "usage_source"],
+)
+
+LLM_USAGE_TOKENS = Counter(
+    "llm_usage_tokens_total",
+    "Provider-reported or estimated tokens by direction",
+    ["model", "provider", "kind", "direction", "source"],
+)
+
+LLM_USAGE_CACHED_TOKENS = Counter(
+    "llm_usage_cached_tokens_total",
+    "Provider-reported prompt-cache hit tokens",
+    ["model", "provider", "kind"],
+)
+
+LLM_USAGE_LATENCY = Histogram(
+    "llm_usage_latency_seconds",
+    "Observed LLM call latency for usage-bearing calls",
+    ["model", "provider", "kind"],
+    buckets=[0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0],
+)
+
+LLM_ESTIMATED_COST = Counter(
+    "llm_estimated_cost_cny_total",
+    "Locally estimated LLM cost in CNY (never an actual bill)",
+    ["model", "provider", "kind"],
+)
+
 # Database metrics
 DB_CONNECTION_ERRORS = Counter("db_connection_errors_total", "Total database connection errors")
 
@@ -224,6 +257,43 @@ def record_llm_call(model: str, provider: str, success: bool = True, error_type:
 
     if not success and error_type:
         LLM_API_ERRORS.labels(model=model, provider=provider, error_type=error_type).inc()
+
+
+def record_llm_usage(
+    *,
+    model: str,
+    provider: str,
+    kind: str,
+    usage_source: str,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    cached_tokens: int | None = None,
+    latency_seconds: float | None = None,
+    estimated_cost_cny: float | None = None,
+    calls: int = 1,
+) -> None:
+    """Record provider usage without conflating it with an actual invoice.
+
+    ``usage_source`` is ``provider`` for SDK-reported usage and ``estimated``
+    when a caller had to bound a request locally. ``estimated_cost_cny`` is a
+    local estimate under an operator-supplied rate card; an actual bill is not
+    represented by any metric.
+    """
+    LLM_USAGE_CALLS.labels(model=model, provider=provider, kind=kind, usage_source=usage_source).inc(max(1, calls))
+    if input_tokens is not None and input_tokens >= 0:
+        LLM_USAGE_TOKENS.labels(model=model, provider=provider, kind=kind, direction="input", source=usage_source).inc(
+            input_tokens
+        )
+    if output_tokens is not None and output_tokens >= 0:
+        LLM_USAGE_TOKENS.labels(model=model, provider=provider, kind=kind, direction="output", source=usage_source).inc(
+            output_tokens
+        )
+    if cached_tokens is not None and cached_tokens >= 0:
+        LLM_USAGE_CACHED_TOKENS.labels(model=model, provider=provider, kind=kind).inc(cached_tokens)
+    if latency_seconds is not None and latency_seconds >= 0:
+        LLM_USAGE_LATENCY.labels(model=model, provider=provider, kind=kind).observe(latency_seconds)
+    if estimated_cost_cny is not None and estimated_cost_cny >= 0:
+        LLM_ESTIMATED_COST.labels(model=model, provider=provider, kind=kind).inc(estimated_cost_cny)
 
 
 def record_db_error():
