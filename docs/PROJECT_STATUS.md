@@ -88,7 +88,7 @@ an answer to the review-required flags.
   pagination and a unified `{code, message}` error envelope.
 - The Vue data explorer calls the admissions endpoint through the existing
   Gateway route.
-- `mvn verify` passes 17 Java tests. A real MySQL 8.4 + Redis 7 + Gateway run
+- `mvn verify` passes 18 Catalog tests plus 8 Gateway limiter tests. A real MySQL 8.4 + Redis 7 + Gateway run
   returned typed rows, provenance and bounded errors; `EXPLAIN` used the
   covering `ix_adm_history_scope_rank` index for counts and `ix_adm_lookup` for
   school history. Frontend `vitest` (130 tests), `vue-tsc` and `vite build`

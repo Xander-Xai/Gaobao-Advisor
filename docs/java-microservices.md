@@ -79,7 +79,7 @@ GET /api/v1/catalog/meta
 
 验证（2026-12-02，本地）：
 
-- `mvn -f java-services/pom.xml verify`：17 项 Java 测试通过（院校目录 4、招生历史仓储 8、控制器/错误契约 5）。
+- `mvn -f java-services/pom.xml verify`：Catalog 18 项（院校目录 4、招生历史仓储 8、控制器/错误契约 6）与 Gateway 8 项测试通过。
 - 真实 MySQL 8.4 + Redis 7 + Gateway：Catalog 与 Gateway readiness 均为 `UP`；经 Gateway 查询返回强类型录取记录、`total=1200`、`next_cursor` 与 `has_more`；`SCOPE_REQUIRED`、`INVALID_LIMIT`、404 均按统一信封返回。
 - `EXPLAIN`：计数查询使用覆盖索引 `ix_adm_history_scope_rank`；院校历史使用 `ix_adm_lookup`；游标分页按主键范围扫描。
 - 前端 `vitest` 130 项、`vue-tsc` 与 `vite build` 通过。
