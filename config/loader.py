@@ -114,6 +114,35 @@ def llm_timeout_seconds() -> float:
     return value
 
 
+DEFAULT_PROVIDER_TIMEOUT_SECONDS = 20.0
+
+
+def provider_timeout_seconds() -> float:
+    """读取 Harness/研究链路的 Provider 单次请求超时（秒）。
+
+    默认值不变，仍为 20 秒。此前只有离线 A/B 基准读取
+    `GAOBAO_PROVIDER_TIMEOUT_SECONDS`，正式研究链路把 20 秒写死，导致运维
+    文档中的「可配置」只对基准成立。这里收敛为同一配置入口；非法取值回退
+    默认值，避免配置错误关闭超时保护。
+    """
+    raw = os.getenv("GAOBAO_PROVIDER_TIMEOUT_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_PROVIDER_TIMEOUT_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        logger.warning("GAOBAO_PROVIDER_TIMEOUT_SECONDS is not a number; using the default budget")
+        return DEFAULT_PROVIDER_TIMEOUT_SECONDS
+    if not MIN_LLM_TIMEOUT_SECONDS <= value <= MAX_LLM_TIMEOUT_SECONDS:
+        logger.warning(
+            "GAOBAO_PROVIDER_TIMEOUT_SECONDS must be between %s and %s; using the default budget",
+            MIN_LLM_TIMEOUT_SECONDS,
+            MAX_LLM_TIMEOUT_SECONDS,
+        )
+        return DEFAULT_PROVIDER_TIMEOUT_SECONDS
+    return value
+
+
 def load_llm_config(config_path: str | None = None) -> dict[str, Any]:
     """加载 LLM 配置，合并 YAML + 环境变量。
 

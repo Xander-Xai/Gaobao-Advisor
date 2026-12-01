@@ -248,10 +248,11 @@ External-model latency and judge limits measured on this head: model
 generation consumed 35.2 s of a 35.4 s SQL turn and 42.2 s of a 42.3 s policy
 turn; routing/SQL/RAG preparation was 0.04–0.11 s; deterministic
 finalization/persistence was under 0.05 s when the judge was skipped; a
-deterministic edge refusal completed in 0.04 s. The diagnostic judge still adds
-up to its 20 s budget only for successful model drafts, and it still cannot
-return a verdict for every draft inside that budget — the judge latency gap
-itself remains open.
+deterministic edge refusal completed in 0.04 s. That run used a 20 s judge
+budget via `GAOBAO_JUDGE_TIMEOUT_SECONDS`; the code default remains 15 s. The
+diagnostic judge still adds up to its configured budget only for successful
+model drafts, and it still cannot return a verdict for every draft inside that
+budget — the judge latency gap itself remains open.
 
 ### Not measured in this round
 
@@ -318,6 +319,34 @@ close these gates.
 
 Keep all three open until their explicitly scoped acceptance criteria are met;
 do not count old Draft PR or historical SHA state as current evidence.
+
+## Legacy extraction round, 2026-12-01 (branch `fix/legacy-extraction-20261201`)
+
+Minimal, self-contained deltas were extracted from two retained legacy PRs
+instead of force-merging whole outdated branches:
+
+- PR #215: `ix_adm_history_scope_rank` (province, year, subject type, major,
+  `min_rank`) on `admission_scores`, its forward migration `20261127_0010`,
+  the legacy-adoption exemption in the historical baseline, schema-contract
+  support for ignoring a post-baseline index, and migration tests. The
+  tracked-file-ceiling hunk (805 → 860) was deliberately not extracted.
+- PR #221: the Redis token-bucket decision now persists a non-regressing
+  logical time and returns an actionable `Retry-After`; the admin sliding
+  window uses the same non-regressing clock; the industrial profile rejects
+  missing, invalid or world-wide trusted-proxy CIDRs. The Java gateway, Nginx,
+  CI-script and load-report hunks stay with PR #221 and its own acceptance.
+
+The harness provider timeout now has one owner: `config.loader.provider_timeout_seconds()`
+reads `GAOBAO_PROVIDER_TIMEOUT_SECONDS` for the approved research engine, the
+Deep Agents adapter, the native TaskRun harness and the Context A/B benchmark.
+The code default stays 20 s; this closes the documentation gap where only the
+benchmark was configurable. PR #217 (shared governor) and PR #218 (layered
+memory) remain retained and externally blocked — see the classification table
+above; no partial extraction was safe for either.
+
+Evaluated dataset version was reconciled in the private workspace: the clean
+baseline is reproducible byte-for-byte from the source snapshot; the working
+copy had only evaluation-written application rows, not changed admissions rows.
 
 ## Live repository status commands
 

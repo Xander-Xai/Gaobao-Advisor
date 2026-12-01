@@ -20,6 +20,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from config.loader import provider_timeout_seconds
+
 MAX_ROWS = 100
 MAX_ANALYSIS_ATTEMPTS = 2
 NO_HISTORY_REASON = "no_admission_history"
@@ -184,7 +186,7 @@ def build_deep_agent(model_id: str, tools: list, subagents: list, *, lease_guard
         base_url=os.getenv("OPENAI_BASE_URL") or os.getenv("OPENAI_API_BASE") or None,
         temperature=0,
         max_tokens=1800 if any(tool.__name__ == "analyze_history" for tool in tools) else 600,
-        timeout=20,
+        timeout=provider_timeout_seconds(),
         max_retries=0,
     )
 
