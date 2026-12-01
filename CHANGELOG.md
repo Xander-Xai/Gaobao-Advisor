@@ -6,6 +6,33 @@ not imply production validation. The application version is maintained in
 
 ## Unreleased
 
+- Policy answers now degrade to an extractive, cited answer built from the
+  retrieved corpus when the model draft is empty or rejected by a deterministic
+  gate, instead of returning a content-less template. The fallback quotes only
+  corpus prose, drops synthetic school examples, and cannot invent scores or
+  policy text.
+- Empty model streams get the same bounded retry budget as retryable provider
+  errors; a persistent empty draft falls back to the grounded evidence answer.
+- The diagnostic judge now has a whole-round wall-clock budget
+  (`GAOBAO_JUDGE_TOTAL_TIMEOUT_SECONDS`, default 8 s). Deterministic
+  hallucination detection still runs on timeout, so review flags are preserved
+  without letting a slow scorer dominate answer latency.
+- Java Catalog adds deterministic admissions-history and major-catalogue read
+  endpoints with typed DTOs, cursor pagination, validated filters and a unified
+  `{code, message}` error envelope. The Vue data explorer calls the admissions
+  endpoint through the existing Gateway route.
+- Extended `docs/architecture/module-responsibilities-and-acceptance.md` and
+  removed the unused root `agent.py`, `gaokao_data.py`, `ratelimit.py` and
+  `kb_retriever.py` re-export shims; remaining scripts import
+  `server.services.kb_retriever` directly.
+- The archived static `h5/index.html` demo moved to `legacy/h5/`.
+- Final full 39-case real-model run on the frozen cases: **39/39 (100%)**
+  content/citation pass, 0 critical, 0 HTTP non-200; latency p50 30.7 s,
+  p95 40.6 s, max 41.8 s. 31/39 answers are marked degraded and 35/39
+  review-required, mostly because the diagnostic Judge exceeds its 8 s budget.
+  Provider usage/cost remain `NOT_MEASURED`; this is not production or
+  independent-gold acceptance.
+
 - Fixed the evidence handed to the LLM-as-Judge: retrieved chunks are now
   joined into one text block, so school, major and number checks use substring
   containment instead of list-element identity. The hallucination detector

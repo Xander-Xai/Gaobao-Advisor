@@ -88,6 +88,25 @@ describe('dataAPI', () => {
     expect(url).not.toContain('year=')
   })
 
+  it('admissionsHistory targets the Java catalog with bounded filters', async () => {
+    const fetchMock = mockFetchResponse({ body: { items: [], total: 0, has_more: false } })
+    global.fetch = fetchMock
+    await dataAPI.admissionsHistory({
+      province: '示例省',
+      year: 2025,
+      subjectType: '物理',
+      minScoreGte: 600,
+      limit: 10,
+    })
+    const url = fetchMock.mock.calls[0][0]
+    expect(url).toContain('/api/v1/catalog/admissions')
+    expect(url).toContain('province=')
+    expect(url).toContain('year=2025')
+    expect(url).toContain('subject_type=')
+    expect(url).toContain('min_score_gte=600')
+    expect(url).toContain('limit=10')
+  })
+
   it('overview and filters use read-only catalog endpoints', async () => {
     const fetchMock = mockFetchResponse({ body: { data_profile: 'SYNTHETIC_DEMO' } })
     global.fetch = fetchMock

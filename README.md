@@ -12,7 +12,7 @@ Gaobao Advisor（高报）是一个面向中国高考志愿咨询场景的全栈
 
 - 进行多轮志愿咨询，查询院校、专业、历史录取数据与招生计划。
 - 在知识检索有依据时查看来源；缺证据、数据或检索资产异常时明确降级或拒答。
-- 通过 Vue 数据浏览器查看演示数据，通过运营工作台管理质检任务和审核。
+- 通过 Vue 数据浏览器查看演示数据，并用 Java Catalog 的只读接口按省份、年份、科类和分数/位次筛选招生历史；通过运营工作台管理质检任务和审核。
 - 在显式启用的非生产环境中提交结构化复杂研究请求；请求属于会话所有者，进入独立审批与私有任务流程，完成后仅返回经过校验的汇总报告。
 - 用合成基准、独立数据 Oracle 和集成测试检查执行边界，而不把合成结果当作真实模型质量或招生效果。
 - 当前没有面向用户的真实志愿清单审核入口；管理端合成决策卡仅用于规则回归与评测，不构成个人方案审核或录取建议。
@@ -224,11 +224,11 @@ python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini add
 | Skills 与长期偏好记忆 | IMPLEMENTED；记忆为 opt-in 实验 | 合成与隔离测试 | 真实用户偏好安全与效果未测 |
 | Sandbox | IMPLEMENTED / INTEGRATED（研究分析范围） | CI Docker 安全负例与合成描述性分析 | 多租户生产隔离未验证 |
 | Agent Eval / 优化门禁 | IMPLEMENTED；合成 Eval 已集成 CI | 确定性/脚本化 Oracle、预算和回执完整性 | 真实模型配对实验、独立人工 Gold 未完成 |
-| Java / FastAPI / Vue 全栈 | IMPLEMENTED / INTEGRATED / MERGED | 主线 CI 含 Python、Vue、MySQL、Redis、Compose smoke | 真实业务部署、容量/SLO 未验证 |
+| Java / FastAPI / Vue 全栈 | IMPLEMENTED / INTEGRATED / MERGED | 主线 CI 含 Python、Vue、MySQL、Redis、Compose smoke；Java 招生历史查询在真实 MySQL 8.4 + Redis + Gateway 本地联调通过，`EXPLAIN` 命中覆盖索引 | 真实业务部署、容量/SLO 未验证 |
 
 唯一动态状态入口为 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)，其中记录当前边界、证据链接及实时 GitHub 查询方式。当前分支、Issue、PR、CI、Release 等可能变化的信息请以 GitHub 为准。
 
-2026-12-02 工程收尾记录：在冻结的咨询/RAG/Judge 代码路径上，真实硅基流动 `Qwen/Qwen3-8B` 对 39 条 owner-attested 业务用例完成 **36/39（92.31%）**，0 个 critical failure；SQL 15/15、拒答 10/10、多轮 4/4、政策 RAG 7/10。3 条失败均为 `policy_content_missing`（非 critical）；其中 1 条在一次定向重试后通过，2 条在两次调用中均返回空模型草稿并进入保守模板。33/39 的答案因 Judge 超时带 `JUDGE_UNAVAILABLE` 复核标记，但代码保留已通过确定性证据门的草稿，不会因 Judge 超时丢弃正常答案。完整分母、重试、延迟与边界见 [`docs/validation/real-model-eval-20261202.md`](docs/validation/real-model-eval-20261202.md)。该结果不是生产验收。
+2026-12-02 最终治理记录：在冻结的咨询/RAG/Judge 代码路径上，真实硅基流动 `Qwen/Qwen3-8B` 对 39 条 owner-attested 业务用例完成 **39/39（100%）** 的内容/引用确定性检查，0 个 critical failure；SQL 15/15、拒答 10/10、多轮 4/4、政策 RAG 10/10；development 26/26、holdout 13/13。延迟 p50 30.7s、p95 40.6s、max 41.8s（基线 p50 34.3s、p95 63.1s、max 324.1s）。政策答案在模型草稿为空或被确定性门拒绝时，改为引用检索语料的抽取式回答；新增“答案需与检索证据共享 4-gram”和“不得把合成示例院校当作真实例子”两条确定性门。31/39 答案带降级标记、35/39 需复核，主要是诊断 Judge 超过 8s 总预算；确定性幻觉检测仍会执行。该通过率是内容/引用检查，不是独立 gold 或真实招生正确率；完整边界见 [`docs/validation/real-model-eval-20261202.md`](docs/validation/real-model-eval-20261202.md)。
 
 2026-12-01 真实研究验收：MiniMax-M3.1-Flash 的 3 个代表性研究范围达到 `VERIFIED_PARTIAL_RESEARCH`，包含独立 SQL 回执与沙箱校验；首次/重试失败尝试保留在证据中，不能表述为无失败的完整成功率。真实研究成本为按量付费快照估算（≈¥0.365），不等于实际账单对账。Provider 账单、Context 真实收益、真实招生质量与生产 UAT 仍为 `NOT_MEASURED`；详见 [`docs/validation/minimax-real-acceptance-20261201.md`](docs/validation/minimax-real-acceptance-20261201.md)。
 

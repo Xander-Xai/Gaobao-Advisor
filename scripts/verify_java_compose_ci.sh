@@ -94,6 +94,25 @@ except urllib.error.HTTPError as exc:
     assert exc.code == 404, exc.code
 else:
     raise AssertionError("expected 404 for unknown school")
+
+with urllib.request.urlopen(base + "/api/v1/catalog/admissions?year=2025&limit=2", timeout=10) as response:
+    admissions = json.load(response)
+assert admissions["count"] == len(admissions["items"]), admissions
+assert admissions["total"] >= admissions["count"], admissions
+assert all("school_name" in row and row["year"] == 2025 for row in admissions["items"]), admissions
+
+with urllib.request.urlopen(base + "/api/v1/catalog/meta", timeout=10) as response:
+    meta = json.load(response)
+assert meta["profile"] == "SYNTHETIC_DEMO", meta
+assert meta["synthetic"] is True, meta
+
+try:
+    urllib.request.urlopen(base + "/api/v1/catalog/admissions", timeout=10)
+except urllib.error.HTTPError as exc:
+    assert exc.code == 400, exc.code
+else:
+    raise AssertionError("expected 400 for missing admissions scope")
+print("Java admissions + provenance smoke: PASS")
 print("Java + MySQL/Redis + Python public API smoke: PASS")
 PY
 

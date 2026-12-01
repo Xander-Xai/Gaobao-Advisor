@@ -21,8 +21,9 @@ if [ "${#CATALOG_READ_PASSWORD}" -lt 48 ]; then
 fi
 
 export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
-# Only the three already-migrated public tables are readable. No grants on
-# conversations, messages, admin audit, or mutation privileges.
+# Only the public read model is readable: schools, admission scores, enrollment
+# plans, majors and dataset provenance. No grants on conversations, messages,
+# admin audit, memory, sandbox or any mutation/DDL privilege.
 mysql --protocol=tcp -hmysql -uroot --batch <<SQL
 CREATE USER IF NOT EXISTS 'gaobao_reader'@'%' IDENTIFIED BY '$CATALOG_READ_PASSWORD';
 ALTER USER 'gaobao_reader'@'%' IDENTIFIED BY '$CATALOG_READ_PASSWORD';
@@ -30,6 +31,8 @@ REVOKE IF EXISTS ALL PRIVILEGES, GRANT OPTION FROM 'gaobao_reader'@'%';
 GRANT SELECT ON $MYSQL_DATABASE.schools TO 'gaobao_reader'@'%';
 GRANT SELECT ON $MYSQL_DATABASE.admission_scores TO 'gaobao_reader'@'%';
 GRANT SELECT ON $MYSQL_DATABASE.enrollment_plans TO 'gaobao_reader'@'%';
+GRANT SELECT ON $MYSQL_DATABASE.majors TO 'gaobao_reader'@'%';
+GRANT SELECT ON $MYSQL_DATABASE.dataset_snapshots TO 'gaobao_reader'@'%';
 SQL
 unset MYSQL_PWD
-echo "Java Catalog least-privilege grants installed (three SELECT-only tables)"
+echo "Java Catalog least-privilege grants installed (five SELECT-only tables)"

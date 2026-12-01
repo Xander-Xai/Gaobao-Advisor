@@ -146,6 +146,37 @@ def _unsupported_numbers(state: dict, candidate: str) -> bool:
     return any(m.group(1).replace(",", "") not in observed for m in _ASSERTED_NUMBER.finditer(candidate))
 
 
+_SYNTHETIC_SCHOOL = re.compile(r"[一-鿿]{2,}(?:大学|学院)")
+_NON_EVIDENCE_CHAR = re.compile(r"[^0-9A-Za-z\u4e00-\u9fff]+")
+_EVIDENCE_NGRAM = 4
+
+
+def _normalise_evidence_text(text: str) -> str:
+    return _NON_EVIDENCE_CHAR.sub("", str(text or ""))
+
+
+def _grounded_in_retrieved_evidence(state: dict, candidate: str) -> bool:
+    """True when the draft shares a 4-gram with at least one retrieved chunk.
+
+    This is a deterministic grounding check for knowledge answers, not a
+    semantic fact verdict. It stops a generic "I will follow the rules" reply
+    from being served as a policy answer when the diagnostic judge is
+    unavailable, and falls back to the extractive evidence answer instead.
+    """
+    chunks = state.get("rag_chunks") or []
+    answer = _normalise_evidence_text(candidate)
+    if not answer or not chunks:
+        return True
+    for chunk in chunks:
+        if not isinstance(chunk, dict):
+            continue
+        text = _normalise_evidence_text(chunk.get("text"))
+        for index in range(0, max(0, len(text) - _EVIDENCE_NGRAM + 1)):
+            if text[index : index + _EVIDENCE_NGRAM] in answer:
+                return True
+    return False
+
+
 _ADMISSION_FACT_NUMERIC = re.compile(r"^numeric:.*(?:分|位次|名)")
 _HARD_HALLUCINATION_PREFIXES = (
     "entity_school:",
@@ -190,6 +221,14 @@ def _deterministic_gate_issues(state: dict, candidate: str) -> list[str]:
         issues.append("UNVERIFIED_NUMERIC_CLAIM")
     elif has_unbound_school_score(state, candidate):
         issues.append("UNBOUND_SCHOOL_SCORE")
+    if state.get("knowledge_query") and not _grounded_in_retrieved_evidence(state, candidate):
+        issues.append("POLICY_EVIDENCE_UNGROUNDED")
+    if state.get("knowledge_query") and "示例" in candidate and _SYNTHETIC_SCHOOL.search(candidate):
+        # A policy answer must not present a fictional demo institution as a
+        # real example. SQL answers legitimately return synthetic rows because
+        # the whole demo database is synthetic, so this gate is scoped to
+        # knowledge questions.
+        issues.append("SYNTHETIC_SCHOOL_CLAIM")
     return issues
 
 

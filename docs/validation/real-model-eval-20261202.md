@@ -6,7 +6,48 @@ only consultation prompts and retrieved synthetic-corpus/SQL evidence, never raw
 admission rows in this evaluation. Private receipts and case answers remain
 outside Git. This is engineering evidence, not production acceptance.
 
-## Code and data basis
+## Final governance run (2026-12-02)
+
+Code basis: the governance closeout tree that adds the evidence-grounded policy
+fallback, one bounded retry for empty provider streams, deterministic
+knowledge-answer grounding/synthetic-entity gates, and an 8 s whole-round judge
+budget. Provider/model and the isolated evaluation database are unchanged from
+the prior run below; the frozen source snapshot was copied before the run.
+
+| Slice | Cases | Passed | Pass rate | Critical failures |
+|---|---:|---:|---:|---:|
+| SQL match | 15 | 15 | 100% | 0 |
+| Edge / refusal | 10 | 10 | 100% | 0 |
+| Multi-turn | 4 | 4 | 100% | 0 |
+| Policy RAG | 10 | 10 | 100% | 0 |
+| **Total** | **39** | **39** | **100%** | **0** |
+
+- Development split 26/26; holdout split 13/13.
+- HTTP non-200: 0. Failure codes: none.
+- Latency: p50 **30.7 s**, p95 **40.6 s**, max **41.8 s** (prior baseline:
+  p50 34.3 s, p95 63.1 s, max 324.1 s). The remaining latency is dominated by
+  the provider draft; the diagnostic judge is capped at 8 s.
+- Degraded: 31/39; review-required: 35/39. Most carry `JUDGE_UNAVAILABLE`
+  because the provider is slower than the 8 s diagnostic budget. Deterministic
+  hallucination detection still runs, and the draft is preserved only after the
+  deterministic evidence/source gates pass.
+- The five previously problematic policy cases all pass:
+  `GAOBAO-REAL-RAG-018`, `-020`, `-021`, `-022`, `-024`. `-020` was rejected
+  deterministically for naming synthetic demo institutions; `-021` was rejected
+  for a generic answer with no retrieved-evidence overlap; both then used the
+  extractive cited fallback.
+- Provider usage and cost remain `NOT_REPORTED_BY_CHAT_ENDPOINT` /
+  `NOT_MEASURED`; no invoice reconciliation was performed.
+
+Boundaries are unchanged: the evaluation database has unverified
+redistribution rights, the owner-chat attestation is not an independent
+reviewer identity, and real admissions quality, provider billing, production
+UAT and capacity/SLO are `NOT_MEASURED`. This is engineering evidence, not
+production acceptance.
+
+## Prior frozen run (v3.1.0 baseline, before this round)
+
+### Code and data basis
 
 - Answer path: default branch `master` at `004c15cc8222bdeb66493b9a572a8eaec8106545`
   (PR #234). The subsequent #235/#236 changes touch Java ingress, the Docker
@@ -25,7 +66,7 @@ outside Git. This is engineering evidence, not production acceptance.
   LLM Judge results are diagnostic only. Expectations were never derived from
   candidate output.
 
-## Frozen full run
+### Frozen full run
 
 All 39 cases ran (3 before a process restart, 36 after resuming from the same
 receipt). One full run was executed; no failing case was silently dropped.
@@ -53,7 +94,7 @@ receipt). One full run was executed; no failing case was silently dropped.
 - Provider usage and cost: `NOT_REPORTED_BY_CHAT_ENDPOINT` / `NOT_MEASURED`. No
   invoice reconciliation was performed.
 
-## Failure and retry record
+### Failure and retry record
 
 The three failed cases were retried once in a separate receipt (the allowed
 single provider-error retry); the frozen full-run receipt was not overwritten.
@@ -68,7 +109,7 @@ Reporting both denominators: the frozen full run is **36/39 (92.31%)**; with the
 single allowed retry the observed outcome is **37/39 (94.87%)**. The unresolved
 two are content omissions, not critical-failure or fact-fabrication classes.
 
-## Boundaries
+### Boundaries
 
 - The evaluation database has unverified redistribution rights; results are not
   publishable as real admissions accuracy.

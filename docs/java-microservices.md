@@ -57,6 +57,34 @@ CI 门禁：`.github/workflows/java-services.yml`（`java-unit-tests` + `java-co
 
 JUnit/H2（MySQL 模式）测试覆盖参数化 SQL、分页、cursor、来源标记；网关测试验证限流 Key 不受 X-Forwarded-For 欺骗。上述单测不能替代 MySQL/Redis/Docker 的真实联调；Chat SSE 事件、鉴权透传、两个网关副本的共享限流、数据库和 Redis 故障与健康检查由 CI 的 `java-compose-smoke` 阶段自动覆盖。
 
+## 招生历史查询接口（2026-12-02）
+
+Catalog 在既有院校目录之外，新增确定性招生历史只读接口。所有查询参数化、游标分页、带稳定错误码，不调用模型，不写库，不改变 Python 数据接口契约。
+
+~~~text
+GET /api/v1/catalog/admissions
+    province, year, subject_type, school_id, major_id,
+    min_score_gte, min_score_lte, min_rank_gte, min_rank_lte,
+    batch, limit (1-100, default 20), cursor
+GET /api/v1/catalog/schools/{schoolId}/admissions
+GET /api/v1/catalog/majors?q=&category=&limit=&cursor=
+GET /api/v1/catalog/meta
+~~~
+
+- 响应为强类型 DTO（`AdmissionPage` / `AdmissionRecord` / `MajorPage` / `CatalogMeta`），JSON 使用 snake_case；每条录取记录保留 `major_id`（空表示院校线）、`data_source_note` 与 `synthetic`。
+- 查询至少需要 `province`、`year`、`subject_type`、`school_id`、`major_id` 之一，否则返回 `400 SCOPE_REQUIRED`，避免无界全表扫描；非法年份、分数/位次范围、limit、cursor 分别返回稳定错误码。
+- 统一错误信封 `{code, message}`；未预期异常只返回 `500 INTERNAL_ERROR`，不回显 SQL 或连接串。
+- `/meta` 从 `dataset_snapshots` 读取数据版本、profile、合成标记与生成时间；导入数据集未登记时返回空版本而不是猜测。
+- 前端数据浏览器新增“招生历史查询”面板，经同一 Gateway 路由调用该接口；Python `/api/v1/data/*` 仍是其原有契约所有者。
+
+验证（2026-12-02，本地）：
+
+- `mvn -f java-services/pom.xml verify`：17 项 Java 测试通过（院校目录 4、招生历史仓储 8、控制器/错误契约 5）。
+- 真实 MySQL 8.4 + Redis 7 + Gateway：Catalog 与 Gateway readiness 均为 `UP`；经 Gateway 查询返回强类型录取记录、`total=1200`、`next_cursor` 与 `has_more`；`SCOPE_REQUIRED`、`INVALID_LIMIT`、404 均按统一信封返回。
+- `EXPLAIN`：计数查询使用覆盖索引 `ix_adm_history_scope_rank`；院校历史使用 `ix_adm_lookup`；游标分页按主键范围扫描。
+- 前端 `vitest` 130 项、`vue-tsc` 与 `vite build` 通过。
+- 数据为验证用合成种子，不代表真实招生数据或生产 SLO。
+
 ## 分布式机制及边界
 
 启用 Java 叠加时，Nginx >=1.27.3 的共享 upstream zone 与 `resolve` 使用 Docker DNS 动态发现 java-gateway 副本。
@@ -65,7 +93,7 @@ CI 会通过 Nginx 访问日志证实两个后端都收到了请求、停止其�
 
 Spring Cloud Gateway 使用 Docker DNS 定位服务。自定义 `FailClosedCatalogRateLimiterGatewayFilterFactory` 不使用 Spring Cloud 默认 RedisRateLimiter 的故障放行路径，而是通过 Redis Lua（`TIME` + 原子读改写）执行令牌桶，Redis 故障/脚本失败/超时均返回 HTTP 503。Redis 令牌桶以 `gaobao:catalog:public:v2` 作为**所有匿名目录流量共享的全局 Key**：默认每秒恢复 20 Token，最多突发 40，耗尽返回 HTTP 429。此设计刻意不信任客户端可伪造的代理 IP 头；不是按用户的额度，会让不同用户互相影响。Redis 故障不能静默放行。实际副本均衡需要用压测证据验证；没有引入 Nacos/Eureka，不声称提供跨可用区高可用、分布式事务或生产 SLA。
 
-Catalog 只执行 SELECT，Hikari 连接设为 readOnly。Java overlay 现在先运行一次性 `catalog-db-init`，通过单独的根凭据完成 `gaobao_reader` 授权并在完成后退出；业务 Catalog 只收到自己的 `CATALOG_READ_PASSWORD`，它不是 Python API 使用的写入账号。授权仅覆盖 `schools`、`admission_scores`、`enrollment_plans` 三张表的 SELECT 权限。CI 使用真实 MySQL 账号验证了三表可读、会话表不可读、UPDATE 与 CREATE TABLE 均被拒绝。新增或重建已有 `.env.full` 时使用 `python scripts/setup_full_env.py --add-java-reader`，不会重写已有数据库密码。不要将该演示网络视为公网生产网络。Redis/MySQL 不应映射到公网。生产还需 TLS、Redis 认证、审计、链路追踪和故障演练。
+Catalog 只执行 SELECT，Hikari 连接设为 readOnly。Java overlay 现在先运行一次性 `catalog-db-init`，通过单独的根凭据完成 `gaobao_reader` 授权并在完成后退出；业务 Catalog 只收到自己的 `CATALOG_READ_PASSWORD`，它不是 Python API 使用的写入账号。授权仅覆盖 `schools`、`admission_scores`、`enrollment_plans`、`majors`、`dataset_snapshots` 五张公开读模型表的 SELECT 权限；会话、记忆、审计与写/DDL 权限仍拒绝。CI 使用真实 MySQL 账号验证了五表可读、会话表不可读、UPDATE 与 CREATE TABLE 均被拒绝。新增或重建已有 `.env.full` 时使用 `python scripts/setup_full_env.py --add-java-reader`，不会重写已有数据库密码。不要将该演示网络视为公网生产网络。Redis/MySQL 不应映射到公网。生产还需 TLS、Redis 认证、审计、链路追踪和故障演练。
 
 ## 已取得的演示环境验收证据
 

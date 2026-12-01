@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 # Disclaimer suffix appended to all advice
@@ -10,6 +11,68 @@ _DISCLAIMER = (
     "本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，"
     "不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
 )
+
+_KNOWLEDGE_EVIDENCE_LEAD = "根据知识库检索到的合成演示语料，与您的问题直接相关的原文依据如下："
+_SYNTHETIC_SCHOOL = re.compile(r"[一-鿿]{2,}(?:大学|学院)")
+_SENTENCE_SPLIT = re.compile(r"(?<=[。！？；;])")
+
+
+def _strip_synthetic_claim_sentences(text: str) -> str:
+    """Drop corpus chrome and sentences naming fictional demo institutions.
+
+    The extractive fallback quotes corpus prose verbatim. Headings, blockquote
+    disclaimers and the synthetic school examples are not answer content and
+    must not be re-emitted as if they were a school claim.
+    """
+    kept: list[str] = []
+    for line in str(text or "").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("#", ">", "<!--")):
+            continue
+        for sentence in _SENTENCE_SPLIT.split(stripped):
+            value = sentence.strip()
+            if not value:
+                continue
+            if "示例" in value and _SYNTHETIC_SCHOOL.search(value):
+                continue
+            kept.append(value)
+    return "\n".join(kept)
+
+
+def build_knowledge_evidence_reply(state: dict[str, Any], max_chars: int = 1600) -> str:
+    """Compose a deterministic, extractive answer from retrieved corpus chunks.
+
+    This is the controlled-degradation path: when the model draft is empty or
+    is rejected by a deterministic evidence gate, the answer must still carry
+    the retrieved policy content and its citation instead of a content-less
+    status template. Only verbatim corpus prose is quoted, so the fallback
+    cannot invent schools, scores or policy text.
+    """
+    if not state.get("knowledge_query"):
+        return ""
+    chunks = state.get("rag_chunks") or []
+    parts: list[str] = [_KNOWLEDGE_EVIDENCE_LEAD]
+    seen: set[tuple[str, str]] = set()
+    budget = 0
+    for chunk in chunks:
+        if not isinstance(chunk, dict):
+            continue
+        source = str(chunk.get("source") or chunk.get("section_title") or chunk.get("group_id") or "").strip()
+        text = _strip_synthetic_claim_sentences(chunk.get("text") or "")
+        if not text:
+            continue
+        key = (source, text[:80])
+        if key in seen:
+            continue
+        seen.add(key)
+        block = f"{text}\n（来源：{source}）" if source else text
+        if len(parts) > 1 and budget + len(block) > max_chars:
+            break
+        parts.append(block)
+        budget += len(block)
+        if len(parts) > 3:
+            break
+    return "\n\n".join(parts) if len(parts) > 1 else ""
 
 
 def render_reply_node(state: dict[str, Any]) -> dict[str, Any]:
@@ -26,6 +89,18 @@ def render_reply_node(state: dict[str, Any]) -> dict[str, Any]:
 
         reply, card = build_history_reply(state)
         return {"reply": reply, "template_reply": reply, "reply_source": "graph", "structured_result": card}
+
+    if not state.get("reply") and state.get("rag_evidence"):
+        evidence_reply = build_knowledge_evidence_reply(state)
+        if evidence_reply:
+            trace = list(state.get("trace", []))
+            trace.append({"node": "render_reply", "event": "knowledge_evidence_template"})
+            return {
+                "reply": evidence_reply,
+                "template_reply": evidence_reply,
+                "trace": trace,
+                "reply_source": "template",
+            }
 
     # 如果 reply 已有,追加 disclaimer(来源标注由 source_attribution 节点处理)
     existing_reply = state.get("reply", "")
