@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import os
+import time
 from typing import Any
 
 from openai import AsyncOpenAI
@@ -17,6 +18,7 @@ from openai import AsyncOpenAI
 from config.loader import load_llm_config
 from quality.judge.dimensions import build_dimension_messages
 from quality.judge.scorecard import DIMENSION_WEIGHTS, DimensionScore
+from server.llm_usage import observe_llm_usage, provider_label
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +41,25 @@ def _judge_timeout_seconds() -> int:
         logger.warning("GAOBAO_JUDGE_TIMEOUT_SECONDS must be between 5 and 300; using the default budget")
         return 15
     return value
+
+
+def _judge_extra_body(model_name: str) -> dict[str, Any]:
+    """Disable hybrid-reasoning deliberation for structured judge output.
+
+    Qwen3-class providers spend hundreds of hidden reasoning tokens per request
+    unless thinking is disabled. That latency exceeds the diagnostic budget and
+    turns structured grading into ``JUDGE_UNAVAILABLE`` even though the provider
+    returns a valid JSON answer. Operators can force the behaviour with
+    ``GAOBAO_JUDGE_DISABLE_THINKING`` (``auto`` by default).
+    """
+    raw = os.getenv("GAOBAO_JUDGE_DISABLE_THINKING", "auto").strip().lower()
+    if raw in {"0", "false", "no", "off"}:
+        return {}
+    model = (model_name or "").lower()
+    hybrid_reasoning = "qwen3" in model or "qwen-3" in model or "qwq" in model
+    if raw in {"1", "true", "yes", "on"} or (raw == "auto" and hybrid_reasoning):
+        return {"enable_thinking": False}
+    return {}
 
 
 # ── 超时和重试常量 ──────────────────────────────────────────────────
@@ -141,12 +162,38 @@ class JudgeRouter:
     async def _call_llm(self, messages: list[dict[str, str]]) -> str:
         """调用 LLM 并返回回复文本。"""
         client = self._get_client()
-
-        response = await client.chat.completions.create(
-            model=self.model_name,
-            messages=messages,
-            temperature=0.1,  # 评分需要确定性输出
-            max_tokens=500,
+        model = self.model_name
+        extra_body = _judge_extra_body(model)
+        started = time.monotonic()
+        try:
+            response = await client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=0.1,  # 评分需要确定性输出
+                max_tokens=500,
+                **({"extra_body": extra_body} if extra_body else {}),
+            )
+        except Exception as exc:
+            # An OpenAI-compatible provider may reject the vendor-specific
+            # thinking flag. A 400 is not billed, so retry once without it
+            # rather than losing grading for the whole deployment.
+            if extra_body and getattr(exc, "status_code", None) == 400:
+                logger.warning("Judge provider rejected enable_thinking; retrying without it")
+                response = await client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    temperature=0.1,
+                    max_tokens=500,
+                )
+            else:
+                raise
+        latency = time.monotonic() - started
+        observe_llm_usage(
+            model=model,
+            provider=provider_label(str(getattr(client, "base_url", ""))),
+            kind="judge",
+            usage=getattr(response, "usage", None),
+            latency_seconds=latency,
         )
         content = response.choices[0].message.content
         return (content or "").strip()

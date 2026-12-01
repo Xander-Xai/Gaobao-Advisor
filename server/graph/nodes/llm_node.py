@@ -29,6 +29,7 @@ from server.agent.llm_reliability import (
     build_llm_context,
     estimate_messages_tokens,
 )
+from server.llm_usage import observe_llm_usage, provider_label
 from server.user_memory import prompt_context
 
 MODEL = "gpt-4o"  # Default model if config fails
@@ -46,6 +47,18 @@ _client: OpenAI | None = None
 _client_lock = threading.Lock()
 _config: dict | None = None
 _FALLBACK_REPLY = "抱歉，我现在暂时无法给出完整分析。请稍后再试，或者告诉我你的省份和分数，我帮你做个初步判断。"
+
+
+def _stream_usage_options() -> dict[str, dict[str, bool]]:
+    """Ask OpenAI-compatible streams for the final usage chunk.
+
+    Disable with ``GAOBAO_LLM_STREAM_USAGE=false`` for a provider that rejects
+    ``stream_options``; usage then stays ``unavailable`` instead of failing the
+    answer.
+    """
+    if os.getenv("GAOBAO_LLM_STREAM_USAGE", "true").strip().lower() in {"0", "false", "no", "off"}:
+        return {}
+    return {"stream_options": {"include_usage": True}}
 
 
 def _get_config() -> dict:
@@ -154,6 +167,7 @@ def llm_node(state: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
+        call_started = time.monotonic()
         response = _sync_retry(
             lambda: client.chat.completions.create(
                 model=cfg["model"],
@@ -161,6 +175,13 @@ def llm_node(state: dict[str, Any]) -> dict[str, Any]:
                 temperature=cfg.get("temperature", 0.7),
                 max_tokens=cfg.get("max_tokens") or 2000,
             )
+        )
+        observe_llm_usage(
+            model=cfg["model"],
+            provider=provider_label(cfg.get("base_url")),
+            kind="chat",
+            usage=getattr(response, "usage", None),
+            latency_seconds=time.monotonic() - call_started,
         )
         content = response.choices[0].message.content
         reply = (content or "").strip()
@@ -350,6 +371,7 @@ def llm_node_stream(state: dict[str, Any]) -> Generator[tuple[str, bool], None, 
         context = _build_chat_context_sync(state, system_prompt)
         messages = context.messages
 
+        call_started = time.monotonic()
         stream = _sync_retry(
             lambda: client.chat.completions.create(
                 model=cfg["model"],
@@ -357,11 +379,22 @@ def llm_node_stream(state: dict[str, Any]) -> Generator[tuple[str, bool], None, 
                 temperature=cfg.get("temperature", 0.7),
                 max_tokens=cfg.get("max_tokens") or 2000,
                 stream=True,
+                **_stream_usage_options(),
             )
         )
+        usage = None
         for chunk in stream:
+            if getattr(chunk, "usage", None) is not None:
+                usage = chunk.usage
             if chunk.choices and chunk.choices[0].delta.content:
                 yield (chunk.choices[0].delta.content, False)
+        observe_llm_usage(
+            model=cfg["model"],
+            provider=provider_label(cfg.get("base_url")),
+            kind="chat",
+            usage=usage,
+            latency_seconds=time.monotonic() - call_started,
+        )
         return  # Normal completion
     except Exception:
         # Prefer the grounded template produced by render_reply when present;
@@ -411,22 +444,34 @@ async def generate_chat_candidate(state: dict[str, Any]) -> tuple[str, bool]:
     ) as client:
         for attempt in range(MAX_RETRIES + 1):
             try:
+                call_started = time.monotonic()
                 stream = await client.chat.completions.create(
                     model=cfg["model"],
                     messages=messages,
                     temperature=cfg.get("temperature", 0.7),
                     max_tokens=cfg.get("max_tokens") or 2000,
                     stream=True,
+                    **_stream_usage_options(),
                 )
                 chunks: list[str] = []
                 total_chars = 0
+                usage = None
                 async for chunk in stream:
+                    if getattr(chunk, "usage", None) is not None:
+                        usage = chunk.usage
                     if chunk.choices and chunk.choices[0].delta.content:
                         piece = chunk.choices[0].delta.content
                         total_chars += len(piece)
                         if total_chars > 16000:
                             raise ValueError("LLM draft exceeds final-answer budget")
                         chunks.append(piece)
+                observe_llm_usage(
+                    model=cfg["model"],
+                    provider=provider_label(cfg.get("base_url")),
+                    kind="chat",
+                    usage=usage,
+                    latency_seconds=time.monotonic() - call_started,
+                )
                 reply = "".join(chunks).strip()
                 if not reply:
                     # A provider can return a syntactically successful stream

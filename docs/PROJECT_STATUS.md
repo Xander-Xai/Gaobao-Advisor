@@ -32,14 +32,16 @@ synthetic/demo source release; production acceptance remains **HOLD**.
   [`validation/real-model-eval-20261202.md`](validation/real-model-eval-20261202.md).
 - Judge timeouts mark answers `JUDGE_UNAVAILABLE` for review but preserve drafts
   that already passed deterministic evidence/source gates; they do not discard
-  normal answers.
+  normal answers. The observed timeout root cause was Qwen3 hidden reasoning,
+  fixed in v3.1.2 by disabling thinking for structured Judge calls; the Judge
+  remains diagnostic, not a mandatory gate.
 - CI run `46639488818` failed only `No-Key Container Smoke Test`
   (`failure_probes.output_limit=false`). Fixed by streaming the negative probe
   while the container is alive; the real Docker probe now reliably triggers the
   64 KiB host bound. Assertions and safety limits were not weakened.
 - Legacy PR queue: #215 superseded by #231; #221's security code extracted via
-  #235; #217 and #218 remain deferred to production gates in #216/#219 with
-  archived patches.
+  #235; #217 and #218 are archived and closed, with complete patches verified
+  against their PR heads and remaining production scope tracked by #216/#219.
 - Remaining production gates are unchanged: authorized data rights, independent
   gold/reviewer, real provider billing reconciliation, real Context/UAT and
   capacity/SLO validation.
@@ -47,7 +49,7 @@ synthetic/demo source release; production acceptance remains **HOLD**.
 ## Final governance round (2026-12-02)
 
 This round closes the remaining engineering defects on the v3.1.0 baseline and
-is published as the **v3.1.1** patch release. It does not change the production
+is published as the **v3.1.2** patch release. It does not change the production
 verdict (**HOLD**).
 
 ### Answer path (`IMPLEMENTED` / `VERIFIED`)
@@ -66,19 +68,34 @@ verdict (**HOLD**).
   (`GAOBAO_JUDGE_TOTAL_TIMEOUT_SECONDS`, default 8 s); deterministic
   hallucination detection still runs on timeout, so review flags are kept
   without letting scoring dominate latency.
+- The `JUDGE_UNAVAILABLE` root cause is fixed: Qwen3-class models were spending
+  hundreds of hidden reasoning tokens per dimension, exceeding the diagnostic
+  budget. Judge calls now disable thinking for structured grading
+  (`GAOBAO_JUDGE_DISABLE_THINKING=auto`) and fall back once if a provider rejects
+  the vendor field. Three representative real-model cases scored all dimensions
+  in 2.8–5.4 s; the frozen 39-case suite was intentionally not re-run.
+- Provider usage observation now covers chat drafts, Judge calls and Deep Agents
+  through the existing Prometheus registry: model, provider, input/output
+  tokens, cached prompt tokens, call count and latency. Cost is an optional
+  local estimate under an operator-supplied CNY rate card; the provider invoice
+  remains `NOT_MEASURED`.
 
 Final full 39-case real-model run on the frozen cases and isolated evaluation
 database (SiliconFlow `Qwen/Qwen3-8B`): **39/39 (100%)**, 0 critical failures,
 0 HTTP non-200; SQL 15/15, edge/refusal 10/10, multi-turn 4/4, policy RAG 10/10;
 development 26/26, holdout 13/13. Latency p50 **30.7 s**, p95 **40.6 s**, max
 **41.8 s** (baseline p50 34.3 s / p95 63.1 s / max 324.1 s). 31/39 answers are
-marked degraded, mostly `JUDGE_UNAVAILABLE`; 35/39 require review. Provider
-usage/cost remain `NOT_MEASURED`. Evidence:
+marked degraded, mostly `JUDGE_UNAVAILABLE`; 35/39 require review. The Judge
+timeout root cause is fixed and verified on representative cases after the run;
+provider usage is now observable, while provider billing remains
+`NOT_MEASURED`. Evidence:
 [`validation/real-model-eval-20261202.md`](validation/real-model-eval-20261202.md).
 
-The 39/39 result is a deterministic content/citation pass rate on
-owner-attested cases; it is not independent gold, real admissions accuracy or
-an answer to the review-required flags.
+The 39/39 result is a deterministic content/citation pass rate on the frozen
+owner-attested cases; it is not model accuracy, independent gold, real
+admissions accuracy or an answer to the review-required flags. The holdout
+13/13 includes `GAOBAO-REAL-RAG-018`, which directed the policy-fallback fix, so
+the holdout split is not an independent generalization estimate.
 
 ### Java deterministic data query (`IMPLEMENTED` / `INTEGRATED` / `VERIFIED`)
 
@@ -373,14 +390,16 @@ deterministic edge refusal completed in 0.04 s. That run used a 20 s judge
 budget via `GAOBAO_JUDGE_TIMEOUT_SECONDS`; the code default remains 15 s. The
 diagnostic judge still adds up to its configured budget only for successful
 model drafts, and it still cannot return a verdict for every draft inside that
-budget — the judge latency gap itself remains open.
+budget during the 2026-12-01 run. The 2026-12-02 root-cause fix (disable Qwen3
+hidden thinking for structured Judge calls) was verified on three representative
+cases after that run; the frozen 39-case suite was not re-executed.
 
 ### Not measured in this round
 
 | Item | State | Why it stays open |
 |---|---|---|
 | Real research Harness outcome | `NOT_MEASURED` | The approved-research path is merged and CI-verified in synthetic/injected-worker tests; no authorized real-provider research run was performed |
-| Provider token usage and cost | `NOT_MEASURED` | The chat endpoint does not report usage; no billing reconciliation exists |
+| Provider token usage and cost | USAGE `OBSERVABLE`; BILL `NOT_MEASURED` | Chat/Judge/Deep Agents now record provider-reported tokens, cache hits, calls and latency; cost is an optional local estimate and no invoice reconciliation exists |
 | Real-model Context A/B | `NOT_MEASURED` | The real-model arm stopped with `provider_error_usage_unknown`; only the scripted stub comparison exists |
 | Real admissions quality, source rights, independent gold | `NOT_MEASURED` | The owner-attested Round 1 review is not an independent gold sign-off, and source rights are unverified |
 | Real-research Harness / production-like UAT | `BLOCKED` | Requires an authorized environment, real credentials and operational sign-off |
@@ -421,7 +440,7 @@ remains an owner action.
 
 | Acceptance | Status | Required evidence / owner dependency |
 |---|---|---|
-| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases: the final governance run is 39/39 content/citation pass with 0 critical (v3.1.0 baseline 36/39; 2026-12-01 run 35/39). The diagnostic Judge remains `JUDGE_UNAVAILABLE` under the 8 s budget, and the real Context ablation transport and provider cost reconciliation remain open |
+| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases: the final governance run is 39/39 content/citation pass with 0 critical (v3.1.0 baseline 36/39; 2026-12-01 run 35/39). The Judge timeout root cause is fixed and verified on 3 representative cases; the frozen suite was not re-run, so no new 39-case score is claimed. The holdout split is not independent after targeted remediation, and the real Context ablation transport and provider billing reconciliation remain open |
 | E2: Context / Skills / Memory comparison | BLOCKED / NOT_MEASURED | The real-model arm stopped with `provider_error_usage_unknown`; only the scripted stub comparison exists |
 | E3: authorized real admissions data and independent gold | BLOCKED | Owner authorized external transfer and owner-attested Round 1 review; source rights and independent reviewer identity remain unverified, with protected evaluation environment still required |
 | E4: production-like deployment and UAT | BLOCKED | Authorized environment, privacy/security review, TLS/credential controls, backup/restore and failure recovery, actual user acceptance and operational sign-off |
@@ -498,9 +517,11 @@ coverage/receipt metadata, never raw admission rows):
   `provider_error_usage_unknown`. The only valid comparison remains the
   scripted stub (`evidence/context-ab-smoke`), which is explicitly not
   real-model token evidence.
-- Cost is `NOT_MEASURED`: no verifiable provider price card exists. Token
-  counts, call counts and end-to-end timings are retained privately; no price
-  was invented.
+- Provider usage is now observable in-process (tokens, cache hits, calls,
+  latency) for chat, Judge and Deep Agents. Cost remains `NOT_MEASURED` as a
+  bill: no verifiable provider price card exists by default, and when an
+  operator supplies CNY rates the resulting value is a local estimate, not an
+  invoice. No price was invented.
 
 Verdict: engineering delivery **CONDITIONAL_PASS**; production acceptance
 remains **HOLD**. Real Harness closure, real Context savings, billing

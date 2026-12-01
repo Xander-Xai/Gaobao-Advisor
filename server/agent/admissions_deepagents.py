@@ -14,6 +14,7 @@ import json
 import os
 import re
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from config.loader import load_research_llm_config, provider_timeout_seconds
+from server.llm_usage import observe_llm_usage, provider_label
 
 MAX_ROWS = 100
 MAX_ANALYSIS_ATTEMPTS = 2
@@ -407,6 +409,7 @@ def run_admissions_research(
             file_data = create_file_data(_SKILL)
         else:
             file_data = {"content": [_SKILL]}
+        invoke_started = time.monotonic()
         outcome = agent.invoke(
             {
                 "messages": [
@@ -448,6 +451,16 @@ def run_admissions_research(
             )
             else None
         )
+        if agent_factory is build_deep_agent:
+            research_cfg = load_research_llm_config()
+            observe_llm_usage(
+                model=model_id.removeprefix("openai:"),
+                provider=provider_label(research_cfg.get("base_url")),
+                kind="deep_agents",
+                usage=report["provider_usage"],
+                latency_seconds=time.monotonic() - invoke_started,
+                calls=max(1, len(usage)),
+            )
         if not submitted:
             report["error"] = "unverified_finish"
             return report

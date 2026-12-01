@@ -22,7 +22,14 @@ the prior run below; the frozen source snapshot was copied before the run.
 | Policy RAG | 10 | 10 | 100% | 0 |
 | **Total** | **39** | **39** | **100%** | **0** |
 
-- Development split 26/26; holdout split 13/13.
+- Development split 26/26; holdout split 13/13. The holdout figure is **not an
+  independent generalization estimate**: `GAOBAO-REAL-RAG-018` is a holdout case
+  that was used to direct the policy-fallback remediation. The remaining 12
+  holdout cases were not individually tuned, but the whole set is owner-attested
+  rather than independently gold-labeled.
+- The 39/39 figure is the deterministic content/citation check on the frozen
+  cases. It is not model accuracy, not an admissions-accuracy estimate and not a
+  substitute for independent gold review.
 - HTTP non-200: 0. Failure codes: none.
 - Latency: p50 **30.7 s**, p95 **40.6 s**, max **41.8 s** (prior baseline:
   p50 34.3 s, p95 63.1 s, max 324.1 s). The remaining latency is dominated by
@@ -36,14 +43,37 @@ the prior run below; the frozen source snapshot was copied before the run.
   deterministically for naming synthetic demo institutions; `-021` was rejected
   for a generic answer with no retrieved-evidence overlap; both then used the
   extractive cited fallback.
-- Provider usage and cost remain `NOT_REPORTED_BY_CHAT_ENDPOINT` /
-  `NOT_MEASURED`; no invoice reconciliation was performed.
+- Provider usage is now observable through the existing Prometheus registry for
+  chat, Judge and Deep Agents calls (model, provider, input/output tokens,
+  cached tokens, call count, latency). Cost is a local estimate only when an
+  operator supplies a CNY rate card. The provider invoice remains
+  `NOT_MEASURED`; no billing reconciliation was performed.
 
 Boundaries are unchanged: the evaluation database has unverified
 redistribution rights, the owner-chat attestation is not an independent
 reviewer identity, and real admissions quality, provider billing, production
 UAT and capacity/SLO are `NOT_MEASURED`. This is engineering evidence, not
 production acceptance.
+
+## Targeted Judge remediation after the frozen run
+
+The full 39-case run above was not re-executed; the project freeze forbids a
+second full evaluation. The diagnostic Judge failure was diagnosed and fixed on
+representative cases only:
+
+- Provider/model: SiliconFlow `Qwen/Qwen3-8B`.
+- Root cause: the hybrid-reasoning model spent ~602 hidden reasoning tokens per
+  Judge dimension (22.9 s on the first probe) and exceeded the 8 s whole-round
+  diagnostic budget. The JSON was valid; this was provider compatibility, not
+  parsing or evidence handling.
+- Fix: Judge requests now send `enable_thinking: false` for Qwen3/QwQ models
+  (`GAOBAO_JUDGE_DISABLE_THINKING=auto`) and fall back once if a provider rejects
+  the vendor field. The deterministic evidence and safety gates are unchanged.
+- Verification: 3 representative real-model cases completed in 2.8–5.4 s with all
+  four dimensions scored and no `JUDGE_UNAVAILABLE`; the usage counters recorded
+  provider input/output tokens, cached tokens and latency.
+- This targeted check does not establish a new 39-case score and does not claim
+  that the frozen 39/39 run was judge-scored.
 
 ## Prior frozen run (v3.1.0 baseline, before this round)
 
