@@ -11,7 +11,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class AdmissionsControllerTest {
@@ -84,6 +86,14 @@ class AdmissionsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.datasetVersion").value("v1"))
                 .andExpect(jsonPath("$.synthetic").value(true));
+    }
+
+    @Test
+    void existingResponseStatusExceptionsKeepTheirStatus() {
+        var response = new ApiExceptionHandler().handleResponseStatus(
+                new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 200"));
+        org.junit.jupiter.api.Assertions.assertEquals(400, response.getStatusCode().value());
+        org.junit.jupiter.api.Assertions.assertEquals("INVALID_REQUEST", response.getBody().code());
     }
 
     @Test

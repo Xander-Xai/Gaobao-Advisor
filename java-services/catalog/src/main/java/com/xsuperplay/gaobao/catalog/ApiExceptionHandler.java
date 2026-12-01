@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Maps catalog failures to a bounded, non-leaking JSON error envelope. */
@@ -17,6 +18,13 @@ public class ApiExceptionHandler {
     @ExceptionHandler(CatalogException.class)
     public ResponseEntity<ApiError> handleCatalog(CatalogException exc) {
         return ResponseEntity.status(exc.status()).body(new ApiError(exc.code(), exc.getMessage()));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiError> handleResponseStatus(ResponseStatusException exc) {
+        String code = exc.getStatusCode().is4xxClientError() ? "INVALID_REQUEST" : "UPSTREAM_ERROR";
+        String message = exc.getReason() != null ? exc.getReason() : exc.getStatusCode().toString();
+        return ResponseEntity.status(exc.getStatusCode()).body(new ApiError(code, message));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
