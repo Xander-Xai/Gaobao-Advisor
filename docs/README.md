@@ -30,6 +30,7 @@ dated audit records remain historical snapshots and should not be read as live s
 - [API reference](../openapi.yaml) / [JSON schema](../openapi.json) — generated
   OpenAPI contract; a running service also exposes `/docs`.
 - [Database schema matrix](database-schema-matrix.md)
+- [Admissions history index measurement](performance/mysql-admissions-history-index-20261127.md) — synthetic benchmark, not a production SLA.
 - [ADRs](superpowers/adr/) — recorded architecture decisions.
 
 ## Guides and operations

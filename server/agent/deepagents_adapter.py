@@ -20,6 +20,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
+from config.loader import provider_timeout_seconds
 from server.agent.readonly_harness import HarnessResult
 from server.agent.readonly_tools import _major
 from server.agent.synthetic_decision_card import (
@@ -333,7 +334,7 @@ def run_deepagents_research(
             base_url=os.getenv("OPENAI_API_BASE") or None,
             temperature=0,
             max_tokens=400,
-            timeout=20,
+            timeout=provider_timeout_seconds(),
             max_retries=0,
         )
         if checkpointer is None:

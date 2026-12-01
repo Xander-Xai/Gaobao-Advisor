@@ -33,7 +33,7 @@ def _run(db: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return result
 
 
-def test_alembic_upgrade_creates_all_23_tables(tmp_path):
+def test_alembic_upgrade_creates_all_24_tables(tmp_path):
     db = tmp_path / "migrate.db"
     result = _run(db, "upgrade")
     assert result.returncode == 0, result.stderr
@@ -44,6 +44,23 @@ def test_alembic_upgrade_creates_all_23_tables(tmp_path):
         assert set(ADMIN_TABLES) <= tables
         assert "alembic_version" in tables
         assert verify_tables(engine, ALL_TABLES) == []
+    finally:
+        engine.dispose()
+
+
+def test_history_scope_rank_index_is_created(tmp_path):
+    db = tmp_path / "migrate-index.db"
+    assert _run(db, "upgrade").returncode == 0
+    engine = create_engine(f"sqlite:///{db}")
+    try:
+        indexes = {item["name"]: item for item in inspect(engine).get_indexes("admission_scores")}
+        assert indexes["ix_adm_history_scope_rank"]["column_names"] == [
+            "province",
+            "year",
+            "subject_type",
+            "major_id",
+            "min_rank",
+        ]
     finally:
         engine.dispose()
 
@@ -103,7 +120,7 @@ def test_adopt_existing_schema_preserves_data(tmp_path):
     try:
         with engine.connect() as connection:
             assert connection.execute(text("SELECT COUNT(*) FROM schools WHERE name='adopt-marker'")).scalar_one() == 1
-            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261125_0009"
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261127_0010"
         assert verify_tables(engine, ALL_TABLES) == []
     finally:
         engine.dispose()
@@ -183,7 +200,7 @@ def test_memory_merge_head_upgrades_either_existing_branch(tmp_path, prior_head)
         assert upgraded.returncode == 0, upgraded.stderr
         assert verify_tables(engine, ALL_TABLES) == []
         with engine.connect() as connection:
-            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261125_0009"
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261127_0010"
         assert before <= set(inspect(engine).get_table_names())
     finally:
         engine.dispose()

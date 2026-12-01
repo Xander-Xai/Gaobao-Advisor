@@ -12,10 +12,12 @@ import pytest
 
 from config.loader import (
     DEFAULT_LLM_TIMEOUT_SECONDS,
+    DEFAULT_PROVIDER_TIMEOUT_SECONDS,
     MAX_LLM_TIMEOUT_SECONDS,
     MIN_LLM_TIMEOUT_SECONDS,
     llm_timeout_seconds,
     load_llm_config,
+    provider_timeout_seconds,
 )
 
 
@@ -48,6 +50,23 @@ class TestLlmTimeoutBudget:
     def test_config_keeps_the_default_without_the_override(self, monkeypatch) -> None:
         monkeypatch.delenv("GAOBAO_LLM_TIMEOUT_SECONDS", raising=False)
         assert load_llm_config()["timeout"] == DEFAULT_LLM_TIMEOUT_SECONDS
+
+
+class TestHarnessProviderTimeoutBudget:
+    """The research Harness must read the same operator knob as the benchmark."""
+
+    def test_default_budget_is_unchanged(self, monkeypatch) -> None:
+        monkeypatch.delenv("GAOBAO_PROVIDER_TIMEOUT_SECONDS", raising=False)
+        assert provider_timeout_seconds() == DEFAULT_PROVIDER_TIMEOUT_SECONDS == 20.0
+
+    def test_operator_can_raise_the_budget(self, monkeypatch) -> None:
+        monkeypatch.setenv("GAOBAO_PROVIDER_TIMEOUT_SECONDS", "120")
+        assert provider_timeout_seconds() == 120.0
+
+    @pytest.mark.parametrize("value", ["not-a-number", "", "0", "4", "601", "-10"])
+    def test_invalid_budget_falls_back_to_the_default(self, monkeypatch, value: str) -> None:
+        monkeypatch.setenv("GAOBAO_PROVIDER_TIMEOUT_SECONDS", value)
+        assert provider_timeout_seconds() == DEFAULT_PROVIDER_TIMEOUT_SECONDS
 
 
 class TestChatDraftUsesTheConfiguredBudget:
