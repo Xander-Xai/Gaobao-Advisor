@@ -6,6 +6,30 @@ not imply production validation. The application version is maintained in
 
 ## Unreleased
 
+- Fixed the evidence handed to the LLM-as-Judge: retrieved chunks are now
+  joined into one text block, so school, major and number checks use substring
+  containment instead of list-element identity. The hallucination detector
+  also accepts a list defensively.
+- Narrowed the hallucination detector's false positives: major-name captures
+  glued to prose (`而临床医学`) and the `非官方数据 → source_missing` pattern no
+  longer raise hard flags.
+- Closed a retrieval coverage gap in `server/services/kb_retriever.py`: a group
+  selected by a direct trigger now contributes its best matching chunk even
+  when no chunk clears the per-chunk BM25 floor, so a selected group always
+  has a citation. The chunk must still share a query term.
+- Separated the diagnostic judge from the answer gate: a subjective judge
+  `fail` / `needs_rewrite` is now a `JUDGE_LOW_QUALITY` review signal instead
+  of replacing a draft that already passed the deterministic gates. Hard
+  entity, contradiction, attribution and admissions-number signals still fail
+  closed, and the final Evidence Gate is unchanged.
+- Deterministic template answers no longer wait for the paid diagnostic judge.
+- Recorded the 2026-12-01 closeout state in `docs/PROJECT_STATUS.md`: the
+  35/39 full-suite result on `0cd13a06`, the 10-case policy subset 8/10 on the
+  closeout head, the measured external-model latency and judge limits, the
+  still-unmeasured research Harness / cost / Context A/B items, the boundary
+  between local engineering delivery and production acceptance, and the final
+  classification of the four deferred pull requests.
+
 ## 3.0.0 Preview — 2026-11-26
 
 - Isolated the standard Compose topology by project name, removed fixed

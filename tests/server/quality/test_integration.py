@@ -82,6 +82,24 @@ class TestScorecardIntegration:
         # May detect source_missing or numeric mismatch
         assert isinstance(flags, list)
 
+    def test_hallucination_list_evidence_uses_substring_containment(self) -> None:
+        """A chunk list must be joined, not compared by element identity."""
+        detector = HallucinationDetector()
+        flags = detector.detect(
+            "北辰示例科技大学属于985层次，临床医学需长期培养。",
+            knowledge_chunks=["北辰示例科技大学（合成）记为985层次。", "临床医学（合成）。"],
+        )
+        assert not any(flag.startswith(("entity_school:", "entity_major:")) for flag in flags)
+
+    def test_generic_prose_is_not_an_entity_or_missing_attribution(self) -> None:
+        detector = HallucinationDetector()
+        flags = detector.detect(
+            "对比权威教育平台，对非官方数据保持审慎态度。",
+            knowledge_chunks="数据可信度分级。",
+        )
+        assert "source_missing" not in flags
+        assert not any(flag.startswith("entity_major:") for flag in flags)
+
     def test_feedback_collector(self) -> None:
         """FeedbackCollector 应具备必要的方法。"""
         from server.quality.feedback.collector import FeedbackCollector

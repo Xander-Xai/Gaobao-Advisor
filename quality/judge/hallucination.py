@@ -146,6 +146,17 @@ class HallucinationDetector:
         "避免",
         "重视",
         "培养",
+        # Conjunctions/verbs/adjectives that the broad major regex can glue to
+        # a following noun. They are prose, not part of a real major name.
+        "而",
+        "对比",
+        "权威",
+        "访问",
+        "请",
+        "即可",
+        "以及",
+        "相对",
+        "相对而言",
     )
 
     # ── 来源引用模式 ────────────────────────────────────────────────
@@ -157,7 +168,9 @@ class HallucinationDetector:
         re.compile(r"调查发现[，,]?\s*"),
         re.compile(r"有关报告[，,]?\s*"),
         re.compile(r"权威数据显示[，,]?\s*"),
-        re.compile(r"官方数据[，,]?\s*"),
+        # "非官方数据" is the opposite of an official attribution, so it must
+        # not be read as the "官方数据" claim pattern.
+        re.compile(r"(?<!非)官方数据[，,]?\s*"),
     ]
 
     # ── 来源引用后续模式（有来源的标志） ─────────────────────────────
@@ -207,6 +220,8 @@ class HallucinationDetector:
 
         flags: list[str] = []
         knowledge_text = knowledge_chunks or ""
+        if isinstance(knowledge_text, (list, tuple)):
+            knowledge_text = "\n".join(str(item) for item in knowledge_text)
 
         # 1. 数字幻觉检测
         flags.extend(self._detect_numeric_hallucination(reply, knowledge_text))

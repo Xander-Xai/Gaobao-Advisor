@@ -201,11 +201,103 @@ capability set, not independent gold acceptance, real admissions quality or a
 production sign-off. See the
 [remediation record](audits/policy-answer-gate-remediation-20261201.md).
 
+### Final closeout delivery, 2026-12-01 (PR #229)
+
+Base: `master` = `0cd13a06129f4851355475d07fecc358a36e724a` (PR #228).
+The closeout work was delivered to the default branch through PR #229
+(branch `fix/policy-rag-closeout-20261201`). The full local Python suite on
+that head passed: **1,974 passed, 46 skipped, 0 failed**; Ruff `check` and
+`format --check` were clean, and all required default-branch CI checks passed
+on the exact PR head.
+
+Fixes delivered in PR #229:
+
+- The judge received retrieved evidence as a Python list, so every school,
+  major and number was compared by list-element identity instead of substring
+  containment. Evidence is now joined to one text block and the detector also
+  accepts a list defensively.
+- Major-name regex captures glued to prose (`而临床医学`), and the
+  `非官方数据 → source_missing` false positive, no longer raise hard flags.
+- `G4_life_planning` has explicit planning triggers, and a group selected by a
+  direct trigger now contributes its best matching chunk even when no chunk
+  clears the per-chunk BM25 floor, so a selected group always has a citation.
+- A subjective judge `fail`/`needs_rewrite` no longer replaces a draft that
+  already passed the deterministic gates; it is a `JUDGE_LOW_QUALITY` review
+  signal. Hard entity/contradiction/attribution/admissions-number signals still
+  fail closed.
+- Deterministic template answers no longer wait for the paid diagnostic judge.
+
+Focused local re-run (the same 10 policy cases, private harness, provider
+`Qwen/Qwen3-8B`, draft budget 300 s, judge budget 20 s):
+
+| Local slice | Before (0cd13a06) | PR #229 head |
+|---|---:|---:|
+| Policy RAG | 6/10 | **8/10** |
+| Critical retrieval miss (uncited corpus group) | 1 | **0** |
+| `policy_content_missing` | 3 | **2** |
+
+The two remaining misses are generation/grounding, not retrieval or scoring:
+one turn hit the 300 s provider draft timeout and served the deterministic
+fallback (no substantive content), and one served a draft that paraphrased the
+rule without sharing the evidence 4-gram used by the grader. This is a **local
+subset on modified code**; it is not a new 39-case full-suite score, and the
+authoritative full-suite result remains **35/39 on `0cd13a06`**. The private
+receipt is `evidence/policy-closeout-20261201.json` (sha256 `64765a9e…`).
+
+External-model latency and judge limits measured on this head: model
+generation consumed 35.2 s of a 35.4 s SQL turn and 42.2 s of a 42.3 s policy
+turn; routing/SQL/RAG preparation was 0.04–0.11 s; deterministic
+finalization/persistence was under 0.05 s when the judge was skipped; a
+deterministic edge refusal completed in 0.04 s. The diagnostic judge still adds
+up to its 20 s budget only for successful model drafts, and it still cannot
+return a verdict for every draft inside that budget — the judge latency gap
+itself remains open.
+
+### Not measured in this round
+
+| Item | State | Why it stays open |
+|---|---|---|
+| Real research Harness outcome | `NOT_MEASURED` | The approved-research path is merged and CI-verified in synthetic/injected-worker tests; no authorized real-provider research run was performed |
+| Provider token usage and cost | `NOT_MEASURED` | The chat endpoint does not report usage; no billing reconciliation exists |
+| Real-model Context A/B | `NOT_MEASURED` | The real-model arm stopped with `provider_error_usage_unknown`; only the scripted stub comparison exists |
+| Real admissions quality, source rights, independent gold | `NOT_MEASURED` | The owner-attested Round 1 review is not an independent gold sign-off, and source rights are unverified |
+| Real-research Harness / production-like UAT | `BLOCKED` | Requires an authorized environment, real credentials and operational sign-off |
+
+Local engineering delivery is therefore **not** production acceptance: the
+consultation path is implemented, integrated, merged and verified for
+synthetic behavior, while real-provider quality, real-data authorization,
+privacy acceptance and operational sign-off remain open. The verdict stays
+**HOLD**; no `PRODUCTION_VALIDATED` status is claimed.
+
+### Legacy pull requests — final classification, 2026-12-01
+
+| PR | Subject | Disposition | Reason and recovery condition |
+|---|---|---|---|
+| #215 | Admissions-history composite index | Deferred, branch and PR retained | Conflicts with the current default branch, and it is an independent database-reliability stream. Recovery: rebase onto the current `master`, resolve the tracked-file ceiling conflict, re-run the MySQL 8.4 migration/benchmark evidence |
+| #217 | Shared LLM resource governor | Deferred, branch and PR retained | Conflicts with the current default branch and overlaps the targeted timeout-budget fix; its own acceptance (#216) needs a real provider quota and contract, which is unavailable here. Recovery: rebase, re-verify against the current judge/timeout code, then run the #216 acceptance |
+| #218 | Four-layer memory production governance | Deferred, branch and PR retained | Conflicts with the current default branch and is a large independent stream; its own acceptance (#219) covers real identity binding, backup retention and real-model memory effect. Recovery: rebase and re-run the memory gates |
+| #221 | Distributed rate-limit clock/proxy hardening | Deferred, branch and PR retained | The code merges cleanly against the current default branch, but the pull request is still a **draft** whose remaining production acceptance (#220) requires an authorized deployment, real trusted-proxy CIDRs, managed-Redis failover verification, an SSE connection budget and capacity/SLO calibration — owner/environment dependencies, not code work. Its documentation also adds an interview-framed walkthrough section, which this repository does not carry. Recovery: mark ready, rewrite that section in technical wording, rebase onto the current `master`, and satisfy #220 |
+
+None of these four was closed to clear the pull-request list; each keeps its
+unique result. Issues #104, #147, #204, #216, #219 and #220 remain open with
+their scoped acceptance criteria unchanged.
+
+### Local main-checkout work, 2026-12-01
+
+The original `gaobao-advisor` checkout still carries its 45 uncommitted changes
+(31 modified + 14 untracked). They were classified and saved privately as a
+tracked patch, an untracked archive and a path list, and were not applied over
+parallel work. The patch applies cleanly to the recorded base, the archive
+contains all 14 untracked paths, and the saved classification records the
+recovery entry point and the per-group owners. No live credential is present
+in the saved artifacts. Credential rotation after the historical exposure
+remains an owner action.
+
 ## External acceptance still pending
 
 | Acceptance | Status | Required evidence / owner dependency |
 |---|---|---|
-| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases (89.7% pass, 35/39 after the 2026-12-01 gate fix); the judge latency gap, the failed ablation transport and cost reconciliation remain open |
+| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases (89.7% pass, 35/39 on `0cd13a06`); PR #229 raises the 10-case policy subset to 8/10 but is a local subset on modified code, not a new full-suite score. The judge latency gap, the failed ablation transport and cost reconciliation remain open |
 | E2: Context / Skills / Memory comparison | BLOCKED / NOT_MEASURED | The real-model arm stopped with `provider_error_usage_unknown`; only the scripted stub comparison exists |
 | E3: authorized real admissions data and independent gold | BLOCKED | Owner authorized external transfer and owner-attested Round 1 review; source rights and independent reviewer identity remain unverified, with protected evaluation environment still required |
 | E4: production-like deployment and UAT | BLOCKED | Authorized environment, privacy/security review, TLS/credential controls, backup/restore and failure recovery, actual user acceptance and operational sign-off |
