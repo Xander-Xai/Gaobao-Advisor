@@ -89,7 +89,7 @@ if tokens >= 1 then
 else
   retry_seconds = math.max(1, math.ceil((1 - tokens) / rate))
 end
-redis.call('HSET', key, 'tokens', 'updated', effective_now)
+redis.call('HSET', key, 'tokens', tokens, 'updated', effective_now)
 redis.call('PEXPIRE', key, math.max(1000, math.ceil(capacity / rate * 2000)))
 return {allowed, retry_seconds}
 """
