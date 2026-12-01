@@ -81,7 +81,7 @@ verdict (**HOLD**).
   remains `NOT_MEASURED`.
 
 Final full 39-case real-model run on the frozen cases and isolated evaluation
-database (SiliconFlow `Qwen/Qwen3-8B`): **39/39 (100%)**, 0 critical failures,
+database (SiliconFlow `Qwen/Qwen3-8B`): **39/39 deterministic content/citation checks**, 0 critical failures,
 0 HTTP non-200; SQL 15/15, edge/refusal 10/10, multi-turn 4/4, policy RAG 10/10;
 development 26/26, holdout 13/13. Latency p50 **30.7 s**, p95 **40.6 s**, max
 **41.8 s** (baseline p50 34.3 s / p95 63.1 s / max 324.1 s). 31/39 answers are
@@ -273,7 +273,7 @@ before any expansion or quality score is treated as acceptance evidence.
 | Local full Java/MySQL/Redis/Worker Compose build | Blocked | Registry TLS timeout resolving Java runtime base image; exact-head CI full Compose E2E passed separately |
 | Locust | Not measured | Local Python namespace conflict prevents `zope.event` import |
 | One-request-per-client synthetic latency diagnostic | 1/5/10/20 clients all HTTP 200 | Not sustained load or SLA; P50/P95 200/200, 208/263, 302/576, 641/1,237 ms |
-| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **39/39 content/citation pass (100%)**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 10/10; development 26/26, holdout 13/13; 0 critical; latency p50 30.7 s / p95 40.6 s / max 41.8 s | 39 owner-attested cases on the isolated real-data copy; 31/39 answers marked degraded and 35/39 review-required (mostly the 8 s diagnostic Judge budget); provider usage/cost `NOT_MEASURED`; see [the 2026-12-02 receipt](validation/real-model-eval-20261202.md) |
+| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **39/39 deterministic content/citation checks**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 10/10; development 26/26, holdout 13/13; 0 critical; latency p50 30.7 s / p95 40.6 s / max 41.8 s | 39 owner-attested cases on the isolated real-data copy; 31/39 answers marked degraded and 35/39 review-required (mostly the 8 s diagnostic Judge budget); provider usage is now observable but billing remains `NOT_MEASURED`; holdout is not independent after the targeted `-018` fix; see [the 2026-12-02 receipt](validation/real-model-eval-20261202.md) |
 
 The SQL-oracle cross-check receipt and candidate case files remain private, but
 the one-off cross-check helper source is not retained in the repository. The
@@ -313,8 +313,8 @@ operator-configurable with unchanged defaults.
 
 Real admissions rows were sent to the provider under the owner's explicit
 authorization; no personal conversation rows were sent. Source rights and
-independent reviewer identity remain unverified. Provider billing/cost remains
-`NOT_MEASURED`, the real-model Context A/B arm could not complete
+independent reviewer identity remain unverified. Provider usage is now observable
+but billing remains `NOT_MEASURED`; the real-model Context A/B arm could not complete
 (`provider_error_usage_unknown`), the full local Compose is blocked, and no
 business UAT or production sign-off was performed. The verdict remains
 **HOLD**; none of these results closes E1–E4 or establishes
