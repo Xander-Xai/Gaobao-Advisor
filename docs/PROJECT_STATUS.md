@@ -46,8 +46,9 @@ synthetic/demo source release; production acceptance remains **HOLD**.
 
 ## Final governance round (2026-12-02)
 
-This round closes the remaining engineering defects on the v3.1.0 baseline. It
-does not change the production verdict (**HOLD**).
+This round closes the remaining engineering defects on the v3.1.0 baseline and
+is published as the **v3.1.1** patch release. It does not change the production
+verdict (**HOLD**).
 
 ### Answer path (`IMPLEMENTED` / `VERIFIED`)
 

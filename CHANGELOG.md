@@ -4,7 +4,7 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
-## Unreleased
+## 3.1.1 — 2026-12-02
 
 - Policy answers now degrade to an extractive, cited answer built from the
   retrieved corpus when the model draft is empty or rejected by a deterministic
@@ -32,7 +32,6 @@ not imply production validation. The application version is maintained in
   review-required, mostly because the diagnostic Judge exceeds its 8 s budget.
   Provider usage/cost remain `NOT_MEASURED`; this is not production or
   independent-gold acceptance.
-
 - Fixed the evidence handed to the LLM-as-Judge: retrieved chunks are now
   joined into one text block, so school, major and number checks use substring
   containment instead of list-element identity. The hallucination detector
