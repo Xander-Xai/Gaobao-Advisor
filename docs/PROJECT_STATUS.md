@@ -23,8 +23,9 @@ These states describe separate questions and may coexist:
 Default branch `master` includes the v3.1.0 engineering release. It is a
 synthetic/demo source release; production acceptance remains **HOLD**.
 
-- Real-model business evaluation on the frozen consultation/RAG/Judge path:
-  **36/39 (92.31%)**, 0 critical failures; SQL 15/15, edge/refusal 10/10,
+- v3.1.0 baseline real-model business evaluation on the frozen
+  consultation/RAG/Judge path: **36/39 (92.31%)**, 0 critical failures; SQL
+  15/15, edge/refusal 10/10,
   multi-turn 4/4, policy RAG 7/10. The three failures are non-critical
   `policy_content_missing`; one passed on the single allowed retry, two returned
   empty model drafts twice. Full denominators, degradation and retry details:
@@ -42,6 +43,79 @@ synthetic/demo source release; production acceptance remains **HOLD**.
 - Remaining production gates are unchanged: authorized data rights, independent
   gold/reviewer, real provider billing reconciliation, real Context/UAT and
   capacity/SLO validation.
+
+## Final governance round (2026-12-02)
+
+This round closes the remaining engineering defects on the v3.1.0 baseline. It
+does not change the production verdict (**HOLD**).
+
+### Answer path (`IMPLEMENTED` / `VERIFIED`)
+
+- Empty provider streams are retried once with the same bounded budget as a
+  retryable HTTP status.
+- When a knowledge draft is empty or rejected by a deterministic gate, the
+  answer is an extractive, cited reply built from the retrieved corpus rather
+  than a content-less template. Only corpus prose is quoted; synthetic school
+  examples are removed.
+- Two deterministic knowledge-answer gates were added: the draft must share a
+  4-gram with retrieved evidence (`POLICY_EVIDENCE_UNGROUNDED`) and must not
+  present a fictional demo institution (`SYNTHETIC_SCHOOL_CLAIM`). SQL answers
+  are exempt because the demo rows are legitimately synthetic.
+- The diagnostic judge has a whole-round budget
+  (`GAOBAO_JUDGE_TOTAL_TIMEOUT_SECONDS`, default 8 s); deterministic
+  hallucination detection still runs on timeout, so review flags are kept
+  without letting scoring dominate latency.
+
+Final full 39-case real-model run on the frozen cases and isolated evaluation
+database (SiliconFlow `Qwen/Qwen3-8B`): **39/39 (100%)**, 0 critical failures,
+0 HTTP non-200; SQL 15/15, edge/refusal 10/10, multi-turn 4/4, policy RAG 10/10;
+development 26/26, holdout 13/13. Latency p50 **30.7 s**, p95 **40.6 s**, max
+**41.8 s** (baseline p50 34.3 s / p95 63.1 s / max 324.1 s). 31/39 answers are
+marked degraded, mostly `JUDGE_UNAVAILABLE`; 35/39 require review. Provider
+usage/cost remain `NOT_MEASURED`. Evidence:
+[`validation/real-model-eval-20261202.md`](validation/real-model-eval-20261202.md).
+
+The 39/39 result is a deterministic content/citation pass rate on
+owner-attested cases; it is not independent gold, real admissions accuracy or
+an answer to the review-required flags.
+
+### Java deterministic data query (`IMPLEMENTED` / `INTEGRATED` / `VERIFIED`)
+
+- `GET /api/v1/catalog/admissions`,
+  `/api/v1/catalog/schools/{id}/admissions`, `/api/v1/catalog/majors` and
+  `/api/v1/catalog/meta` provide typed DTOs, validated filters, cursor
+  pagination and a unified `{code, message}` error envelope.
+- The Vue data explorer calls the admissions endpoint through the existing
+  Gateway route.
+- `mvn verify` passes 17 Java tests. A real MySQL 8.4 + Redis 7 + Gateway run
+  returned typed rows, provenance and bounded errors; `EXPLAIN` used the
+  covering `ix_adm_history_scope_rank` index for counts and `ix_adm_lookup` for
+  school history. Frontend `vitest` (130 tests), `vue-tsc` and `vite build`
+  pass. Details: [`java-microservices.md`](java-microservices.md).
+
+### Architecture and repository (`IMPLEMENTED` / `MERGED`)
+
+- Removed the unused root `agent.py`, `gaokao_data.py`, `ratelimit.py` and
+  `kb_retriever.py` re-export shims; remaining scripts import
+  `server.services.kb_retriever` directly.
+- Archived the static `h5/index.html` demo under `legacy/h5/`.
+- Extended the module-ownership/compatibility ledger with the Java admissions
+  capability, deployment profiles and dependency direction.
+- `java-services/*/target/` is now git-ignored.
+- The Dev Workbench `recommend`/`audit`/`doctor`/`maturity` pass was run
+  read-only. `doctor` reports no drift. Its generic secret heuristic flags
+  `.env.example`, test fake keys and local benchmark URLs; the repository's own
+  Secret Scan check remains the authority and no real credential was found.
+  The workbench's `ENGINEERING_PROFILE.yaml`/`CLAUDE.md` warnings are optional
+  controls and were not added as governance-only files.
+
+### Remaining external gates
+
+Authorized data rights, independent gold/reviewer, provider billing
+reconciliation, real Context A/B/UAT and capacity/SLO validation remain
+`BLOCKED`/`NOT_MEASURED`. PR #217 (provider governor) and #218 (memory
+productionization) remain deferred to #216/#219; #220's distributed rate-limit
+production acceptance remains open. No production sign-off is claimed.
 
 ## MiniMax real-model acceptance (2026-12-01)
 
@@ -81,7 +155,7 @@ evidence and boundaries: [`validation/minimax-real-acceptance-20261201.md`](vali
 | SQL/RAG and provenance | MySQL/SQLAlchemy, `server/services/rag.py`, BM25 and optional configured embeddings | CI tests, redistribution gate and source/row-lineage regressions | VERIFIED against bundled synthetic data; genuine data rights and source correctness need external review |
 | Context and session snapshots | `server/agent/chat_context.py`, encrypted SQL snapshot path and explicit opt-in preference vault | Unit/integration regressions and standard local Compose CI | IMPLEMENTED / INTEGRATED; personal-data privacy acceptance and real-user value NOT_MEASURED |
 | Skills and Sandbox | `skills/gaokao/`; bounded admissions analysis sandbox and separate coding fixtures | Synthetic safety tests and CI Docker isolation probes, including real output-limit/timeout negative probes | IMPLEMENTED; bounded test scope VERIFIED; production multi-tenant isolation NOT validated |
-| Agent Eval and optimizer gates | `benchmarks/`, independent SQL/gold checks and review-only optimization registry | CI synthetic baselines plus one 2026-12-02 real-model 39-case run (36/39, 0 critical) | IMPLEMENTED / PARTIALLY VERIFIED for the stated cases; independent gold, cost reconciliation and production improvement NOT_MEASURED |
+| Agent Eval and optimizer gates | `benchmarks/`, independent SQL/gold checks and review-only optimization registry | CI synthetic baselines plus the 2026-12-02 final real-model 39-case run (39/39 content/citation pass, 0 critical; 35/39 review-required) | IMPLEMENTED / PARTIALLY VERIFIED for the stated cases; independent gold, cost reconciliation and production improvement NOT_MEASURED |
 | Full-stack application | Vue 3, FastAPI, Java Gateway/Catalog, MySQL, Redis, Worker and Compose | Exact-release SHA CI and Java Services workflow; local Java/Gateway standard topology run | IMPLEMENTED / INTEGRATED / MERGED / VERIFIED for synthetic behavior; no production deployment claim |
 
 ## Verification snapshot
@@ -181,7 +255,7 @@ before any expansion or quality score is treated as acceptance evidence.
 | Local full Java/MySQL/Redis/Worker Compose build | Blocked | Registry TLS timeout resolving Java runtime base image; exact-head CI full Compose E2E passed separately |
 | Locust | Not measured | Local Python namespace conflict prevents `zope.event` import |
 | One-request-per-client synthetic latency diagnostic | 1/5/10/20 clients all HTTP 200 | Not sustained load or SLA; P50/P95 200/200, 208/263, 302/576, 641/1,237 ms |
-| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **36/39 cases (92.31%)**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 7/10; development 24/26, holdout 12/13; 0 critical | 39 owner-attested cases on the isolated real-data copy; 33/39 answers carry a `JUDGE_UNAVAILABLE` review flag (judge latency) but keep their drafts; 3 non-critical `policy_content_missing`; one passed on the single allowed retry; no cost reconciliation; see [the 2026-12-02 receipt](validation/real-model-eval-20261202.md) |
+| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **39/39 content/citation pass (100%)**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 10/10; development 26/26, holdout 13/13; 0 critical; latency p50 30.7 s / p95 40.6 s / max 41.8 s | 39 owner-attested cases on the isolated real-data copy; 31/39 answers marked degraded and 35/39 review-required (mostly the 8 s diagnostic Judge budget); provider usage/cost `NOT_MEASURED`; see [the 2026-12-02 receipt](validation/real-model-eval-20261202.md) |
 
 The SQL-oracle cross-check receipt and candidate case files remain private, but
 the one-off cross-check helper source is not retained in the repository. The
@@ -346,7 +420,7 @@ remains an owner action.
 
 | Acceptance | Status | Required evidence / owner dependency |
 |---|---|---|
-| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases: 36/39 (92.31%) on 2026-12-02, 0 critical; the earlier 2026-12-01 run was 35/39. The Judge latency gap, the failed real Context ablation transport and provider cost reconciliation remain open |
+| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases: the final governance run is 39/39 content/citation pass with 0 critical (v3.1.0 baseline 36/39; 2026-12-01 run 35/39). The diagnostic Judge remains `JUDGE_UNAVAILABLE` under the 8 s budget, and the real Context ablation transport and provider cost reconciliation remain open |
 | E2: Context / Skills / Memory comparison | BLOCKED / NOT_MEASURED | The real-model arm stopped with `provider_error_usage_unknown`; only the scripted stub comparison exists |
 | E3: authorized real admissions data and independent gold | BLOCKED | Owner authorized external transfer and owner-attested Round 1 review; source rights and independent reviewer identity remain unverified, with protected evaluation environment still required |
 | E4: production-like deployment and UAT | BLOCKED | Authorized environment, privacy/security review, TLS/credential controls, backup/restore and failure recovery, actual user acceptance and operational sign-off |

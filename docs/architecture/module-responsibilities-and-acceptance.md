@@ -60,6 +60,53 @@ run requires a separate explicit provider/model/budget authorization and must
 use a distinct output path. The private real-data research evaluator requires
 independently authored labels and private receipts; it does not call a model.
 
+## Runtime ownership, compatibility and deployment profiles (2026-12-02)
+
+The authoritative runtime owners are:
+
+| Capability | Authoritative location |
+|---|---|
+| Public consultation (HTTP/SSE) | `server/routes/chat.py` → `get_chat_preparation_graph()` |
+| Deterministic data/evidence gates | `server/graph/nodes/`, `server/services/data_catalog.py`, `server/services/rag.py` |
+| Shared quality and hallucination library | `quality/` (must not import `server/`) |
+| Server-side answer orchestration | `server/quality/` (depends on `quality/`) |
+| Complex admissions research | `server/agent/admissions_deepagents.py` and the managed TaskRun lifecycle |
+| Java ingress | `java-services/gateway/` |
+| Java deterministic read model | `java-services/catalog/` (admissions history, majors, provenance) |
+| Schema and migrations | `db/models.py` + `migrations/versions/` (one Alembic owner; Java never writes DDL) |
+| Synthetic corpus | `knowledge/synthetic_demo/` |
+| Evaluation | `benchmarks/` |
+| SPA | `frontend/` |
+
+Compatibility surfaces:
+
+- `legacy/` retains the historical Streamlit dashboard and legacy agent modules
+  imported by tests/offline scripts. It is not the public API/SSE path.
+- `legacy/h5/` is the archived static mobile demo with no runtime consumer.
+- Removed in this round: root `agent.py`, `gaokao_data.py`, `ratelimit.py` and
+  `kb_retriever.py` re-export shims. Remaining scripts import
+  `server.services.kb_retriever` directly.
+- `docker-compose.prod.yml` remains the legacy production-auth smoke topology
+  used by `scripts/verify_prod_compose_env.sh`, `scripts/deploy_monitoring.sh`
+  and `scripts/setup_ssl.sh`; it is not the industrial release topology.
+
+Deployment/ingress profiles:
+
+| File | Purpose |
+|---|---|
+| `docker-compose.yml` | SQLite development/demo base |
+| `docker-compose.full.yml` | MySQL + Redis + worker persistence overlay |
+| `docker-compose.java.yml` | Java Gateway/Catalog overlay and least-privilege reader bootstrap |
+| `docker-compose.monitoring.yml` | Prometheus/Grafana/Loki |
+| `docker-compose.industrial.yml` | Gated industrial candidate with external MySQL/Redis and TLS ingress |
+| `docker-compose.prod.yml` | Legacy production-auth smoke |
+| `nginx.conf` / `nginx.demo.conf` / `deploy/java/nginx.conf` / `frontend/nginx.conf` | TLS entry / HTTP demo / Java overlay ingress / static SPA server |
+
+Dependency direction: `frontend` → Gateway → (Catalog or FastAPI); FastAPI →
+graph → services → db/quality/corpus; `quality/` is standalone and does not
+import `server/`; Java Catalog only reads MySQL and never migrates or calls a
+model.
+
 ## External acceptance gates
 
 | Gate | Required evidence | Tracking |

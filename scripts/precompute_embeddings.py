@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import numpy as np
 
-from kb_retriever import (
+from server.services.kb_retriever import (
     create_embedding_provider,
     load_all_groups,
 )
