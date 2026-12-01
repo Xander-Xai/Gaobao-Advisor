@@ -429,7 +429,20 @@ async def generate_chat_candidate(state: dict[str, Any]) -> tuple[str, bool]:
                         chunks.append(piece)
                 reply = "".join(chunks).strip()
                 if not reply:
-                    raise ValueError("LLM draft is empty")
+                    # A provider can return a syntactically successful stream
+                    # with no content. That is a transient empty-response
+                    # failure, not a content verdict, so allow the same
+                    # bounded retry budget as a 5xx response.
+                    if attempt < MAX_RETRIES:
+                        logger.warning(
+                            "Chat LLM returned an empty draft (attempt %d/%d); retrying",
+                            attempt + 1,
+                            MAX_RETRIES + 1,
+                        )
+                        await asyncio.sleep(BASE_DELAY * (2**attempt))
+                        continue
+                    logger.warning("Chat LLM returned an empty draft after retries; using grounded fallback")
+                    break
                 return reply, False
             except asyncio.CancelledError:
                 raise
