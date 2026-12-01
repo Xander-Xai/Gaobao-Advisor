@@ -4,6 +4,7 @@ import hashlib
 from dataclasses import asdict
 
 import pytest
+from pydantic import ValidationError
 
 from db.models import Major, School
 from server.agent.admissions_research_taskrun import digest, execute_approved, open_configured_journal
@@ -38,6 +39,32 @@ def _request(session_id="session-owner-1234"):
             "year_to": 2024,
         },
     }
+
+
+def test_operator_research_accepts_provider_qualified_model_id():
+    """The HTTP entry point must accept the IDs the approved engine accepts."""
+    from server.routes.admissions_research_runs import NewResearch
+
+    payload = {
+        "scope": {
+            "school_ids": [101, 102],
+            "major_id": 42,
+            "province": "广东",
+            "subject_type": "物理",
+            "batch": "本科",
+            "year_from": 2022,
+            "year_to": 2024,
+        },
+        "model_id": "openai:Qwen/Qwen3-8B",
+        "image_id": "sha256:" + "a" * 64,
+        "approval_ref": "approval-policy-2026-001",
+        "idempotency_key": "qualified-model-id-001",
+    }
+    assert NewResearch.model_validate(payload).model_id == "openai:Qwen/Qwen3-8B"
+
+    invalid = {**payload, "model_id": "openai:Qwen/Qwen3-8B/extra/path"}
+    with pytest.raises(ValidationError):
+        NewResearch.model_validate(invalid)
 
 
 def _headers(session_id="session-owner-1234"):

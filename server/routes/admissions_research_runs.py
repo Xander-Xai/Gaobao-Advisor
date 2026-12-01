@@ -68,7 +68,10 @@ class ScopeRequest(BaseModel):
 class NewResearch(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     scope: ScopeRequest
-    model_id: str = Field(pattern=r"^openai:[A-Za-z0-9_.-]{2,100}$")
+    # Provider-qualified IDs such as openai:Qwen/Qwen3-8B are accepted by the
+    # TaskRun layer and by every real provider used for approved research. The
+    # operator HTTP entry point must not be stricter than the engine it feeds.
+    model_id: str = Field(pattern=r"^openai:[A-Za-z0-9][A-Za-z0-9_.-]{1,79}(?:/[A-Za-z0-9][A-Za-z0-9_.-]{0,79})?$")
     image_id: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     approval_ref: str = Field(min_length=1, max_length=200)
     idempotency_key: str = Field(pattern=r"^[A-Za-z0-9_.:-]{8,96}$")
