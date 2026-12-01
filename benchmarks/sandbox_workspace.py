@@ -247,11 +247,7 @@ def run_sandbox_failure_probes(image_id: str, workspace: Path) -> dict[str, Any]
         ("invalid_marker", "print('SYNTHETIC_WORKSPACE_PASS_BUT_FAILED')", 25),
         (
             "output_limit",
-            "import os, time\n"
-            "for _ in range(32):\n"
-            "    os.write(1, b'X' * 8192)\n"
-            "    time.sleep(0.01)\n"
-            "time.sleep(5)",
+            "import os, time\nfor _ in range(32):\n    os.write(1, b'X' * 8192)\n    time.sleep(0.01)\ntime.sleep(5)",
             25,
         ),
         ("timeout", "import time; time.sleep(60)", 10),
