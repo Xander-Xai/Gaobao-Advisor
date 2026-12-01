@@ -67,6 +67,8 @@
 
       <SchoolDetailPanel class="mt-4" />
 
+      <AdmissionsHistoryPanel class="mt-4" />
+
       <footer class="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-5 text-xs text-slate-400">
         <p>
           数据说明：
@@ -84,6 +86,7 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
+import AdmissionsHistoryPanel from '../components/data/AdmissionsHistoryPanel.vue'
 import DataOverview from '../components/data/DataOverview.vue'
 import SchoolBrowser from '../components/data/SchoolBrowser.vue'
 import SchoolDetailPanel from '../components/data/SchoolDetailPanel.vue'

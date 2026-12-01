@@ -57,6 +57,34 @@ CI 门禁：`.github/workflows/java-services.yml`（`java-unit-tests` + `java-co
 
 JUnit/H2（MySQL 模式）测试覆盖参数化 SQL、分页、cursor、来源标记；网关测试验证限流 Key 不受 X-Forwarded-For 欺骗。上述单测不能替代 MySQL/Redis/Docker 的真实联调；Chat SSE 事件、鉴权透传、两个网关副本的共享限流、数据库和 Redis 故障与健康检查由 CI 的 `java-compose-smoke` 阶段自动覆盖。
 
+## 招生历史查询接口（2026-12-02）
+
+Catalog 在既有院校目录之外，新增确定性招生历史只读接口。所有查询参数化、游标分页、带稳定错误码，不调用模型，不写库，不改变 Python 数据接口契约。
+
+~~~text
+GET /api/v1/catalog/admissions
+    province, year, subject_type, school_id, major_id,
+    min_score_gte, min_score_lte, min_rank_gte, min_rank_lte,
+    batch, limit (1-100, default 20), cursor
+GET /api/v1/catalog/schools/{schoolId}/admissions
+GET /api/v1/catalog/majors?q=&category=&limit=&cursor=
+GET /api/v1/catalog/meta
+~~~
+
+- 响应为强类型 DTO（`AdmissionPage` / `AdmissionRecord` / `MajorPage` / `CatalogMeta`），JSON 使用 snake_case；每条录取记录保留 `major_id`（空表示院校线）、`data_source_note` 与 `synthetic`。
+- 查询至少需要 `province`、`year`、`subject_type`、`school_id`、`major_id` 之一，否则返回 `400 SCOPE_REQUIRED`，避免无界全表扫描；非法年份、分数/位次范围、limit、cursor 分别返回稳定错误码。
+- 统一错误信封 `{code, message}`；未预期异常只返回 `500 INTERNAL_ERROR`，不回显 SQL 或连接串。
+- `/meta` 从 `dataset_snapshots` 读取数据版本、profile、合成标记与生成时间；导入数据集未登记时返回空版本而不是猜测。
+- 前端数据浏览器新增“招生历史查询”面板，经同一 Gateway 路由调用该接口；Python `/api/v1/data/*` 仍是其原有契约所有者。
+
+验证（2026-12-02，本地）：
+
+- `mvn -f java-services/pom.xml verify`：17 项 Java 测试通过（院校目录 4、招生历史仓储 8、控制器/错误契约 5）。
+- 真实 MySQL 8.4 + Redis 7 + Gateway：Catalog 与 Gateway readiness 均为 `UP`；经 Gateway 查询返回强类型录取记录、`total=1200`、`next_cursor` 与 `has_more`；`SCOPE_REQUIRED`、`INVALID_LIMIT`、404 均按统一信封返回。
+- `EXPLAIN`：计数查询使用覆盖索引 `ix_adm_history_scope_rank`；院校历史使用 `ix_adm_lookup`；游标分页按主键范围扫描。
+- 前端 `vitest` 130 项、`vue-tsc` 与 `vite build` 通过。
+- 数据为验证用合成种子，不代表真实招生数据或生产 SLO。
+
 ## 分布式机制及边界
 
 启用 Java 叠加时，Nginx >=1.27.3 的共享 upstream zone 与 `resolve` 使用 Docker DNS 动态发现 java-gateway 副本。

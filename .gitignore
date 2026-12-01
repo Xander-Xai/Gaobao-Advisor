@@ -38,6 +38,7 @@ frontend/dist/
 build/
 dist/
 htmlcov/
+java-services/*/target/
 
 # 运行时数据库、导出与备份（自动生成；禁止提交）
 *.db

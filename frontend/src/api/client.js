@@ -325,6 +325,42 @@ export const dataAPI = {
     })
     return _request(`/data/plans${qs}`)
   },
+
+  /**
+   * Deterministic admissions-history query served by the Java catalog service
+   * through the Gateway (`/api/v1/catalog/**`). Read-only and cursor-paginated;
+   * this does not call a model or infer admission probability.
+   */
+  async admissionsHistory({
+    province,
+    year,
+    subjectType,
+    schoolId,
+    majorId,
+    minScoreGte,
+    minScoreLte,
+    minRankGte,
+    minRankLte,
+    batch,
+    limit = 20,
+    cursor,
+  } = {}) {
+    const qs = _toQuery({
+      province,
+      year,
+      subject_type: subjectType,
+      school_id: schoolId,
+      major_id: majorId,
+      min_score_gte: minScoreGte,
+      min_score_lte: minScoreLte,
+      min_rank_gte: minRankGte,
+      min_rank_lte: minRankLte,
+      batch,
+      limit,
+      cursor,
+    })
+    return _request(`/catalog/admissions${qs}`)
+  },
 }
 
 // ── knowledge — RAG search + quotes ─────────────────────────────────

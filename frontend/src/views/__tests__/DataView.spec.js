@@ -86,6 +86,7 @@ const dataAPI = {
   searchSchools: vi.fn(),
   schoolDetail: vi.fn(),
   trend: vi.fn(),
+  admissionsHistory: vi.fn(),
 }
 
 vi.mock('../../api/client', () => ({ dataAPI }))
@@ -114,6 +115,17 @@ beforeEach(() => {
   })
   dataAPI.schoolDetail.mockResolvedValue({ data: school, error: null })
   dataAPI.trend.mockResolvedValue({ data: trend, error: null })
+  dataAPI.admissionsHistory.mockResolvedValue({
+    data: {
+      items: [
+        { id: 1, school_name: school.name, major_name: '计算机科学与技术（合成）', year: 2025, subject_type: '物理类', min_score: 520, min_rank: 12000, synthetic: true },
+      ],
+      total: 1,
+      next_cursor: null,
+      has_more: false,
+    },
+    error: null,
+  })
 })
 
 describe('DataView', () => {
@@ -137,6 +149,19 @@ describe('DataView', () => {
     expect(dataAPI.trend).toHaveBeenCalledWith(
       expect.objectContaining({ schoolName: school.name, province: school.province, years: 3 }),
     )
+  })
+
+  it('queries admissions history through the Java catalog from the data view', async () => {
+    const wrapper = await mountView()
+    await flushPromises()
+    await wrapper.find('[data-testid="admissions-province"]').setValue('示例省·甲')
+    await wrapper.find('[data-testid="admissions-history-panel"] form').trigger('submit')
+    await flushPromises()
+    expect(dataAPI.admissionsHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ province: '示例省·甲', limit: 20 }),
+    )
+    expect(wrapper.find('[data-testid="admissions-history-panel"]').text()).toContain(school.name)
+    expect(wrapper.find('[data-testid="admissions-history-panel"]').text()).toContain('合成演示')
   })
 
   it('shows an error state and retries the school list', async () => {
