@@ -48,6 +48,8 @@ dated audit records remain historical snapshots and should not be read as live s
 
 - [Benchmark and evaluation entry point](../benchmarks/README.md)
 - [Authorized research evaluation](validation/authorized-research-eval.md)
+- [Real-model business evaluation, 2026-12-02](validation/real-model-eval-20261202.md)
+- [MiniMax real-model research acceptance, 2026-12-01](validation/minimax-real-acceptance-20261201.md)
 - [Harness and business acceptance snapshot, 2026-11-26](validation/harness-business-acceptance-20261126.md)
 - [Context/provider budget evaluation](validation/context-ab-provider-budget.md)
 - [Session snapshot validation](validation/session-compaction-snapshot-20261124.md)

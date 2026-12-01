@@ -18,6 +18,31 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
+## Engineering closeout (2026-12-02)
+
+Default branch `master` includes the v3.1.0 engineering release. It is a
+synthetic/demo source release; production acceptance remains **HOLD**.
+
+- Real-model business evaluation on the frozen consultation/RAG/Judge path:
+  **36/39 (92.31%)**, 0 critical failures; SQL 15/15, edge/refusal 10/10,
+  multi-turn 4/4, policy RAG 7/10. The three failures are non-critical
+  `policy_content_missing`; one passed on the single allowed retry, two returned
+  empty model drafts twice. Full denominators, degradation and retry details:
+  [`validation/real-model-eval-20261202.md`](validation/real-model-eval-20261202.md).
+- Judge timeouts mark answers `JUDGE_UNAVAILABLE` for review but preserve drafts
+  that already passed deterministic evidence/source gates; they do not discard
+  normal answers.
+- CI run `46639488818` failed only `No-Key Container Smoke Test`
+  (`failure_probes.output_limit=false`). Fixed by streaming the negative probe
+  while the container is alive; the real Docker probe now reliably triggers the
+  64 KiB host bound. Assertions and safety limits were not weakened.
+- Legacy PR queue: #215 superseded by #231; #221's security code extracted via
+  #235; #217 and #218 remain deferred to production gates in #216/#219 with
+  archived patches.
+- Remaining production gates are unchanged: authorized data rights, independent
+  gold/reviewer, real provider billing reconciliation, real Context/UAT and
+  capacity/SLO validation.
+
 ## MiniMax real-model acceptance (2026-12-01)
 
 Real MiniMax pay-as-you-go calls (国内站 OpenAI 兼容, `MiniMax-M3.1-Flash`) through
@@ -48,33 +73,28 @@ evidence and boundaries: [`validation/minimax-real-acceptance-20261201.md`](vali
 
 | Capability | Code path / business integration | Evidence | Status and boundary |
 |---|---|---|---|
-| Standard consultation | `server/routes/chat.py` → deterministic intent routing → `server/graph/` preparation → SQL/RAG evidence and final-answer gates → persisted SSE response | Exact-release SHA CI [`fbcf979f`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/45883688788) | IMPLEMENTED / INTEGRATED / MERGED / VERIFIED for synthetic behavior; real admissions quality NOT_MEASURED |
+| Standard consultation | `server/routes/chat.py` → deterministic intent routing → `server/graph/` preparation → SQL/RAG evidence and final-answer gates → persisted SSE response | Required CI on the release head plus the 2026-12-02 real-model 39-case run | IMPLEMENTED / INTEGRATED / MERGED / VERIFIED for the measured cases; real admissions quality NOT_MEASURED |
 | Dedicated volunteer-plan audit | No user-facing plan submission or audit route | [`tests/test_synthetic_decision_card_e2e.py`](../tests/test_synthetic_decision_card_e2e.py), [`benchmarks/decision_card_business_eval.py`](../benchmarks/decision_card_business_eval.py) cover synthetic decision cards only | NOT IMPLEMENTED as a user workflow; synthetic admin fixture is not user-plan validation or an admissions recommendation; input/output/rule contract required before scope |
 | Data-source manifest and row lineage | Industrial SQL evidence path in `server/services/industrial_admissions.py` and manifest validation | PR #203 and its tests, merged before reviewed baseline | IMPLEMENTED / INTEGRATED / MERGED; real-source authorization remains external |
 | Chat complex-research request | `server/routes/chat.py` → structured form → `server/routes/chat_research_runs.py` → session-owned private journal; request does not execute a model | PRs #205–#208; `tests/test_chat_research_runs.py` | IMPLEMENTED / INTEGRATED / MERGED / VERIFIED in synthetic/injected-worker tests; feature is opt-in, not production validated |
 | Approved research execution | `server/routes/admissions_research_runs.py` → `server/agent/admissions_research_taskrun.py` → dedicated worker → `server/agent/admissions_deepagents.py` | Managed TaskRun, approval and evidence-integrity tests; optional SDK no-network CI smoke | IMPLEMENTED / INTEGRATED; real provider/data and operational deployment NOT_MEASURED |
 | SQL/RAG and provenance | MySQL/SQLAlchemy, `server/services/rag.py`, BM25 and optional configured embeddings | CI tests, redistribution gate and source/row-lineage regressions | VERIFIED against bundled synthetic data; genuine data rights and source correctness need external review |
 | Context and session snapshots | `server/agent/chat_context.py`, encrypted SQL snapshot path and explicit opt-in preference vault | Unit/integration regressions and standard local Compose CI | IMPLEMENTED / INTEGRATED; personal-data privacy acceptance and real-user value NOT_MEASURED |
-| Skills and Sandbox | `skills/gaokao/`; bounded admissions analysis sandbox and separate coding fixtures | Synthetic safety tests and CI Docker isolation probes | IMPLEMENTED; bounded test scope VERIFIED; production multi-tenant isolation NOT validated |
-| Agent Eval and optimizer gates | `benchmarks/`, independent SQL/gold checks and review-only optimization registry | CI artifacts are synthetic/scripted, with short retention | IMPLEMENTED / VERIFIED for the stated fixtures; real model outcome, cost and improvement NOT_MEASURED |
+| Skills and Sandbox | `skills/gaokao/`; bounded admissions analysis sandbox and separate coding fixtures | Synthetic safety tests and CI Docker isolation probes, including real output-limit/timeout negative probes | IMPLEMENTED; bounded test scope VERIFIED; production multi-tenant isolation NOT validated |
+| Agent Eval and optimizer gates | `benchmarks/`, independent SQL/gold checks and review-only optimization registry | CI synthetic baselines plus one 2026-12-02 real-model 39-case run (36/39, 0 critical) | IMPLEMENTED / PARTIALLY VERIFIED for the stated cases; independent gold, cost reconciliation and production improvement NOT_MEASURED |
 | Full-stack application | Vue 3, FastAPI, Java Gateway/Catalog, MySQL, Redis, Worker and Compose | Exact-release SHA CI and Java Services workflow; local Java/Gateway standard topology run | IMPLEMENTED / INTEGRATED / MERGED / VERIFIED for synthetic behavior; no production deployment claim |
 
 ## Verification snapshot
 
-PR #213 was merged as `fbcf979ff22bc8a3746106f99f0217568ba70837` on
-2026-11-26. Exact-head [master CI](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/45883688788),
-[CodeQL](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/45883688638),
-and [Java Services](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/45883688559)
-completed successfully. CI included Python 3.10/3.11, Ruff, MySQL/Redis/Admin,
-frontend tests/build, no-key container and Sandbox checks, full Compose, Java
-Maven/HTTP smoke, security, redistribution and secret scans, and optional Deep
-Agents SDK construction without provider calls. The local standard Java/Gateway
-topology was also built and exercised with synthetic data. These are engineering
-verification results, not real-provider, real-data or production acceptance.
-
-The [v3.0.0 Preview](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.0.0)
-is a GitHub prerelease source distribution at the SHA above. It is explicitly a
-synthetic demo; the release does not claim real admissions service readiness.
+The [v3.1.0](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.1.0)
+engineering release points at the default-branch commit recorded on GitHub. Its
+required CI covers Python 3.10/3.11, Ruff, MySQL/Redis/Admin, frontend
+tests/build, no-key container and real Docker Sandbox negative probes, full
+Compose, Java Maven/Compose, security, redistribution and secret scans, and
+optional Deep Agents SDK construction without provider calls. These are
+engineering verification results, not real-provider, real-data or production
+acceptance. The release is explicitly a synthetic demo and does not claim real
+admissions service readiness.
 
 The exact current head and its checks are always obtained from GitHub. Avoid
 copying a SHA into additional documents as a live pointer.
@@ -161,7 +181,7 @@ before any expansion or quality score is treated as acceptance evidence.
 | Local full Java/MySQL/Redis/Worker Compose build | Blocked | Registry TLS timeout resolving Java runtime base image; exact-head CI full Compose E2E passed separately |
 | Locust | Not measured | Local Python namespace conflict prevents `zope.event` import |
 | One-request-per-client synthetic latency diagnostic | 1/5/10/20 clients all HTTP 200 | Not sustained load or SLA; P50/P95 200/200, 208/263, 302/576, 641/1,237 ms |
-| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **35/39 cases (89.7%)**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 6/10; development 23/26, holdout 12/13 | 39 owner-attested cases on the isolated real-data copy; 33/39 answers served degraded (judge latency); one policy case still lacks the correct corpus citation; no cost reconciliation; see [the 2026-12-01 remediation record](audits/policy-answer-gate-remediation-20261201.md) |
+| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **36/39 cases (92.31%)**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 7/10; development 24/26, holdout 12/13; 0 critical | 39 owner-attested cases on the isolated real-data copy; 33/39 answers carry a `JUDGE_UNAVAILABLE` review flag (judge latency) but keep their drafts; 3 non-critical `policy_content_missing`; one passed on the single allowed retry; no cost reconciliation; see [the 2026-12-02 receipt](validation/real-model-eval-20261202.md) |
 
 The SQL-oracle cross-check receipt and candidate case files remain private, but
 the one-off cross-check helper source is not retained in the repository. The
@@ -267,7 +287,7 @@ one turn hit the 300 s provider draft timeout and served the deterministic
 fallback (no substantive content), and one served a draft that paraphrased the
 rule without sharing the evidence 4-gram used by the grader. This is a **local
 subset on modified code**; it is not a new 39-case full-suite score, and the
-authoritative full-suite result remains **35/39 on `0cd13a06`**. The private
+2026-12-01 full-suite result was **35/39 on `0cd13a06`**; the current 2026-12-02 full run is recorded in the closeout section above. The private
 receipt is `evidence/policy-closeout-20261201.json` (sha256 `64765a9e…`).
 
 External-model latency and judge limits measured on this head: model
@@ -296,18 +316,20 @@ synthetic behavior, while real-provider quality, real-data authorization,
 privacy acceptance and operational sign-off remain open. The verdict stays
 **HOLD**; no `PRODUCTION_VALIDATED` status is claimed.
 
-### Legacy pull requests — final classification, 2026-12-01
+### Legacy pull requests — final disposition, 2026-12-02
 
-| PR | Subject | Disposition | Reason and recovery condition |
+| PR | Subject | Disposition | Evidence / remaining condition |
 |---|---|---|---|
-| #215 | Admissions-history composite index | Deferred, branch and PR retained | Conflicts with the current default branch, and it is an independent database-reliability stream. Recovery: rebase onto the current `master`, resolve the tracked-file ceiling conflict, re-run the MySQL 8.4 migration/benchmark evidence |
-| #217 | Shared LLM resource governor | Deferred, branch and PR retained | Conflicts with the current default branch and overlaps the targeted timeout-budget fix; its own acceptance (#216) needs a real provider quota and contract, which is unavailable here. Recovery: rebase, re-verify against the current judge/timeout code, then run the #216 acceptance |
-| #218 | Four-layer memory production governance | Deferred, branch and PR retained | Conflicts with the current default branch and is a large independent stream; its own acceptance (#219) covers real identity binding, backup retention and real-model memory effect. Recovery: rebase and re-run the memory gates |
-| #221 | Distributed rate-limit clock/proxy hardening | Deferred, branch and PR retained | The code merges cleanly against the current default branch, but the pull request is still a **draft** whose remaining production acceptance (#220) requires an authorized deployment, real trusted-proxy CIDRs, managed-Redis failover verification, an SSE connection budget and capacity/SLO calibration — owner/environment dependencies, not code work. Its documentation also adds an interview-framed walkthrough section, which this repository does not carry. Recovery: mark ready, rewrite that section in technical wording, rebase onto the current `master`, and satisfy #220 |
+| #215 | Admissions-history composite index | **Closed, superseded** | The index, forward migration, legacy-adoption exemption and tests landed via #231. The duplicate branch can be deleted; the original PR remains for history. |
+| #217 | Shared LLM resource governor | **Open, deferred** | Large independent subsystem; archived patch retained. Its acceptance (#216) requires a real provider quota/contract and a rebase onto the current judge/timeout code. It is not part of the v3.1.0 delivery. |
+| #218 | Four-layer memory production governance | **Open, deferred** | Large independent stream; archived patch retained. Its production gates (#219: real identity binding, backup retention, real-model memory effect) remain external. `USER_MEMORY_ENABLED` stays off. |
+| #221 | Distributed rate-limit clock/proxy hardening | **Closed after extraction** | The Python clock/Retry-After/trusted-proxy fixes landed in #231; the Java Catalog limiter, Nginx proxy/`/ws/` edge and industrial Compose requirements landed via #235. Load-report and interview-oriented documentation was intentionally not carried; #220 tracks production capacity/failover acceptance. |
 
-None of these four was closed to clear the pull-request list; each keeps its
-unique result. Issues #104, #147, #204, #216, #219 and #220 remain open with
-their scoped acceptance criteria unchanged.
+No unique engineering result was discarded: the valuable #215/#221 code is on
+`master`, and #217/#218 remain available with archived patches plus their
+production-gate Issues. Issues #104, #147, #204, #216, #219 and #220 remain open
+with scoped acceptance criteria; none is marked complete without real external
+evidence.
 
 ### Local main-checkout work, 2026-12-01
 
@@ -324,7 +346,7 @@ remains an owner action.
 
 | Acceptance | Status | Required evidence / owner dependency |
 |---|---|---|
-| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases (89.7% pass, 35/39 on `0cd13a06`); PR #229 raises the 10-case policy subset to 8/10 but is a local subset on modified code, not a new full-suite score. The judge latency gap, the failed ablation transport and cost reconciliation remain open |
+| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases: 36/39 (92.31%) on 2026-12-02, 0 critical; the earlier 2026-12-01 run was 35/39. The Judge latency gap, the failed real Context ablation transport and provider cost reconciliation remain open |
 | E2: Context / Skills / Memory comparison | BLOCKED / NOT_MEASURED | The real-model arm stopped with `provider_error_usage_unknown`; only the scripted stub comparison exists |
 | E3: authorized real admissions data and independent gold | BLOCKED | Owner authorized external transfer and owner-attested Round 1 review; source rights and independent reviewer identity remain unverified, with protected evaluation environment still required |
 | E4: production-like deployment and UAT | BLOCKED | Authorized environment, privacy/security review, TLS/credential controls, backup/restore and failure recovery, actual user acceptance and operational sign-off |

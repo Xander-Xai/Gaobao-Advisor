@@ -228,9 +228,9 @@ python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini add
 
 唯一动态状态入口为 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)，其中记录当前边界、证据链接及实时 GitHub 查询方式。当前分支、Issue、PR、CI、Release 等可能变化的信息请以 GitHub 为准。
 
-2026-12-01 收尾记录：`master` 上的 `0cd13a06`（PR #228）对应全量评测 **35/39**；PR #229 交付的政策检索/证据检测局部修复对应同一批用例中的 **10 条政策子集 8/10**（局部子集，不是新的 39 用例全量成绩）。外部模型生成延迟与 Judge 限制、真实研究 Harness / 成本 / Context A/B 等未测量项，以及本地工程交付与生产验收的区别，记录在 PROJECT_STATUS 的“Final closeout delivery”“Not measured in this round”与“Legacy pull requests”各节。该结果不是生产验收。
+2026-12-02 工程收尾记录：在冻结的咨询/RAG/Judge 代码路径上，真实硅基流动 `Qwen/Qwen3-8B` 对 39 条 owner-attested 业务用例完成 **36/39（92.31%）**，0 个 critical failure；SQL 15/15、拒答 10/10、多轮 4/4、政策 RAG 7/10。3 条失败均为 `policy_content_missing`（非 critical）；其中 1 条在一次定向重试后通过，2 条在两次调用中均返回空模型草稿并进入保守模板。33/39 的答案因 Judge 超时带 `JUDGE_UNAVAILABLE` 复核标记，但代码保留已通过确定性证据门的草稿，不会因 Judge 超时丢弃正常答案。完整分母、重试、延迟与边界见 [`docs/validation/real-model-eval-20261202.md`](docs/validation/real-model-eval-20261202.md)。该结果不是生产验收。
 
-2026-12-01 真实业务验收：PR #232 修复了运营端研究 API 拒绝带 `/` 的 Provider 模型 ID 的问题（`master` `91642e6f`）。真实 Provider 执行了 3 组代表性研究任务（提交、异人审批、Worker 执行、持久化均已验证），但模型未能在硬编码输出预算内提交所需工具回执，任务均终止于 `unverified_research`，**没有真实闭环报告和真实 Context 对照指标**；Provider 用量已采集但无可核验价目表，成本为 `NOT_MEASURED`。详见 PROJECT_STATUS“Real business acceptance, 2026-12-01”。
+2026-12-01 真实研究验收：MiniMax-M3.1-Flash 的 3 个代表性研究范围达到 `VERIFIED_PARTIAL_RESEARCH`，包含独立 SQL 回执与沙箱校验；首次/重试失败尝试保留在证据中，不能表述为无失败的完整成功率。真实研究成本为按量付费快照估算（≈¥0.365），不等于实际账单对账。Provider 账单、Context 真实收益、真实招生质量与生产 UAT 仍为 `NOT_MEASURED`；详见 [`docs/validation/minimax-real-acceptance-20261201.md`](docs/validation/minimax-real-acceptance-20261201.md)。
 
 ## 技术栈
 
@@ -261,4 +261,4 @@ python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini add
 
 ## 版本、许可与归属
 
-应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.0.0`）；GitHub 已发布 [`v3.0.0 Preview`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.0.0) 预发布版本，源码目标 SHA 为 `fbcf979ff22bc8a3746106f99f0217568ba70837`。此预览仅分发源码与合成演示数据，不表示真实招生服务、业务效果验证或生产部署。前端包版本 `0.0.0` 是私有构建配置，不代表发布版本；仓库另有一个归档用途的非语义化 Tag，不作为产品版本。代码采用 [MIT License](LICENSE)；演示数据与合成语料的授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方及上游代码归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。
+应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.1.0`）；GitHub 发布 [`v3.1.0`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.1.0) 工程收尾版本，源码目标为对应的默认分支提交。该版本仅分发源码与合成演示数据，不表示真实招生服务、业务效果验证或生产部署；生产验收仍为 HOLD。前端包版本 `0.0.0` 是私有构建配置，不代表发布版本；仓库另有一个归档用途的非语义化 Tag，不作为产品版本。代码采用 [MIT License](LICENSE)；演示数据与合成语料的授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方及上游代码归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。
