@@ -445,7 +445,9 @@ class TestExcludedAssetsAbsent:
         # The ceiling moved with the reviewed history: the repository reached the
         # previous 800-file ceiling, and the dated validation record plus its
         # regression module need one more slot. The pending governance pull
-        # requests already propose a higher value; keep the higher one.
+        # requests already propose a higher value; keep the higher one. This
+        # round adds one forward migration and one dated measurement note; the
+        # ceiling gains a small headroom, not a corpus import.
         result = subprocess.run(
             ["git", "ls-tree", "-r", "-l", "-z", "HEAD"],
             cwd=REPO_ROOT,
@@ -453,7 +455,7 @@ class TestExcludedAssetsAbsent:
             check=True,
         )
         entries = [entry for entry in result.stdout.split(b"\x00") if entry]
-        assert 50 < len(entries) <= 805
+        assert 50 < len(entries) <= 810
         sizes = []
         for entry in entries:
             metadata, _ = entry.split(b"\t", 1)

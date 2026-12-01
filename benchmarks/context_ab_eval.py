@@ -31,6 +31,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from benchmarks.decision_card_business_eval import ProviderBudget, frozen_cases, run_cases
+from config.loader import provider_timeout_seconds
 from server.agent.context_ablation import ContextABPlanner
 from server.agent.decision_card_model_planner import DecisionCardModelPlanner, prompt_for_variant
 
@@ -41,25 +42,6 @@ _STEPS_UPPER_BOUND = 8
 _DEFAULT_ARM_CALLS = 64
 _DEFAULT_ARM_TOKENS = 120_000
 _MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{1,159}$")
-
-
-def _provider_timeout_seconds() -> float:
-    """Per-request provider timeout.
-
-    The default is unchanged. Self-hosted or open-weights models are routinely
-    slower than hosted API models, and a 20 second budget turns every call into
-    a transport timeout, which makes an otherwise valid comparison impossible.
-    """
-    raw = os.environ.get("GAOBAO_PROVIDER_TIMEOUT_SECONDS", "").strip()
-    if not raw:
-        return 20.0
-    try:
-        value = float(raw)
-    except ValueError:
-        return 20.0
-    if not 5.0 <= value <= 600.0:
-        return 20.0
-    return value
 
 
 def _digest(value: Any) -> str:
@@ -122,7 +104,7 @@ def run_arm(
         delegate = OpenAI(
             api_key=os.environ["OPENAI_API_KEY"],
             base_url=os.environ.get("OPENAI_API_BASE") or None,
-            timeout=_provider_timeout_seconds(),
+            timeout=provider_timeout_seconds(),
             max_retries=0,
         ).chat.completions
     else:

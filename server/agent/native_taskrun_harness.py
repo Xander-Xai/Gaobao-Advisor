@@ -8,6 +8,7 @@ from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
+from config.loader import provider_timeout_seconds
 from server.agent.decision_card_model_planner import DecisionCardModelPlanner
 from server.agent.readonly_tools import _require_demo_database
 from server.agent.synthetic_decision_card import DecisionCardProfile, build_synthetic_decision_card
@@ -27,7 +28,7 @@ def run_native_harness(profile: DecisionCardProfile, model: str, *, lease_guard:
     with OpenAI(
         api_key=os.environ["OPENAI_API_KEY"],
         base_url=os.environ.get("OPENAI_API_BASE") or None,
-        timeout=20.0,
+        timeout=provider_timeout_seconds(),
         max_retries=0,
     ) as client:
         identities: list[str] = []
