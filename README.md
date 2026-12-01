@@ -223,6 +223,8 @@ python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini add
 
 2026-12-01 收尾记录：`master` 上的 `0cd13a06`（PR #228）对应全量评测 **35/39**；PR #229 交付的政策检索/证据检测局部修复对应同一批用例中的 **10 条政策子集 8/10**（局部子集，不是新的 39 用例全量成绩）。外部模型生成延迟与 Judge 限制、真实研究 Harness / 成本 / Context A/B 等未测量项，以及本地工程交付与生产验收的区别，记录在 PROJECT_STATUS 的“Final closeout delivery”“Not measured in this round”与“Legacy pull requests”各节。该结果不是生产验收。
 
+2026-12-01 真实业务验收：PR #232 修复了运营端研究 API 拒绝带 `/` 的 Provider 模型 ID 的问题（`master` `91642e6f`）。真实 Provider 执行了 3 组代表性研究任务（提交、异人审批、Worker 执行、持久化均已验证），但模型未能在硬编码输出预算内提交所需工具回执，任务均终止于 `unverified_research`，**没有真实闭环报告和真实 Context 对照指标**；Provider 用量已采集但无可核验价目表，成本为 `NOT_MEASURED`。详见 PROJECT_STATUS“Real business acceptance, 2026-12-01”。
+
 ## 技术栈
 
 | 职责 | 实际使用 |

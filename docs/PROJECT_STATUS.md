@@ -348,6 +348,41 @@ Evaluated dataset version was reconciled in the private workspace: the clean
 baseline is reproducible byte-for-byte from the source snapshot; the working
 copy had only evaluation-written application rows, not changed admissions rows.
 
+## Real business acceptance, 2026-12-01
+
+One targeted defect was fixed: the operator research API rejected
+provider-qualified model IDs (`openai:Qwen/Qwen3-8B`) that the TaskRun engine
+accepts (PR #232, master `91642e6f`; focused regression added; required CI
+green). No other code was changed in this acceptance round.
+
+Real-provider work was executed against the isolated private evaluation
+database (third-party-derived, rights unverified; the model received only
+coverage/receipt metadata, never raw admission rows):
+
+- Three representative research scopes were submitted by `operator` and
+  approved by a distinct `admin` over the real HTTP API; spec SHA, approver and
+  terminal state persisted in the private journal.
+- Execution with the repo's optional Deep Agents SDK produced real model calls
+  (Qwen/Qwen3-8B: ~178 s, 2993 input / 1801 output tokens on the retained
+  diagnostic; Qwen/Qwen2.5-32B-Instruct: ~135 s, `ValueError` in the SDK).
+  All runs ended `FAILED/unverified_research`: the engine returned
+  `BLOCKED/unverified_finish` after one model message, with no verified SQL or
+  sandbox tool receipt and no final report. The 1800-token output cap is the
+  observed cause for Qwen3-8B; fixing it would require a second code round,
+  which this task budget does not allow.
+- The existing Context A/B framework was retried once with
+  `GAOBAO_PROVIDER_TIMEOUT_SECONDS=120`; it again stopped at 3/8 cases with
+  `provider_error_usage_unknown`. The only valid comparison remains the
+  scripted stub (`evidence/context-ab-smoke`), which is explicitly not
+  real-model token evidence.
+- Cost is `NOT_MEASURED`: no verifiable provider price card exists. Token
+  counts, call counts and end-to-end timings are retained privately; no price
+  was invented.
+
+Verdict: engineering delivery **CONDITIONAL_PASS**; production acceptance
+remains **HOLD**. Real Harness closure, real Context savings, billing
+reconciliation and authorized admissions evidence are still open.
+
 ## Live repository status commands
 
 From an authenticated Git checkout with `gh` installed:
