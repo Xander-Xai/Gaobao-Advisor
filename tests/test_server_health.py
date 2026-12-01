@@ -3,6 +3,7 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from server import __version__
 from server.main import app
 
 
@@ -14,7 +15,7 @@ async def test_health_returns_200():
     data = response.json()
     assert data["status"] == "ok"
     assert "version" in data
-    assert data["version"] == "3.1.0"
+    assert data["version"] == __version__
 
 
 @pytest.mark.asyncio
