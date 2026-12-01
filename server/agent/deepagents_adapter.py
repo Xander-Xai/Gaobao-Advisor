@@ -20,7 +20,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
-from config.loader import provider_timeout_seconds
+from config.loader import load_research_llm_config, provider_timeout_seconds
 from server.agent.readonly_harness import HarnessResult
 from server.agent.readonly_tools import _major
 from server.agent.synthetic_decision_card import (
@@ -328,14 +328,16 @@ def run_deepagents_research(
             ),
         )
         backend = StateBackend()
+        research = load_research_llm_config()
         model = ChatOpenAI(
-            model=model_id.removeprefix("openai:"),
-            api_key=os.environ["OPENAI_API_KEY"],
-            base_url=os.getenv("OPENAI_API_BASE") or None,
+            model=model_id.removeprefix("openai:") or research["model"],
+            api_key=research["api_key"],
+            base_url=research["base_url"] or None,
             temperature=0,
-            max_tokens=400,
+            max_tokens=research["max_output_tokens"],
             timeout=provider_timeout_seconds(),
             max_retries=0,
+            **({"extra_body": {"reasoning_effort": research["reasoning_effort"]}} if research["is_minimax"] else {}),
         )
         if checkpointer is None:
             checkpointer = InMemorySaver()

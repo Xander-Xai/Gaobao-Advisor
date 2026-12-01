@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from config.loader import provider_timeout_seconds
+from config.loader import load_research_llm_config, provider_timeout_seconds
 
 MAX_ROWS = 100
 MAX_ANALYSIS_ATTEMPTS = 2
@@ -180,14 +180,16 @@ def build_deep_agent(model_id: str, tools: list, subagents: list, *, lease_guard
         ),
     )
     backend = StateBackend()
+    research = load_research_llm_config()
     model = ChatOpenAI(
-        model=model_id.removeprefix("openai:"),
-        api_key=os.environ["OPENAI_API_KEY"],
-        base_url=os.getenv("OPENAI_BASE_URL") or os.getenv("OPENAI_API_BASE") or None,
+        model=model_id.removeprefix("openai:") or research["model"],
+        api_key=research["api_key"],
+        base_url=research["base_url"] or None,
         temperature=0,
-        max_tokens=1800 if any(tool.__name__ == "analyze_history" for tool in tools) else 600,
+        max_tokens=research["max_output_tokens"],
         timeout=provider_timeout_seconds(),
         max_retries=0,
+        **({"extra_body": {"reasoning_effort": research["reasoning_effort"]}} if research["is_minimax"] else {}),
     )
 
     class LeaseMiddleware(AgentMiddleware):

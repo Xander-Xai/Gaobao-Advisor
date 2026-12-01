@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from config.loader import load_research_llm_config
 from server.agent.readonly_harness import Decision
 from server.agent.synthetic_decision_card import DecisionCardProfile
 
@@ -123,7 +124,7 @@ class DecisionCardModelPlanner:
         response = self._client.chat.completions.create(
             model=self._model,
             temperature=0,
-            max_tokens=320,
+            max_tokens=load_research_llm_config()["max_output_tokens"],
             response_format={"type": "json_object"},
             messages=[
                 {"role": "system", "content": self._system_prompt},
