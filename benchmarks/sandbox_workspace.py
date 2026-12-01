@@ -245,10 +245,15 @@ def run_sandbox_failure_probes(image_id: str, workspace: Path) -> dict[str, Any]
     cases = (
         ("nonzero_exit", "print('SYNTHETIC_WORKSPACE_PASS'); raise SystemExit(7)", 25),
         ("invalid_marker", "print('SYNTHETIC_WORKSPACE_PASS_BUT_FAILED')", 25),
-        ("output_limit", "print('X' * 100000)", 25),
+        (
+            "output_limit",
+            "import os, time\nfor _ in range(32):\n    os.write(1, b'X' * 8192)\n    time.sleep(0.01)\ntime.sleep(5)",
+            25,
+        ),
         ("timeout", "import time; time.sleep(60)", 10),
     )
     checks = {}
+    details = {}
     for name, source, timeout in cases:
         result = run_sandbox_probe(image_id, workspace, oracle_source=source, timeout_seconds=timeout)
         if name == "nonzero_exit":
@@ -258,7 +263,13 @@ def run_sandbox_failure_probes(image_id: str, workspace: Path) -> dict[str, Any]
         else:
             correct = result.get("error") == f"sandbox_{name}"
         checks[name] = not result.get("passed") and correct and result.get("cleanup_verified") is True
-    return {"passed": all(checks.values()), "checks": checks}
+        details[name] = {
+            "passed": result.get("passed"),
+            "exit_code": result.get("exit_code"),
+            "error": result.get("error"),
+            "cleanup_verified": result.get("cleanup_verified"),
+        }
+    return {"passed": all(checks.values()), "checks": checks, "details": details}
 
 
 def main(argv: list[str] | None = None) -> int:
