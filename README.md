@@ -221,7 +221,7 @@ python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini add
 
 唯一动态状态入口为 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)，其中记录当前边界、证据链接及实时 GitHub 查询方式。当前分支、Issue、PR、CI、Release 等可能变化的信息请以 GitHub 为准。
 
-2026-12-01 收尾记录：`master` 仍为 PR #228 的 `0cd13a06`；政策检索/证据检测的局部修复与三用例延迟测量记录在 PROJECT_STATUS 的“Final closeout pass”一节，该局部结果不代表新的 39 用例全量成绩，也不是生产验收。
+2026-12-01 收尾记录：`master` 上的 `0cd13a06`（PR #228）对应全量评测 **35/39**；PR #229 交付的政策检索/证据检测局部修复对应同一批用例中的 **10 条政策子集 8/10**（局部子集，不是新的 39 用例全量成绩）。外部模型生成延迟与 Judge 限制、真实研究 Harness / 成本 / Context A/B 等未测量项，以及本地工程交付与生产验收的区别，记录在 PROJECT_STATUS 的“Final closeout delivery”“Not measured in this round”与“Legacy pull requests”各节。该结果不是生产验收。
 
 ## 技术栈
 
