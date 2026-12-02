@@ -128,7 +128,7 @@ python scripts/compose_standard.py --project-name gaobao-demo up --build -d
 | 数据浏览器 | <http://localhost/data> |
 | 运营工作台 | <http://localhost/admin> |
 | 健康状态 | <http://localhost/api/v1/health> |
-| API 文档 | <http://localhost/docs> |
+| FastAPI OpenAPI | <http://localhost/docs>（仅 Python FastAPI 路由）|
 
 验证合成数据与 RAG：
 
@@ -141,6 +141,8 @@ curl -fsS -X POST http://localhost/api/v1/knowledge/search \
 ```
 
 健康状态应标记 `SYNTHETIC_DEMO`。无模型密钥时，普通咨询使用确定性模板并显式标记降级。
+
+上述无 Key 全栈命令、Vue → Gateway → Java Catalog → MySQL 的筛选/跨页/数据来源核对、普通 Chat 的引用与拒答结果，以及 Java 招生查询的参数、索引与只读边界，见[干净环境复现证据](docs/validation/demo-closeout-20261202.md)。Java Catalog 的 `/api/v1/catalog/**` 不在 FastAPI 生成的 OpenAPI 中；其契约与验证见 [Java 微服务文档](docs/java-microservices.md#招生历史查询接口2026-12-02)。
 
 ```bash
 curl -N -X POST http://localhost/api/v1/chat \
@@ -209,7 +211,7 @@ docker compose --env-file .env.industrial -f docker-compose.industrial.yml down
 python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini addopts=''
 ```
 
-该测试用隔离数据库和注入的确定性 Worker 回执覆盖从 Chat 请求、独立审批到校验报告及跨会话拒绝；它**不是**真实 Deep Agents 模型表现、真实招生数据质量或生产 UAT 证据。仓库没有伪造 UI 截图；现有合成演示界面图见 [`docs/images`](docs/images/)。
+该测试用隔离数据库和注入的确定性 Worker 回执覆盖从 Chat 请求、独立审批到校验报告及跨会话拒绝；它**不是**真实 Deep Agents 模型表现、真实招生数据质量或生产 UAT 证据。已有真实回执（审批 → Worker → 私有报告）的复用说明见[复现证据](docs/validation/demo-closeout-20261202.md#approval--worker--private-report-reused-receipts-not-re-run)。仓库没有伪造 UI 截图；现有合成演示界面图见 [`docs/images`](docs/images/)。
 
 ## 工程能力与验证边界
 
@@ -254,7 +256,7 @@ python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini add
 - [产品能力与架构边界](docs/architecture/product-capabilities-and-boundaries.md) · [模块责任与工程验收](docs/architecture/module-responsibilities-and-acceptance.md)
 - [私有复杂研究 TaskRun](docs/admissions-research-taskrun.md) · [Chat 请求与报告](docs/admissions-research-private-report-20261125.md)
 - [开发与贡献](CONTRIBUTING.md) · [测试 / Eval 手册](benchmarks/README.md)
-- [数据库结构](docs/database-schema-matrix.md) · [API/OpenAPI](http://localhost/docs)
+- [数据库结构](docs/database-schema-matrix.md) · [FastAPI OpenAPI（不含 Java Catalog）](http://localhost/docs) · [Java Catalog 接口](docs/java-microservices.md#招生历史查询接口2026-12-02)
 - [本地部署与工业候选门禁](docs/architecture/industrial-release-contract.md) · [Java 服务](docs/java-microservices.md)
 - [安全政策](SECURITY.md) · [隐私边界](PRIVACY.md) · [数据许可](DATA_LICENSE.md)
 - [版本变更](CHANGELOG.md) · [架构决策记录](docs/superpowers/adr/)

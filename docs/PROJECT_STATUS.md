@@ -84,6 +84,38 @@ real-model case above. The frozen 39-case evaluation and the full ~2,000-test
 suite were not re-run. Provider billing remains `NOT_MEASURED`; recorded usage
 for the successful formal case was 27,767 input / 1,056 output tokens.
 
+## Keyless demo closeout (2026-12-02, baseline `d98853c`)
+
+A clean worktree from the accepted `v3.1.3` / `d98853c` master reproduced the
+interview demo without an API key: Vue on Nginx, Java Gateway, Java Catalog,
+MySQL 8.4, Redis, FastAPI and Worker. The scoped checks verified Catalog
+filtering/cursor pagination/provenance, the Chat citation and both refusal
+paths, and the Java read-only/index boundary. Exact commands, results and the
+reused approval → Worker → private-report receipt narrative are in
+[`validation/demo-closeout-20261202.md`](validation/demo-closeout-20261202.md).
+The FastAPI OpenAPI (`/docs`, `openapi.json`/`.yaml`) covers Python routes only;
+Java `/api/v1/catalog/**` is documented in [`java-microservices.md`](java-microservices.md).
+The earlier checkout's 45 uncommitted changes were preserved in a fresh private
+snapshot before this work; no full Python suite, frozen 39-case evaluation or
+649-case RAG run was re-executed, and no paid call was made.
+
+Issue disposition for this ledger (all stay OPEN unless an external gate is
+explicitly cleared):
+
+| Issue | Mainline state | Disposition / release condition |
+|---|---|---|
+| #104 | 39/39 is a deterministic content/citation check on owner-attested frozen cases, not accuracy or independent gold | OPEN; needs authorized data rights, independent gold/reviewer and provider billing reconciliation |
+| #147 | Real Context A/B arm stopped with `provider_error_usage_unknown`; only scripted comparison exists | OPEN; needs frozen protocol, authorized model/budget, independent reviewer and production-like UAT environment |
+| #204 | Opt-in flow implemented; one representative real case reached `NEEDS_REVIEW` via the formal approval → Worker → private report path | OPEN; needs authorized data/version manifest, independent operator identity and enabled non-production environment acceptance |
+| #216 | **No distributed governor on mainline.** Only bounded per-call reliability (`Retry-After`, timeouts, bounded retries, 429/retry metrics, usage observation) is present; `config/llm_governance.yaml` and `docs/architecture/llm-resource-governance.md` belong to archived PR #217 and are absent | OPEN; issue body corrected to match mainline. Needs a real provider quota/contract, real 429 observation, two-instance shared-budget evidence and a deployed-Redis outage test before any governor can be accepted |
+| #219 | Opt-in memory layer verified in scoped tests; production gates unchanged | OPEN; needs real identity binding, backup retention/erasure and a real-model four-arm memory-effect study with independent review |
+| #220 | Distributed rate-limit code and CI verified; production acceptance not performed | OPEN; needs approved data/manifest with exact trusted-proxy CIDRs, managed-Redis HA/failover, SSE capacity and sustained capacity/SLO evidence |
+
+Ownership boundary: the Gaobao Advisor repository owns the code and metrics in
+this ledger. The customer-service agent and beauty-industry RAG system are
+earlier-phase, separate repositories; their code contributions and evaluation
+numbers are attributed to their own repos and are not merged into this one.
+
 ## Final governance round (2026-12-02)
 
 This round closes the remaining engineering defects on the v3.1.0 baseline and

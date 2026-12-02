@@ -85,6 +85,28 @@ GET /api/v1/catalog/meta
 - 前端 `vitest` 130 项、`vue-tsc` 与 `vite build` 通过。
 - 数据为验证用合成种子，不代表真实招生数据或生产 SLO。
 
+### 本轮复核（2026-12-02，干净 worktree，无 Key）
+
+在 `v3.1.3` / `d98853c` 的干净 worktree 上按 [`scripts/compose_standard.py`](../scripts/compose_standard.py)
+启动标准全栈，逐项复核了既有招生查询，未拆服务、未新增技术栈。完整命令与回执见
+[干净环境复现证据](validation/demo-closeout-20261202.md#java-admissions-read-path--scoped-deep-dive)。
+
+- **参数约束**：`AdmissionQuery` 集中校验 `limit` 1–100（默认 20）、年份 2000–2100、
+  分数 0–1000、位次非负、上下界顺序、文本长度与仅数字的 19 位游标；缺少任一
+  `province/year/subject_type/school_id/major_id` 返回 `SCOPE_REQUIRED`。实测
+  `limit=0` 返回 `INVALID_LIMIT`，错误信封为 `{code, message}`。
+- **分页语义**：`ORDER BY a.id ASC` + `a.id > :cursor` 键集分页，`LIMIT limit+1`
+  判定 `has_more`，`next_cursor` 为最后一条的行 ID；追加写不会造成跨页重复。
+  实测 `province=示例省·甲&year=2025&subject_type=物理类&limit=2` 的 `total=16`，
+  游标 27 → 87 返回不同行且 `total` 不变。
+- **索引**：实时 `EXPLAIN` 显示范围计数命中覆盖索引 `ix_adm_history_scope_rank`
+  （`Using index`），院校历史命中 `ix_adm_lookup`；与检查入仓的迁移一致。
+- **只读边界**：`gaobao_reader` 仅被授予五张公开读模型的 SELECT；实测五表可读，
+  `UPDATE schools` 与读取会话表 `conversations` 均被拒绝，根密码不进入 Catalog。
+
+**OpenAPI 边界**：`/docs`、`openapi.json` 与 `openapi.yaml` 只描述 Python FastAPI
+路由，不含任何 `/api/v1/catalog/**` 路径；Java Catalog 契约以本文档为准。
+
 ## 分布式机制及边界
 
 启用 Java 叠加时，Nginx >=1.27.3 的共享 upstream zone 与 `resolve` 使用 Docker DNS 动态发现 java-gateway 副本。
