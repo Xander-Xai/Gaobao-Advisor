@@ -36,6 +36,14 @@ class AdmissionsControllerTest {
         when(service.majors(any(), any(), anyInt(), any())).thenReturn(
                 new MajorPage(List.of(new MajorSummary(10, "计算机科学与技术", "工学", "计算机类", "本科", true)),
                         1, 1, null, false));
+        when(service.rankComparison(any())).thenReturn(new RankComparisonPage(
+                List.of(new AdmissionRecord(
+                        1, 1, "星河大学（合成）", 10L, "计算机科学与技术",
+                        "示例省", 2025, "本科一批", null, "物理",
+                        650, 660.5, 670, 1000, 5, "仅用于演示", true)),
+                1, 1, null, false,
+                RankComparisonQuery.of("示例省", "物理", "本科一批", 2024, 2025, null, 20, null),
+                0, "DESCRIPTIVE_ONLY_SAME_PROVINCE_SUBJECT_BATCH"));
         var controller = new AdmissionsController(service);
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new ApiExceptionHandler())
@@ -86,6 +94,29 @@ class AdmissionsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.datasetVersion").value("v1"))
                 .andExpect(jsonPath("$.synthetic").value(true));
+    }
+
+    @Test
+    void rankComparisonEndpointIsBoundedAndReadOnly() throws Exception {
+        mvc.perform(get("/api/v1/catalog/rank-comparison")
+                        .param("province", "示例省")
+                        .param("subject_type", "物理")
+                        .param("batch", "本科一批")
+                        .param("from_year", "2024")
+                        .param("to_year", "2025"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comparability").value("DESCRIPTIVE_ONLY_SAME_PROVINCE_SUBJECT_BATCH"))
+                .andExpect(jsonPath("$.missingRankCount").value(0))
+                .andExpect(jsonPath("$.items[0].minRank").value(1000));
+
+        mvc.perform(get("/api/v1/catalog/rank-comparison")
+                        .param("province", "示例省")
+                        .param("subject_type", "物理")
+                        .param("batch", "本科一批")
+                        .param("from_year", "2015")
+                        .param("to_year", "2025"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SPAN"));
     }
 
     @Test

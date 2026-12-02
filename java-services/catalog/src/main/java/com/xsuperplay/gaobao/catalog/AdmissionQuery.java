@@ -91,7 +91,7 @@ public record AdmissionQuery(
         return province != null || year != null || subjectType != null || schoolId != null || majorId != null;
     }
 
-    private static Long parseCursor(String cursor) {
+    static Long parseCursor(String cursor) {
         if (cursor == null || cursor.isBlank()) {
             return null;
         }

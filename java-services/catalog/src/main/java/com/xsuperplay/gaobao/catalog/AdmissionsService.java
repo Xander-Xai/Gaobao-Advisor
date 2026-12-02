@@ -24,6 +24,18 @@ public class AdmissionsService {
         return new AdmissionPage(List.copyOf(items), items.size(), total, nextCursor, hasMore, query);
     }
 
+    public RankComparisonPage rankComparison(RankComparisonQuery query) {
+        long total = repository.countComparable(query);
+        long missing = repository.countMissingRank(query);
+        List<AdmissionRecord> fetched = repository.pageComparable(query);
+        boolean hasMore = fetched.size() > query.limit();
+        List<AdmissionRecord> items = hasMore ? fetched.subList(0, query.limit()) : fetched;
+        Long nextCursor = hasMore && !items.isEmpty() ? items.get(items.size() - 1).id() : null;
+        return new RankComparisonPage(
+                List.copyOf(items), items.size(), total, nextCursor, hasMore, query,
+                missing, query.comparability());
+    }
+
     public CatalogMeta meta() {
         return repository.meta();
     }
