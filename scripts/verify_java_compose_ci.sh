@@ -67,6 +67,7 @@ fi
 python3 - <<'PY'
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 
 with open("/tmp/gaobao-java-schools.json", encoding="utf-8") as fp:
@@ -100,6 +101,23 @@ with urllib.request.urlopen(base + "/api/v1/catalog/admissions?year=2025&limit=2
 assert admissions["count"] == len(admissions["items"]), admissions
 assert admissions["total"] >= admissions["count"], admissions
 assert all("school_name" in row and row["year"] == 2025 for row in admissions["items"]), admissions
+
+scope = dict(province="示例省·甲", subject_type="物理类", batch="本科批",
+             from_year=2023, to_year=2025, limit=2)
+
+def rank_page(**extra):
+    query = urllib.parse.urlencode({**scope, **extra})
+    with urllib.request.urlopen(base + "/api/v1/catalog/rank-comparison?" + query, timeout=10) as response:
+        return json.load(response)
+
+first = rank_page()
+assert len(first["items"]) == 2 and first["has_more"], first
+second = rank_page(cursor=first["next_cursor"])
+assert second["items"] and first["total"] == second["total"], second
+assert first["missing_rank_count"] == second["missing_rank_count"], second
+assert min(row["id"] for row in second["items"]) > first["next_cursor"], second
+for row in first["items"] + second["items"]:
+    assert row["batch"] == scope["batch"] and row["min_rank"] is not None and row["synthetic"], row
 
 with urllib.request.urlopen(base + "/api/v1/catalog/meta", timeout=10) as response:
     meta = json.load(response)
@@ -163,4 +181,3 @@ sleep 6
 python3 scripts/verify_java_distributed_ci.py mysql-down
 "${compose[@]}" start mysql
 python3 scripts/verify_java_distributed_ci.py mysql-restored
-

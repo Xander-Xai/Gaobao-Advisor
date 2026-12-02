@@ -107,6 +107,53 @@ GET /api/v1/catalog/meta
 **OpenAPI 边界**：`/docs`、`openapi.json` 与 `openapi.yaml` 只描述 Python FastAPI
 路由，不含任何 `/api/v1/catalog/**` 路径；Java Catalog 契约以本文档为准。
 
+### 同省同科类历史位次对比（现有 Catalog 深化）
+
+在**同一个 Catalog 服务**内增加一个只读对比端点，不新建服务、不新增技术栈、
+不改变任何既有路由：
+
+~~~text
+GET /api/v1/catalog/rank-comparison
+    province, subject_type, batch, from_year, to_year,
+    school_ids (可选，最多 10 个，逗号分隔), limit (1-100, default 20), cursor
+~~~
+
+- **跨年可比范围**：`province`、`subject_type` 与原始 `batch` 必填，`from_year <= to_year`，
+  年份在 2000–2100 且跨度不超过 `MAX_SPAN_YEARS=10`（否则
+  `INVALID_SPAN` / `INVALID_YEAR_RANGE` / `SCOPE_REQUIRED`）。跨年**原始分数不可直接
+  比较**（试卷、赋分与考生群体不同）；只把同一省份、同一科类、同一批次下的
+  `min_rank` 当作**描述性相对位置信号**，响应中的 `comparability` 固定为
+  `DESCRIPTIVE_ONLY_SAME_PROVINCE_SUBJECT_BATCH`，不构成趋势预测或录取结论。
+  记录保留院校线或专业线及原始批次，调用方须按同粒度比较；十年只是查询上限，
+  不证明跨年考试制度、科目组合或统计口径一致。没有数据依据时不判趋势，
+  不得聚合成虚构的“院校位次”。
+- **缺失数据**：`min_rank IS NULL` 的行**不进入** `items`（以免生成假的对比值），
+  但以 `missing_rank_count` 单独计数并返回；`total` 为范围内有位次的行数。
+  整个院校/专业/年份无记录时不会出现在这两个计数里；不要把无记录或空位次填 0。
+- **游标**：与既有招生接口一致，`ORDER BY a.id ASC` + `a.id > :cursor` 键集分页，
+  `LIMIT limit+1` 判定 `has_more`，`next_cursor` 为末行 ID。游标只用于同一组筛选；
+  跨页没有快照，数据变化会影响 `total`。`school_ids` 去重后作为绑定参数。
+- **MySQL 执行计划**：在合成全栈上执行
+  下述带 JOIN 的分页查询。MySQL 8.4 的合成库上，`schools` 走 `name` 索引，
+  `admission_scores` 走 `ix_adm_lookup`（`ref`），`majors` 走 `PRIMARY`（`eq_ref`）；
+  仍有 `Using temporary; Using filesort`。`LIMIT` 限制输出，不限制扫描或排序的候选行。
+  此执行计划不代表真实数据分布下的性能；有实测瓶颈再评估索引迁移。
+- **只读边界**：复用 Catalog 现有 `gaobao_reader` SELECT 账号与
+  `NamedParameterJdbcTemplate`；无新表、无写语句、无模型调用、无跨服务调用，
+  Hikari 连接保持只读，根凭据不进入该服务。
+- **回归**：`RankComparisonTest`（可比范围、缺失计数、游标、稳定错误码）与
+  `AdmissionsControllerTest#rankComparisonEndpointIsBoundedAndReadOnly`；Maven 容器命令
+  `docker run --rm -v "$PWD/java-services:/workspace" -w /workspace maven:3.9.11-eclipse-temurin-21 mvn -q test`。
+
+~~~sql
+EXPLAIN SELECT a.id, s.name, m.name, a.min_rank
+FROM admission_scores a JOIN schools s ON s.id = a.school_id
+LEFT JOIN majors m ON m.id = a.major_id
+WHERE a.province = '示例省·甲' AND a.subject_type = '物理类' AND a.batch = '本科批'
+  AND a.year BETWEEN 2023 AND 2025 AND a.min_rank IS NOT NULL AND a.id > 3
+ORDER BY a.id ASC LIMIT 21;
+~~~
+
 ## 分布式机制及边界
 
 启用 Java 叠加时，Nginx >=1.27.3 的共享 upstream zone 与 `resolve` 使用 Docker DNS 动态发现 java-gateway 副本。

@@ -42,6 +42,20 @@ public class AdmissionsController {
                 minScoreGte, minScoreLte, minRankGte, minRankLte, batch, limit, cursor));
     }
 
+    @GetMapping("/rank-comparison")
+    public RankComparisonPage rankComparison(
+            @RequestParam(required = false) String province,
+            @RequestParam(name = "subject_type", required = false) String subjectType,
+            @RequestParam(required = false) String batch,
+            @RequestParam(name = "from_year", required = false) Integer fromYear,
+            @RequestParam(name = "to_year", required = false) Integer toYear,
+            @RequestParam(name = "school_ids", required = false) String schoolIds,
+            @RequestParam(defaultValue = "20") int limit,
+            @RequestParam(required = false) String cursor) {
+        return service.rankComparison(RankComparisonQuery.of(
+                province, subjectType, batch, fromYear, toYear, schoolIds, limit, cursor));
+    }
+
     @GetMapping("/schools/{schoolId}/admissions")
     public AdmissionPage schoolHistory(
             @PathVariable long schoolId,

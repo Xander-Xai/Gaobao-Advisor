@@ -58,6 +58,54 @@ public class AdmissionsRepository {
                 (rs, rowNum) -> map(rs));
     }
 
+    public long countComparable(RankComparisonQuery query) {
+        return countRankRows(query, false);
+    }
+
+    public long countMissingRank(RankComparisonQuery query) {
+        return countRankRows(query, true);
+    }
+
+    private long countRankRows(RankComparisonQuery query, boolean missingRank) {
+        var where = buildRankWhere(query, missingRank);
+        Long total = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM admission_scores a" + where.sql(), where.args(), Long.class);
+        return total == null ? 0L : total;
+    }
+
+    public List<AdmissionRecord> pageComparable(RankComparisonQuery query) {
+        var where = buildRankWhere(query, false);
+        if (query.cursor() != null) {
+            where.sql().append(" AND a.id > :cursor");
+            where.args().addValue("cursor", query.cursor());
+        }
+        where.args().addValue("pageSize", query.limit() + 1);
+        return jdbc.query(
+                SELECT + where.sql() + " ORDER BY a.id ASC LIMIT :pageSize",
+                where.args(),
+                (rs, rowNum) -> map(rs));
+    }
+
+    private Where buildRankWhere(RankComparisonQuery query, boolean missingRank) {
+        var where = new Where();
+        where.sql()
+                .append(" WHERE a.province = :province")
+                .append(" AND a.subject_type = :subjectType")
+                .append(" AND a.batch = :batch")
+                .append(" AND a.year BETWEEN :fromYear AND :toYear")
+                .append(missingRank ? " AND a.min_rank IS NULL" : " AND a.min_rank IS NOT NULL");
+        where.args().addValue("province", query.province());
+        where.args().addValue("subjectType", query.subjectType());
+        where.args().addValue("batch", query.batch());
+        where.args().addValue("fromYear", query.fromYear());
+        where.args().addValue("toYear", query.toYear());
+        if (!query.schoolIds().isEmpty()) {
+            where.sql().append(" AND a.school_id IN (:schoolIds)");
+            where.args().addValue("schoolIds", query.schoolIds());
+        }
+        return where;
+    }
+
     public CatalogMeta meta() {
         var snapshot = latestSnapshot();
         List<Integer> years = jdbc.queryForList(
