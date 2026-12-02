@@ -127,8 +127,8 @@ explicitly cleared):
 
 | Issue | Mainline state | Disposition / release condition |
 |---|---|---|
-| #104 | 39/39 is a deterministic content/citation check on owner-attested frozen cases, not accuracy or independent gold | OPEN; needs authorized data rights, independent gold/reviewer and provider billing reconciliation |
-| #147 | Real Context A/B arm stopped with `provider_error_usage_unknown`; only scripted comparison exists | OPEN; needs frozen protocol, authorized model/budget, independent reviewer and production-like UAT environment |
+| #104 | Real-provider 39-case rerun is 39/39 deterministic content/citation checks on owner-attested frozen cases, not accuracy or independent gold | OPEN; needs authorized data rights, independent gold/reviewer and provider billing reconciliation |
+| #147 | MiniMax real Context A/B completed (2 trials × 2 arms × 8 cases, 5/8 both, no holdout regression, significance NOT_ESTABLISHED); Skills/Memory A/B and UAT remain | OPEN; needs same-protocol Skills/Memory runs, independent reviewer and production-like UAT environment |
 | #204 | Opt-in flow implemented; one representative real case reached `NEEDS_REVIEW` via the formal approval → Worker → private report path | OPEN; needs authorized data/version manifest, independent operator identity and enabled non-production environment acceptance |
 | #216 | **No distributed governor on mainline.** Only bounded per-call reliability (`Retry-After`, timeouts, bounded retries, 429/retry metrics, usage observation) is present; `config/llm_governance.yaml` and `docs/architecture/llm-resource-governance.md` belong to archived PR #217 and are absent | OPEN; issue body corrected to match mainline. Needs a real provider quota/contract, real 429 observation, two-instance shared-budget evidence and a deployed-Redis outage test before any governor can be accepted |
 | #219 | Opt-in memory layer verified in scoped tests; production gates unchanged | OPEN; needs real identity binding, backup retention/erasure and a real-model four-arm memory-effect study with independent review |
