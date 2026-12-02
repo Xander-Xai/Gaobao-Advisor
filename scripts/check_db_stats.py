@@ -58,9 +58,7 @@ def main() -> None:
 
         print("=== 当前数据库统计 ===")
         print(f"总分数记录: {cur.execute(f'SELECT COUNT(*) FROM {quoted}').fetchone()[0]} 条")
-        for year, count in cur.execute(
-            f"SELECT year, COUNT(*) FROM {quoted} GROUP BY year ORDER BY year"
-        ):
+        for year, count in cur.execute(f"SELECT year, COUNT(*) FROM {quoted} GROUP BY year ORDER BY year"):
             print(f"  {year}年: {count} 条")
         has = cur.execute(f"SELECT COUNT(DISTINCT school_id) FROM {quoted}").fetchone()[0]
         total = cur.execute("SELECT COUNT(*) FROM schools").fetchone()[0]
@@ -72,10 +70,7 @@ def main() -> None:
             try:
                 data = json.loads((Path(args.data_dir) / name).read_text(encoding="utf-8"))
                 stats = data.get("stats", {})
-                print(
-                    f"{name}: {data['school_index']}/{data['total_schools']} - "
-                    f"{data.get('current_school', '?')}"
-                )
+                print(f"{name}: {data['school_index']}/{data['total_schools']} - {data.get('current_school', '?')}")
                 print(
                     f"  请求: {stats.get('requests', 0)}, 新增: {stats.get('new_scores', 0)}, "
                     f"错误: {stats.get('errors', 0)}"
