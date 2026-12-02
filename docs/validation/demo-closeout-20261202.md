@@ -1,6 +1,6 @@
 # Keyless full-stack demo closeout — 2026-12-02
 
-Scope: reproduce the interview demo from a clean checkout of the accepted
+Scope: reproduce the keyless full-stack demo from a clean checkout of the accepted
 baseline `v3.1.3` / `d98853c`, verify the Java deterministic read path and the
 ordinary Chat citation/refusal paths, and record scoped evidence. This is a
 synthetic, no-API-key run. It does **not** re-run the frozen 39-case evaluation,
