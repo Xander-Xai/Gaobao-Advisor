@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import os
 import re
 import threading
@@ -23,6 +24,8 @@ from typing import Any
 
 from config.loader import load_research_llm_config, provider_timeout_seconds
 from server.llm_usage import observe_llm_usage, provider_label
+
+logger = logging.getLogger(__name__)
 
 MAX_ROWS = 100
 MAX_ANALYSIS_ATTEMPTS = 2
@@ -37,13 +40,28 @@ Use write_todos to plan the comparison. Delegate history to admission-history an
 plans to enrollment-plans. Never invent records, subject requirements or probabilities.
 Submit both opaque receipt IDs with submit_research after both subagents succeed.
 Coverage gaps are evidence, not a reason to silently omit a school or year.
+
+Sandbox analysis contract for analyze_history(code):
+- Input file /input/rows.json is a JSON object: {"rows": [<admission rows>], "group_by": ["school_id", "year"]}.
+  Each row has id, school_id, major_id, year, min_score, max_score, min_rank; scores/ranks may be null.
+- The program must use only the Python standard library, read that file, and print exactly one JSON object.
+- Output schema, with no markdown and no extra text:
+  {"groups":[{"key":[<group value 1>,<group value 2>],"records":<int>,"missing_min_scores":<int>,
+  "median_min_score":<number|null>,"lowest_min_score":<number|null>,"highest_min_score":<number|null>,
+  "best_min_rank":<number|null>,"worst_min_rank":<number|null>}]}
+- Group rows by the keys in group_by in order; records is the group size. Evaluate min_score and min_rank
+  only when the value is not null. Use statistics.median for the median. best_min_rank is the minimum rank,
+  worst_min_rank the maximum. Sort groups by key ascending. Do not write files or print diagnostics.
 """
 _SYSTEM = (
     "You coordinate an approved admissions research task, not a recommendation. "
-    "Read the admissions-research skill and use write_todos. Delegate both named "
-    "subagents with task; their fixed SQL scope cannot be changed. "
-    "Submit both opaque receipt IDs using submit_research. Final prose is not evidence. "
-    "Do not request arbitrary SQL, external searches, personal data, or code outside the explicitly offered sandbox."
+    "Read the admissions-research skill and use write_todos once. Delegate both named "
+    "subagents with task; their fixed SQL scope cannot be changed. Do not repeat a delegation. "
+    "When calling analyze_history, follow the skill's exact input/output contract so the host oracle can verify your code. "
+    "After the sandbox returns VERIFIED_DESCRIPTIVE_ANALYSIS, call submit_research immediately with both opaque receipt IDs. "
+    "Use a compact sequence: one todo plan, two task delegations, one analyze_history, one submit_research. "
+    "Final prose is not evidence. Do not request arbitrary SQL, external searches, personal data, "
+    "or code outside the explicitly offered sandbox."
 )
 
 
@@ -279,10 +297,16 @@ def run_admissions_research(
         )
 
     def analyze_history(code: str) -> str:
-        """Run generated Python in the sandbox against ONLY the delegated history snapshot.
+        """Run Python in the sandbox against ONLY the delegated history snapshot.
 
-        Read /input/rows.json; group by school_id and year, emit the exact
-        descriptive statistics schema specified in the system instructions.
+        /input/rows.json is {"rows": [...], "group_by": ["school_id", "year"]}.
+        Print exactly one JSON object with a top-level "groups" list. Each item:
+        {"key": [school_id, year], "records": int, "missing_min_scores": int,
+         "median_min_score": number|null, "lowest_min_score": number|null,
+         "highest_min_score": number|null, "best_min_rank": number|null,
+         "worst_min_rank": number|null}. Group by the given keys, ignore null
+         values in score/rank metrics, use statistics.median, and sort groups.
+        Use only the Python standard library. Do not key a dict by tuple strings.
         """
         nonlocal analysis_attempts, analysis_running, analysis_receipt
         guard()
@@ -425,6 +449,8 @@ def run_admissions_research(
                                 "highest_min_score, best_min_rank, worst_min_rank. "
                                 "Score metrics use non-null min_score, rank metrics non-null min_rank. "
                                 "Use statistics.median; unavailable metrics are null. "
+                                "The program's stdout must be exactly one JSON object with a top-level "
+                                "'groups' list, not a dict keyed by tuple strings. "
                                 "If retry_allowed is true, revise the code once using the error code; "
                                 "never change the approved data scope. Only submit after sandbox verification."
                                 if analysis_image_id is not None
@@ -485,6 +511,9 @@ def run_admissions_research(
     except Exception as exc:
         report["error"] = "research_failed"
         report["error_type"] = type(exc).__name__
+        # Keep a bounded operator diagnostic on the server log. The journal
+        # persists only the failure code, never model output or raw rows.
+        logger.warning("Admissions research failed (%s): %s", type(exc).__name__, str(exc)[:300])
     finally:
         report["delegated_dimensions"] = sorted(snapshots)
         report["sandbox_attempts"] = analysis_attempt_log

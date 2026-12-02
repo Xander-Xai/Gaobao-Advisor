@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
@@ -22,6 +23,8 @@ from pathlib import Path
 from typing import Any
 
 from server.agent.sandbox_runtime import SandboxOutputExceeded, _bounded_docker_run, _remove_and_verify_container
+
+logger = logging.getLogger(__name__)
 
 MAX_ROWS = 2000
 MAX_GROUPS = 200
@@ -229,12 +232,25 @@ def execute_admissions_analysis(
                 result = _bounded_docker_run(_command(image_id, root, name), timeout=25)
                 if result.returncode != 0:
                     receipt["error"] = "execution_failed"
+                    # Bounded diagnostics for the operator. The code is untrusted
+                    # model output; never log raw rows, credentials or the payload.
+                    logger.warning(
+                        "Admissions analysis sandbox exited non-zero (rc=%s, stderr=%r)",
+                        result.returncode,
+                        (result.stderr or "")[:500],
+                    )
                 else:
                     # Exact canonical equality prevents invented metrics, extra
                     # fields and JSON booleans masquerading as numbers.
                     candidate = json.loads(result.stdout)
                     if _json(candidate) != _json(expected):
                         receipt["error"] = "oracle_mismatch"
+                        logger.warning(
+                            "Admissions analysis oracle mismatch (candidate_type=%s, candidate_keys=%s, expected_keys=%s)",
+                            type(candidate).__name__,
+                            sorted(candidate)[:20] if isinstance(candidate, dict) else None,
+                            sorted(expected)[:20] if isinstance(expected, dict) else None,
+                        )
                     else:
                         receipt["status"] = "VERIFIED_DESCRIPTIVE_ANALYSIS"
             except subprocess.TimeoutExpired:

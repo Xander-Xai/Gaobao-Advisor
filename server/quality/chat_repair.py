@@ -10,11 +10,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import time
 
 from openai import AsyncOpenAI
 
 from config.loader import load_llm_config
 from server.agent.llm_reliability import build_llm_context
+from server.llm_usage import observe_llm_usage, provider_label
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,7 @@ async def generate_chat_rewrite(state: dict, rejected_draft: str, issues: list[s
     )
 
     try:
+        started = time.monotonic()
         async with AsyncOpenAI(
             api_key=key,
             base_url=cfg.get("base_url"),
@@ -68,6 +71,13 @@ async def generate_chat_rewrite(state: dict, rejected_draft: str, issues: list[s
                 max_tokens=min(int(cfg.get("max_tokens") or 1500), 1500),
                 stream=False,
             )
+        observe_llm_usage(
+            model=cfg["model"],
+            provider=provider_label(cfg.get("base_url")),
+            kind="chat_repair",
+            usage=getattr(response, "usage", None),
+            latency_seconds=time.monotonic() - started,
+        )
         reply = str(response.choices[0].message.content or "").strip()
         return reply if 0 < len(reply) <= _MAX_DRAFT_CHARS else None
     except asyncio.CancelledError:

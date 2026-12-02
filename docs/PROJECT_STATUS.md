@@ -46,6 +46,44 @@ synthetic/demo source release; production acceptance remains **HOLD**.
   gold/reviewer, real provider billing reconciliation, real Context/UAT and
   capacity/SLO validation.
 
+## Focused capability-gap governance (2026-12-02)
+
+This round checked only #204, #216 and #219 on the v3.1.2 baseline and is
+published as **v3.1.3**. It does not reopen the full engineering review, does
+not merge archived PRs #217/#218 and does not change the production verdict
+(**HOLD**).
+
+- **#204 (`IMPLEMENTED` / `VERIFIED` for one representative case).** The
+  bounded research sandbox now states its exact input/output contract in the
+  skill, system prompt, tool description and task message; sandbox exit/oracle
+  failures emit bounded diagnostics and container cleanup retries before
+  failing closed. One real business case ran through the formal entry
+  (`/api/v1/chat/research-runs` → independent admin approval → dispatch CLI →
+  Deep Agents → Docker sandbox → private report readback) with SiliconFlow
+  `Qwen/Qwen3-Coder-30B-A3B-Instruct`, ending `NEEDS_REVIEW` with a verified
+  aggregate report; a second session received 404. The model received only
+  coverage/receipt metadata, never raw admission rows. Real data rights,
+  independent review and production deployment remain external.
+- **#216 (`PARTIALLY IMPLEMENTED`).** Ordinary chat, Judge and Deep Agents keep
+  their bounded call sites, timeouts, bounded retries and provider-usage
+  observation; Deep Agents additionally has an explicit model-call limit. This
+  round added bounded `Retry-After` / rate-limit-reset handling, `429`/retry
+  metrics and chat-repair usage observation. Distributed RPM/TPM/concurrency
+  enforcement and real provider-contract values remain `BLOCKED` on an
+  operator-authorized quota; no contract was invented.
+- **#219 (`VERIFIED` for the current opt-in layer; production gates open).**
+  Classification, storage, read/update/delete, owner credentials, CAS, expiry,
+  session isolation and production-off gating are covered by existing targeted
+  tests. No code gap required a change. Real identity binding, backup
+  retention/erasure and real-model memory effect remain external gates.
+
+Verification for this round is deliberately scoped: focused Python tests
+(`tests/test_llm_retry_after.py` plus affected chat/research/sandbox suites),
+`ruff check .`, `ruff format --check .`, `git diff --check`, and the one paid
+real-model case above. The frozen 39-case evaluation and the full ~2,000-test
+suite were not re-run. Provider billing remains `NOT_MEASURED`; recorded usage
+for the successful formal case was 27,767 input / 1,056 output tokens.
+
 ## Final governance round (2026-12-02)
 
 This round closes the remaining engineering defects on the v3.1.0 baseline and
