@@ -179,7 +179,10 @@ database (SiliconFlow `Qwen/Qwen3-8B`), executed on the final-freeze candidate:
 non-200; SQL 15/15, edge/refusal 10/10, multi-turn 4/4, policy RAG 10/10;
 development 26/26, holdout 13/13. Latency p50 **33.4 s**, p95 **50.0 s**, max
 **114.1 s** (v3.1.0 baseline p50 34.3 s / p95 63.1 s / max 324.1 s). 30/39
-answers are marked degraded, mostly `JUDGE_UNAVAILABLE`; 31/39 require review.
+answers are marked degraded and 31/39 require review; review reasons are
+dominated by deterministic numeric-attribution flags
+(`UNATTRIBUTED_NUMBER` 14, `UNVERIFIED_NUMERIC_CLAIM` 10), with
+`JUDGE_UNAVAILABLE` on only 3 cases.
 The Judge timeout root cause is fixed and verified on representative cases
 after the baseline run; provider usage is observable, while provider billing
 remains `NOT_MEASURED`. The earlier ledger quoted p50 30.7 s / p95 40.6 s / max
@@ -369,7 +372,7 @@ before any expansion or quality score is treated as acceptance evidence.
 | Local full Java/MySQL/Redis/Worker Compose build | Blocked | Registry TLS timeout resolving Java runtime base image; exact-head CI full Compose E2E passed separately |
 | Locust | Not measured | Local Python namespace conflict prevents `zope.event` import |
 | One-request-per-client synthetic latency diagnostic | 1/5/10/20 clients all HTTP 200 | Not sustained load or SLA; P50/P95 200/200, 208/263, 302/576, 641/1,237 ms |
-| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **39/39 deterministic content/citation checks**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 10/10; development 26/26, holdout 13/13; 0 critical; latency p50 33.4 s / p95 50.0 s / max 114.1 s | 39 owner-attested cases on the isolated real-data copy; 30/39 answers marked degraded and 31/39 review-required (mostly the 8 s diagnostic Judge budget); provider usage is observable but billing remains `NOT_MEASURED`; holdout is not independent after the targeted `-018` fix; see [the frozen receipt summary](validation/real-model-eval-20261202.md) |
+| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **39/39 deterministic content/citation checks**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 10/10; development 26/26, holdout 13/13; 0 critical; latency p50 33.4 s / p95 50.0 s / max 114.1 s | 39 owner-attested cases on the isolated real-data copy; 30/39 answers marked degraded and 31/39 review-required (dominated by deterministic numeric-attribution flags; `JUDGE_UNAVAILABLE` only 3); provider usage is observable but billing remains `NOT_MEASURED`; holdout is not independent after the targeted `-018` fix; see [the frozen receipt summary](validation/real-model-eval-20261202.md) |
 
 The SQL-oracle cross-check receipt and candidate case files remain private, but
 the one-off cross-check helper source is not retained in the repository. The

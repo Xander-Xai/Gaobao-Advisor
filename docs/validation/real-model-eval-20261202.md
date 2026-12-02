@@ -49,10 +49,14 @@ python3 real_model_eval.py --split all --include-answer \
   p50 34.3 s, p95 63.1 s, max 324.1 s). The remaining latency is dominated by
   the provider draft; the diagnostic judge is capped at 8 s. Provider latency
   varies between runs, so these are single-run observations, not an SLA.
-- Degraded: 30/39; review-required: 31/39. Most carry `JUDGE_UNAVAILABLE`
-  because the provider is slower than the 8 s diagnostic budget. Deterministic
-  hallucination detection still runs, and the draft is preserved only after the
-  deterministic evidence/source gates pass.
+- Degraded: 30/39; review-required: 31/39. Review reasons in this rerun were
+  dominated by deterministic numeric-attribution checks
+  (`UNATTRIBUTED_NUMBER` 14, `UNVERIFIED_NUMERIC_CLAIM` 10), followed by
+  `JUDGE_REJECTED` 9, `UNBOUND_SCHOOL_SCORE` 3, `JUDGE_UNAVAILABLE` 3 and
+  `SYNTHETIC_SCHOOL_CLAIM` 1. Only 3 cases were flagged because the provider
+  exceeded the 8 s diagnostic Judge budget; the rest are deterministic review
+  flags. Deterministic hallucination detection still runs, and the draft is
+  preserved only after the deterministic evidence/source gates pass.
 - The five previously problematic policy cases all pass:
   `GAOBAO-REAL-RAG-018`, `-020`, `-021`, `-022`, `-024`. `-020` was rejected
   deterministically for naming synthetic demo institutions; `-021` was rejected
