@@ -8,6 +8,23 @@
 
 Gaobao Advisor（高报）是一个面向中国高考志愿咨询场景的全栈开源示例：它把结构化招生数据、可追溯证据、受约束的咨询工作流与人工审批后的复杂研究连接起来。Agent 用于处理多轮上下文和受控研究任务；录取事实仍以经过来源登记和校验的数据为准。仓库随附的招生数据与知识语料均为合成演示内容，**不能用于真实志愿决策**。
 
+## 五分钟走查（镜像就绪后，无需模型 Key）
+
+在检出目录运行（Python 3.10/3.11、Docker Compose v2.24+；首次构建另计）：
+
+```bash
+python -m pip install -e .
+python scripts/setup_full_env.py
+GAOBAO_HTTP_PORT=18080 python scripts/compose_standard.py --project-name gaobao-demo up --build -d
+```
+
+1. 打开 `http://localhost:18080/data`，在“招生历史查询”选择“示例省·甲 / 物理类”，年份留空，查询、加载更多并核对“来源”。
+2. 打开 `http://localhost:18080/`，问“平行志愿的投档规则是什么？”，查看引用和无 Key 降级提示。
+
+**职责**：Vue 展示，Gateway 路由，Java Catalog 只读查 MySQL，FastAPI/LangGraph 负责普通咨询与证据，独立审批后的研究由 Worker 完成。FastAPI OpenAPI **不含** Java Catalog。
+
+[贡献指引](CONTRIBUTING.md) · [干净环境复现证据](docs/validation/demo-closeout-20261202.md) · [当前验收状态](docs/PROJECT_STATUS.md) · [Java Catalog 契约](docs/java-microservices.md)
+
 ## 你可以做什么
 
 - 进行多轮志愿咨询，查询院校、专业、历史录取数据与招生计划。
