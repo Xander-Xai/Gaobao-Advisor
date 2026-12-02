@@ -4,6 +4,30 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## 3.1.4 — 2026-12-02
+
+Final engineering freeze after the evidence and Issue audit. This is still a
+synthetic/demo source release; production acceptance remains **HOLD**.
+
+- **Catalog.** Added a bounded read-only
+  `GET /api/v1/catalog/rank-comparison` for the same province / subject / batch
+  across at most 10 years, with required scope, cursor pagination, `school_ids`
+  bound and a separate `missing_rank_count` for rows without `min_rank`. It is
+  explicitly `DESCRIPTIVE_ONLY_SAME_PROVINCE_SUBJECT_BATCH`, not a trend or
+  admission prediction. Squash-merged from PR #245.
+- **Scripts.** Removed the duplicate `check_db_real.py`; `check_db_stats.py` is
+  the single entry point and accepts `--db`, `--data-dir`, `--year`.
+- **Evaluation evidence.** Reran the full frozen 39-case real-provider suite on
+  the final candidate Python path: **39/39** deterministic content/citation
+  checks, 0 critical failures, p50 33.4 s / p95 50.0 s / max 114.1 s, 30/39
+  degraded and 31/39 review-required. A new private receipt was retained. This
+  replaces the earlier unretained latency figures.
+- **Governance.** Corrected stale Issue/document references and removed
+  working-session wording from public documentation. External gates
+  (authorized data/gold, provider billing, real Context/UAT, distributed
+  governor/rate-limit capacity, memory identity/backup) remain open and are not
+  claimed as production validation.
+
 ## 3.1.3 — 2026-12-02
 
 Focused capability-gap governance for #204, #216 and #219. This patch does not

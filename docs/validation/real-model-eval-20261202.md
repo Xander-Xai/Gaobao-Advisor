@@ -6,13 +6,27 @@ only consultation prompts and retrieved synthetic-corpus/SQL evidence, never raw
 admission rows in this evaluation. Private receipts and case answers remain
 outside Git. This is engineering evidence, not production acceptance.
 
-## Final governance run (2026-12-02)
+## Final-freeze rerun (2026-12-02)
 
-Code basis: the governance closeout tree that adds the evidence-grounded policy
-fallback, one bounded retry for empty provider streams, deterministic
-knowledge-answer grounding/synthetic-entity gates, and an 8 s whole-round judge
-budget. Provider/model and the isolated evaluation database are unchanged from
-the prior run below; the frozen source snapshot was copied before the run.
+Code basis: final-freeze candidate `8ff3b4af51a0fcfad2f1541ffd23e4ec7fca8a90`.
+`server/`, `quality/`, `config/`, `db/` and `knowledge/` are byte-identical to
+the merged default-branch `cd68b4e` (PR #245 changed Java Catalog, scripts and
+documentation only), so this receipt applies to the frozen Python answer path.
+The frozen case set was rebuilt deterministically (SHA-256
+`f961bebb993db12703eab3543482f15c6bc503baf4e9ddc39266c955cf7606ce`).
+Evaluation database: isolated ETL copy restored from the frozen file
+(SHA-256 `14a0853fdb8767ae34d5490c5bb5d1ff73dd8dd0373315beb49cd36907c87cbc`);
+the source audit snapshot is SHA-256
+`98aa3fa106494c748a0a25ac015711b01ab2b05d85af299c947cf361dd36f784`.
+Provider/model: SiliconFlow `Qwen/Qwen3-8B`.
+
+Command (private harness, real provider calls):
+
+```bash
+set -a && . ./siliconflow.env && set +a
+python3 real_model_eval.py --split all --include-answer \
+  --out evidence/final-governance-rerun-20261202.json
+```
 
 | Slice | Cases | Passed | Pass rate | Critical failures |
 |---|---:|---:|---:|---:|
@@ -31,10 +45,11 @@ the prior run below; the frozen source snapshot was copied before the run.
   cases. It is not model accuracy, not an admissions-accuracy estimate and not a
   substitute for independent gold review.
 - HTTP non-200: 0. Failure codes: none.
-- Latency: p50 **30.7 s**, p95 **40.6 s**, max **41.8 s** (prior baseline:
+- Latency: p50 **33.4 s**, p95 **50.0 s**, max **114.1 s** (v3.1.0 baseline:
   p50 34.3 s, p95 63.1 s, max 324.1 s). The remaining latency is dominated by
-  the provider draft; the diagnostic judge is capped at 8 s.
-- Degraded: 31/39; review-required: 35/39. Most carry `JUDGE_UNAVAILABLE`
+  the provider draft; the diagnostic judge is capped at 8 s. Provider latency
+  varies between runs, so these are single-run observations, not an SLA.
+- Degraded: 30/39; review-required: 31/39. Most carry `JUDGE_UNAVAILABLE`
   because the provider is slower than the 8 s diagnostic budget. Deterministic
   hallucination detection still runs, and the draft is preserved only after the
   deterministic evidence/source gates pass.
@@ -43,6 +58,13 @@ the prior run below; the frozen source snapshot was copied before the run.
   deterministically for naming synthetic demo institutions; `-021` was rejected
   for a generic answer with no retrieved-evidence overlap; both then used the
   extractive cited fallback.
+- Receipt: private JSON, 39/39, SHA-256
+  `1a2dc898997559bd28f66c2444ae602c33e27ae23a934d06afa7fcf2e04b9fd3`, kept
+  outside Git because it contains bounded model answers. The earlier ledger
+  quoted p50 30.7 s / p95 40.6 s / max 41.8 s / 31 degraded / 35 review, but no
+  receipt for those values was retained; they are superseded by this receipt.
+  The private harness's `snapshot_sha256` field is a digest of the database
+  path, not its contents; use the file SHA-256 values above.
 - Provider usage is now observable through the existing Prometheus registry for
   chat, Judge and Deep Agents calls (model, provider, input/output tokens,
   cached tokens, call count, latency). Cost is a local estimate only when an

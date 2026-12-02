@@ -18,6 +18,29 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
+## Final freeze (2026-12-02, `cd68b4e` / v3.1.4)
+
+The engineering freeze is based on default-branch `cd68b4e` after PR #245 was
+reviewed and squash-merged; the PR-head checks and the post-merge default-branch
+CI (CodeQL, Python 3.10/3.11, lint, Compose, Java, security) are green. The
+release is **v3.1.4**; it is a synthetic/demo source release, not a production
+deployment.
+
+- Frozen 39-case real-model rerun on the candidate Python path: **39/39**
+  deterministic content/citation checks, 0 critical, 0 HTTP non-200; SQL 15/15,
+  edge/refusal 10/10, multi-turn 4/4, policy RAG 10/10; development 26/26,
+  holdout 13/13. Latency p50 33.4 s / p95 50.0 s / max 114.1 s; 30/39 degraded,
+  31/39 review-required. A private receipt exists; see
+  [`validation/real-model-eval-20261202.md`](validation/real-model-eval-20261202.md).
+- Keyless full-stack reproduction and the Java `/rank-comparison` contract are
+  covered by the merged PR and its green CI; the demo remains synthetic.
+- Issue disposition: #104/#147/#204/#216/#219/#220 stay OPEN with scoped
+  external gates. None is closed by documentation or synthetic evidence.
+- Verdict: engineering governance **PASS**, reproducible demo **PASS**, real
+  model evaluation **PASS for the stated deterministic checks**, independent
+  real-business validation **BLOCKED**, production **HOLD**, feature development
+  **FROZEN**. Necessary maintenance and security fixes remain allowed.
+
 ## Engineering closeout (2026-12-02)
 
 Default branch `master` includes the v3.1.0 engineering release. It is a
@@ -87,7 +110,7 @@ for the successful formal case was 27,767 input / 1,056 output tokens.
 ## Keyless demo closeout (2026-12-02, baseline `d98853c`)
 
 A clean worktree from the accepted `v3.1.3` / `d98853c` master reproduced the
-interview demo without an API key: Vue on Nginx, Java Gateway, Java Catalog,
+keyless full-stack demo without an API key: Vue on Nginx, Java Gateway, Java Catalog,
 MySQL 8.4, Redis, FastAPI and Worker. The scoped checks verified Catalog
 filtering/cursor pagination/provenance, the Chat citation and both refusal
 paths, and the Java read-only/index boundary. Exact commands, results and the
@@ -150,15 +173,18 @@ verdict (**HOLD**).
   local estimate under an operator-supplied CNY rate card; the provider invoice
   remains `NOT_MEASURED`.
 
-Final full 39-case real-model run on the frozen cases and isolated evaluation
-database (SiliconFlow `Qwen/Qwen3-8B`): **39/39 deterministic content/citation checks**, 0 critical failures,
-0 HTTP non-200; SQL 15/15, edge/refusal 10/10, multi-turn 4/4, policy RAG 10/10;
-development 26/26, holdout 13/13. Latency p50 **30.7 s**, p95 **40.6 s**, max
-**41.8 s** (baseline p50 34.3 s / p95 63.1 s / max 324.1 s). 31/39 answers are
-marked degraded, mostly `JUDGE_UNAVAILABLE`; 35/39 require review. The Judge
-timeout root cause is fixed and verified on representative cases after the run;
-provider usage is now observable, while provider billing remains
-`NOT_MEASURED`. Evidence:
+Final 39-case real-model rerun on the frozen cases and isolated evaluation
+database (SiliconFlow `Qwen/Qwen3-8B`), executed on the final-freeze candidate:
+**39/39 deterministic content/citation checks**, 0 critical failures, 0 HTTP
+non-200; SQL 15/15, edge/refusal 10/10, multi-turn 4/4, policy RAG 10/10;
+development 26/26, holdout 13/13. Latency p50 **33.4 s**, p95 **50.0 s**, max
+**114.1 s** (v3.1.0 baseline p50 34.3 s / p95 63.1 s / max 324.1 s). 30/39
+answers are marked degraded, mostly `JUDGE_UNAVAILABLE`; 31/39 require review.
+The Judge timeout root cause is fixed and verified on representative cases
+after the baseline run; provider usage is observable, while provider billing
+remains `NOT_MEASURED`. The earlier ledger quoted p50 30.7 s / p95 40.6 s / max
+41.8 s, but no receipt for those figures was retained; the reproducible
+final-freeze receipt is the authority and replaces them. Evidence:
 [`validation/real-model-eval-20261202.md`](validation/real-model-eval-20261202.md).
 
 The 39/39 result is a deterministic content/citation pass rate on the frozen
@@ -243,7 +269,7 @@ evidence and boundaries: [`validation/minimax-real-acceptance-20261201.md`](vali
 | SQL/RAG and provenance | MySQL/SQLAlchemy, `server/services/rag.py`, BM25 and optional configured embeddings | CI tests, redistribution gate and source/row-lineage regressions | VERIFIED against bundled synthetic data; genuine data rights and source correctness need external review |
 | Context and session snapshots | `server/agent/chat_context.py`, encrypted SQL snapshot path and explicit opt-in preference vault | Unit/integration regressions and standard local Compose CI | IMPLEMENTED / INTEGRATED; personal-data privacy acceptance and real-user value NOT_MEASURED |
 | Skills and Sandbox | `skills/gaokao/`; bounded admissions analysis sandbox and separate coding fixtures | Synthetic safety tests and CI Docker isolation probes, including real output-limit/timeout negative probes | IMPLEMENTED; bounded test scope VERIFIED; production multi-tenant isolation NOT validated |
-| Agent Eval and optimizer gates | `benchmarks/`, independent SQL/gold checks and review-only optimization registry | CI synthetic baselines plus the 2026-12-02 final real-model 39-case run (39/39 content/citation pass, 0 critical; 35/39 review-required) | IMPLEMENTED / PARTIALLY VERIFIED for the stated cases; independent gold, cost reconciliation and production improvement NOT_MEASURED |
+| Agent Eval and optimizer gates | `benchmarks/`, independent SQL/gold checks and review-only optimization registry | CI synthetic baselines plus the 2026-12-02 final real-model 39-case rerun (39/39 content/citation pass, 0 critical; 31/39 review-required) | IMPLEMENTED / PARTIALLY VERIFIED for the stated cases; independent gold, cost reconciliation and production improvement NOT_MEASURED |
 | Full-stack application | Vue 3, FastAPI, Java Gateway/Catalog, MySQL, Redis, Worker and Compose | Exact-release SHA CI and Java Services workflow; local Java/Gateway standard topology run | IMPLEMENTED / INTEGRATED / MERGED / VERIFIED for synthetic behavior; no production deployment claim |
 
 ## Verification snapshot
@@ -343,7 +369,7 @@ before any expansion or quality score is treated as acceptance evidence.
 | Local full Java/MySQL/Redis/Worker Compose build | Blocked | Registry TLS timeout resolving Java runtime base image; exact-head CI full Compose E2E passed separately |
 | Locust | Not measured | Local Python namespace conflict prevents `zope.event` import |
 | One-request-per-client synthetic latency diagnostic | 1/5/10/20 clients all HTTP 200 | Not sustained load or SLA; P50/P95 200/200, 208/263, 302/576, 641/1,237 ms |
-| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **39/39 deterministic content/citation checks**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 10/10; development 26/26, holdout 13/13; 0 critical; latency p50 30.7 s / p95 40.6 s / max 41.8 s | 39 owner-attested cases on the isolated real-data copy; 31/39 answers marked degraded and 35/39 review-required (mostly the 8 s diagnostic Judge budget); provider usage is now observable but billing remains `NOT_MEASURED`; holdout is not independent after the targeted `-018` fix; see [the 2026-12-02 receipt](validation/real-model-eval-20261202.md) |
+| Real-model agent evaluation, SiliconFlow `Qwen/Qwen3-8B` | **39/39 deterministic content/citation checks**; SQL 15/15, edge 10/10, multi-turn 4/4, policy RAG 10/10; development 26/26, holdout 13/13; 0 critical; latency p50 33.4 s / p95 50.0 s / max 114.1 s | 39 owner-attested cases on the isolated real-data copy; 30/39 answers marked degraded and 31/39 review-required (mostly the 8 s diagnostic Judge budget); provider usage is observable but billing remains `NOT_MEASURED`; holdout is not independent after the targeted `-018` fix; see [the frozen receipt summary](validation/real-model-eval-20261202.md) |
 
 The SQL-oracle cross-check receipt and candidate case files remain private, but
 the one-off cross-check helper source is not retained in the repository. The
@@ -487,7 +513,7 @@ privacy acceptance and operational sign-off remain open. The verdict stays
 | #215 | Admissions-history composite index | **Closed, superseded** | The index, forward migration, legacy-adoption exemption and tests landed via #231. The duplicate branch can be deleted; the original PR remains for history. |
 | #217 | Shared LLM resource governor | **Open, deferred** | Large independent subsystem; archived patch retained. Its acceptance (#216) requires a real provider quota/contract and a rebase onto the current judge/timeout code. It is not part of the v3.1.0 delivery. |
 | #218 | Four-layer memory production governance | **Open, deferred** | Large independent stream; archived patch retained. Its production gates (#219: real identity binding, backup retention, real-model memory effect) remain external. `USER_MEMORY_ENABLED` stays off. |
-| #221 | Distributed rate-limit clock/proxy hardening | **Closed after extraction** | The Python clock/Retry-After/trusted-proxy fixes landed in #231; the Java Catalog limiter, Nginx proxy/`/ws/` edge and industrial Compose requirements landed via #235. Load-report and interview-oriented documentation was intentionally not carried; #220 tracks production capacity/failover acceptance. |
+| #221 | Distributed rate-limit clock/proxy hardening | **Closed after extraction** | The Python clock/Retry-After/trusted-proxy fixes landed in #231; the Java Catalog limiter, Nginx proxy/`/ws/` edge and industrial Compose requirements landed via #235. The branch's load-report and working-session documentation was intentionally not carried; #220 tracks production capacity/failover acceptance. |
 
 No unique engineering result was discarded: the valuable #215/#221 code is on
 `master`, and #217/#218 remain available with archived patches plus their
@@ -510,8 +536,8 @@ remains an owner action.
 
 | Acceptance | Status | Required evidence / owner dependency |
 |---|---|---|
-| E1: real provider experiment on frozen synthetic business cases | PARTIAL / NOT_MEASURED | The consultation lane was measured on 39 owner-attested cases: the final governance run is 39/39 content/citation pass with 0 critical (v3.1.0 baseline 36/39; 2026-12-01 run 35/39). The Judge timeout root cause is fixed and verified on 3 representative cases; the frozen suite was not re-run, so no new 39-case score is claimed. The holdout split is not independent after targeted remediation, and the real Context ablation transport and provider billing reconciliation remain open |
-| E2: Context / Skills / Memory comparison | BLOCKED / NOT_MEASURED | The real-model arm stopped with `provider_error_usage_unknown`; only the scripted stub comparison exists |
+| E1: real provider experiment on frozen synthetic business cases | PARTIAL / VERIFIED for the stated checks | The consultation lane was measured on 39 owner-attested cases: the final-freeze rerun is 39/39 content/citation pass with 0 critical (v3.1.0 baseline 36/39; 2026-12-01 run 35/39). The Judge timeout root cause is fixed and verified on 3 representative cases. The holdout split is not independent after targeted remediation; independent gold, provider billing and real admissions accuracy remain `NOT_MEASURED` |
+| E2: Context / Skills / Memory comparison | PARTIAL / BLOCKED for production UAT | MiniMax `MiniMax-M3.1-Flash` completed a real Context A/B (2 trials × 2 arms × 8 frozen cases, 4 holdout): 5/8 in both arms, no holdout regression, median holdout token delta −917.5; significance `NOT_ESTABLISHED`. The earlier `provider_error_usage_unknown` arm was superseded by this run. Production-like UAT, identity/privacy acceptance and real-user value remain `BLOCKED` |
 | E3: authorized real admissions data and independent gold | BLOCKED | Owner authorized external transfer and owner-attested Round 1 review; source rights and independent reviewer identity remain unverified, with protected evaluation environment still required |
 | E4: production-like deployment and UAT | BLOCKED | Authorized environment, privacy/security review, TLS/credential controls, backup/restore and failure recovery, actual user acceptance and operational sign-off |
 
