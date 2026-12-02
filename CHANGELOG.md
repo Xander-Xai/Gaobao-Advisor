@@ -4,6 +4,40 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## 3.1.3 — 2026-12-02
+
+Focused capability-gap governance for #204, #216 and #219. This patch does not
+change the production verdict (**HOLD**) and does not merge the archived #217 or
+#218 branches.
+
+- **#204 real agent loop.** The bounded research sandbox now publishes its exact
+  input/output contract in the skill, system prompt, tool description and task
+  message, so a real model can produce the oracle-verified `{"groups": [...]}`
+  shape. Sandbox exit/oracle failures are logged with bounded diagnostics, and
+  container cleanup retries before failing closed instead of leaving a transient
+  `Created` container behind. One representative case was exercised through the
+  formal entry (`/api/v1/chat/research-runs` → independent admin approval →
+  dispatch CLI → Deep Agents → Docker sandbox → persisted report readback) with
+  SiliconFlow `Qwen/Qwen3-Coder-30B-A3B-Instruct`; it reached `NEEDS_REVIEW`
+  with a verified aggregate report, and a different session received 404.
+  Real user data rights, independent review and production deployment remain
+  external.
+- **#216 model resource governance.** The existing per-call reliability layer
+  now honours a provider `Retry-After` (seconds or HTTP date) and compatible
+  rate-limit reset hints inside an operator bound
+  (`GAOBAO_LLM_MAX_RETRY_AFTER_SECONDS`, default 30 s, max 120 s), with bounded
+  exponential fallback otherwise. It adds `llm_provider_429_total`,
+  `llm_retry_total` and `llm_retry_after_honored_total`, and the opt-in chat
+  repair call now records provider usage. No second gateway or rate limiter was
+  introduced. Distributed RPM/TPM/concurrency limits and real provider-contract
+  values remain with #216 because no authorized contract was available.
+- **#219 memory.** No code gap was found in the current opt-in memory layer:
+  classification, storage, read/update/delete, owner credentials, CAS, expiry,
+  session isolation and production-off gating are covered by the existing
+  targeted tests. Real identity binding, backup retention/erasure and real-model
+  memory effect remain external gates in #219; personal memory stays disabled by
+  default and the scope is unchanged.
+
 ## 3.1.2 — 2026-12-02
 
 - Fixed the `JUDGE_UNAVAILABLE` root cause. Hybrid-reasoning models such as

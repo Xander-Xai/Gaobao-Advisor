@@ -72,19 +72,32 @@ def _bounded_docker_run(
 
 
 def _remove_and_verify_container(name: str) -> bool:
-    """Best-effort removal plus a successful daemon query for this exact name."""
-    try:
-        subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True, timeout=5)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    try:
-        listing = subprocess.run(
-            ["docker", "ps", "--all", "--filter", f"name=^/{name}$", "--format", "{{.Names}}"],
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return listing.returncode == 0 and not listing.stdout.strip()
+    """Best-effort removal plus a successful daemon query for this exact name.
+
+    A busy daemon can briefly report a just-finished container still present.
+    Retry the bounded verification a few times instead of downgrading a valid
+    analysis because of a single transient ``docker ps`` race.
+    """
+    for attempt in range(3):
+        try:
+            # A daemon that is still creating the container needs more than the
+            # old 5 s budget. Keep the bind-mount source alive until removal is
+            # verified; deleting it first can leave an unremovable Created entry.
+            subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        try:
+            listing = subprocess.run(
+                ["docker", "ps", "--all", "--filter", f"name=^/{name}$", "--format", "{{.Names}}"],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            listing = None
+        if listing is not None and listing.returncode == 0 and not listing.stdout.strip():
+            return True
+        if attempt < 2:
+            time.sleep(0.2)
+    return False

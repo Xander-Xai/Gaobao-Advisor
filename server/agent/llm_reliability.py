@@ -18,7 +18,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from collections.abc import Callable, Coroutine
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, TypeVar
 
 logger = logging.getLogger(__name__)
@@ -28,8 +31,114 @@ MAX_RETRIES = 2
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503}
 MAX_HISTORY_ROUNDS = 20  # Keep system + recent 20 rounds (40 messages)
 SUMMARY_TOKEN_BUDGET = 2000  # Trigger LLM summary if older messages exceed this
+DEFAULT_MAX_RETRY_AFTER_SECONDS = 30.0
+MAX_RETRY_AFTER_SECONDS = 120.0
 
 T = TypeVar("T")
+
+
+def max_retry_after_seconds() -> float:
+    """Operator-bounded upper limit for a provider retry hint."""
+    raw = os.getenv("GAOBAO_LLM_MAX_RETRY_AFTER_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_MAX_RETRY_AFTER_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        logger.warning("GAOBAO_LLM_MAX_RETRY_AFTER_SECONDS is not a number; using the default bound")
+        return DEFAULT_MAX_RETRY_AFTER_SECONDS
+    if not 1.0 <= value <= MAX_RETRY_AFTER_SECONDS:
+        logger.warning("GAOBAO_LLM_MAX_RETRY_AFTER_SECONDS is outside 1..120; using the default bound")
+        return DEFAULT_MAX_RETRY_AFTER_SECONDS
+    return value
+
+
+def _status_code(exc: BaseException) -> int | None:
+    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    return status if isinstance(status, int) else None
+
+
+def _headers(exc: BaseException) -> Any:
+    for attribute in ("headers", "response_headers"):
+        value = getattr(exc, attribute, None)
+        if value is not None:
+            return value
+    response = getattr(exc, "response", None)
+    return getattr(response, "headers", None)
+
+
+def _header_value(headers: Any, name: str) -> str | None:
+    if headers is None:
+        return None
+    try:
+        value = headers.get(name)
+    except AttributeError:
+        return None
+    if value is None:
+        try:
+            value = headers.get(name.title())
+        except AttributeError:
+            return None
+    return str(value).strip() if value is not None else None
+
+
+def retry_after_seconds(exc: BaseException) -> float | None:
+    """Return the provider's bounded retry hint in seconds, if present.
+
+    Supports ``Retry-After`` seconds or an HTTP date, plus the rate-limit reset
+    headers some compatible providers return instead. The caller caps the value
+    with :func:`max_retry_after_seconds` so a hostile or stale header cannot
+    stall the request indefinitely.
+    """
+    if _status_code(exc) != 429:
+        return None
+    headers = _headers(exc)
+    value = _header_value(headers, "retry-after")
+    if value:
+        try:
+            return max(0.0, float(value))
+        except ValueError:
+            try:
+                when = parsedate_to_datetime(value)
+            except (TypeError, ValueError):
+                when = None
+            if when is not None:
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=timezone.utc)
+                return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+    for name in ("x-ratelimit-reset-requests", "x-ratelimit-reset-tokens"):
+        raw = _header_value(headers, name)
+        if not raw:
+            continue
+        # Common forms: "1s", "500ms", "1m30s", "2". Parse a leading number and
+        # treat a bare number as seconds.
+        text = raw.strip().lower()
+        try:
+            if text.endswith("ms"):
+                return max(0.0, float(text[:-2]) / 1000.0)
+            if text.endswith("s"):
+                return max(0.0, float(text[:-1]))
+            if text.endswith("m"):
+                return max(0.0, float(text[:-1]) * 60.0)
+            return max(0.0, float(text))
+        except ValueError:
+            continue
+    return None
+
+
+def bounded_retry_delay(
+    exc: BaseException,
+    attempt: int,
+    *,
+    base_delay: float = 1.0,
+    max_delay: float | None = None,
+) -> float:
+    """Compute the next bounded retry delay, honouring a provider hint."""
+    cap = max_delay if max_delay is not None else max_retry_after_seconds()
+    hinted = retry_after_seconds(exc)
+    if hinted is not None:
+        return min(hinted, cap)
+    return min(base_delay * (2**attempt), cap)
 
 
 # ── Retry logic ────────────────────────────────────────────────────
@@ -40,9 +149,12 @@ async def retry_api_call(
     max_retries: int = MAX_RETRIES,
     base_delay: float = 1.0,
     logger_name: str = __name__,
+    *,
+    model: str = "unknown",
+    provider: str = "unknown",
 ) -> T:
     """Call *coro_factory* and retry on retryable status codes with
-    exponential backoff.
+    exponential backoff, honouring a bounded provider Retry-After hint.
 
     Args:
         coro_factory: Factory that returns a new coroutine each call.
@@ -67,7 +179,8 @@ async def retry_api_call(
         except Exception as e:
             status = _extract_status(e)
             if status in RETRYABLE_STATUS_CODES and attempt < max_retries:
-                delay = base_delay * (2**attempt)
+                hinted = retry_after_seconds(e) is not None
+                delay = bounded_retry_delay(e, attempt, base_delay=base_delay)
                 _log.warning(
                     "API call failed (status=%s), retry %d/%d in %.1fs...",
                     status,
@@ -75,6 +188,12 @@ async def retry_api_call(
                     max_retries,
                     delay,
                 )
+                try:
+                    from server.metrics import record_llm_retry
+
+                    record_llm_retry(model, provider, status, retry_after_used=hinted)
+                except Exception:
+                    _log.debug("Failed to record LLM retry metrics", exc_info=True)
                 await asyncio.sleep(delay)
                 last_exc = e
             else:

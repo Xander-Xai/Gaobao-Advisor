@@ -47,6 +47,24 @@ LLM_API_CALLS = Counter("llm_api_calls_total", "Total LLM API calls", ["model", 
 
 LLM_API_ERRORS = Counter("llm_api_errors_total", "Total LLM API errors", ["model", "provider", "error_type"])
 
+LLM_PROVIDER_429 = Counter(
+    "llm_provider_429_total",
+    "Provider 429 responses observed by the bounded retry loop",
+    ["model", "provider"],
+)
+
+LLM_RETRIES = Counter(
+    "llm_retry_total",
+    "Bounded LLM retries by observed HTTP status",
+    ["model", "provider", "status"],
+)
+
+LLM_RETRY_AFTER_HONORED = Counter(
+    "llm_retry_after_honored_total",
+    "Retries that used a provider Retry-After or rate-limit reset hint",
+    ["model", "provider"],
+)
+
 # Provider-reported usage. `source` distinguishes reported provider usage from
 # a local estimate; `actual_billing` is never inferred here.
 LLM_USAGE_CALLS = Counter(
@@ -257,6 +275,15 @@ def record_llm_call(model: str, provider: str, success: bool = True, error_type:
 
     if not success and error_type:
         LLM_API_ERRORS.labels(model=model, provider=provider, error_type=error_type).inc()
+
+
+def record_llm_retry(model: str, provider: str, status: int | str, *, retry_after_used: bool = False) -> None:
+    """Record one bounded retry and whether a provider hint drove the delay."""
+    LLM_RETRIES.labels(model=model or "unknown", provider=provider or "unknown", status=str(status)).inc()
+    if status == 429:
+        LLM_PROVIDER_429.labels(model=model or "unknown", provider=provider or "unknown").inc()
+    if retry_after_used:
+        LLM_RETRY_AFTER_HONORED.labels(model=model or "unknown", provider=provider or "unknown").inc()
 
 
 def record_llm_usage(

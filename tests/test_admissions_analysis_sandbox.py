@@ -176,3 +176,44 @@ def test_model_loop_only_sends_schema_and_retries_on_oracle_mismatch(monkeypatch
         assert "8000" not in text and "10000" not in text and "internal-approval" not in text
     assert "oracle_mismatch" in json.dumps(prompts[-1])
     assert receipt["model_execution"]["billing_verified"] is False
+
+
+def test_cleanup_retries_a_transient_daemon_visibility(monkeypatch):
+    from types import SimpleNamespace
+
+    from server.agent import sandbox_runtime
+
+    listings = iter(["gaobao-analysis-x", ""])
+    calls: list[list[str]] = []
+
+    def fake_run(command, **_kwargs):
+        calls.append(command)
+        if command[:2] == ["docker", "ps"]:
+            return SimpleNamespace(returncode=0, stdout=next(listings))
+        return SimpleNamespace(returncode=0, stdout="")
+
+    monkeypatch.setattr(sandbox_runtime.subprocess, "run", fake_run)
+    monkeypatch.setattr(sandbox_runtime.time, "sleep", lambda _delay: None)
+
+    assert sandbox_runtime._remove_and_verify_container("gaobao-analysis-x") is True
+    assert sum(1 for c in calls if c[:2] == ["docker", "ps"]) == 2
+
+
+def test_cleanup_fails_closed_after_bounded_retries(monkeypatch):
+    from types import SimpleNamespace
+
+    from server.agent import sandbox_runtime
+
+    calls: list[list[str]] = []
+
+    def fake_run(command, **_kwargs):
+        calls.append(command)
+        if command[:2] == ["docker", "ps"]:
+            return SimpleNamespace(returncode=0, stdout="gaobao-analysis-y\n")
+        return SimpleNamespace(returncode=0, stdout="")
+
+    monkeypatch.setattr(sandbox_runtime.subprocess, "run", fake_run)
+    monkeypatch.setattr(sandbox_runtime.time, "sleep", lambda _delay: None)
+
+    assert sandbox_runtime._remove_and_verify_container("gaobao-analysis-y") is False
+    assert sum(1 for c in calls if c[:2] == ["docker", "rm"]) == 3

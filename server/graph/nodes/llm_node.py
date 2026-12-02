@@ -26,8 +26,10 @@ from openai import AsyncOpenAI, OpenAI
 from config.loader import load_llm_config
 from server.agent.chat_context import build_chat_context, build_compacted_chat_context
 from server.agent.llm_reliability import (
+    bounded_retry_delay,
     build_llm_context,
     estimate_messages_tokens,
+    retry_after_seconds,
 )
 from server.llm_usage import observe_llm_usage, provider_label
 from server.user_memory import prompt_context
@@ -98,8 +100,12 @@ def _load_system_prompt() -> str:
 # ── Sync retry (for thread-pool / synchronous graph) ──────────────
 
 
-def _sync_retry(coro_factory, max_retries=MAX_RETRIES, base_delay=BASE_DELAY):
-    """Sync retry wrapper using time.sleep (for use in thread pool)."""
+def _sync_retry(coro_factory, max_retries=MAX_RETRIES, base_delay=BASE_DELAY, *, model="unknown", provider="unknown"):
+    """Sync retry wrapper using time.sleep (for use in thread pool).
+
+    A provider ``Retry-After`` / rate-limit reset hint is honoured within the
+    operator's bound; otherwise the delay is exponential and still bounded.
+    """
     last_exc = None
     for attempt in range(max_retries + 1):
         try:
@@ -107,7 +113,8 @@ def _sync_retry(coro_factory, max_retries=MAX_RETRIES, base_delay=BASE_DELAY):
         except Exception as e:
             status = getattr(e, "status_code", None) or getattr(e, "code", None)
             if status in RETRYABLE_STATUS_CODES and attempt < max_retries:
-                delay = base_delay * (2**attempt)
+                hinted = retry_after_seconds(e) is not None
+                delay = bounded_retry_delay(e, attempt, base_delay=base_delay)
                 logger.warning(
                     "LLM call failed (status=%s), retry %d/%d in %.1fs...",
                     status,
@@ -115,6 +122,12 @@ def _sync_retry(coro_factory, max_retries=MAX_RETRIES, base_delay=BASE_DELAY):
                     max_retries,
                     delay,
                 )
+                try:
+                    from server.metrics import record_llm_retry
+
+                    record_llm_retry(model, provider, status, retry_after_used=hinted)
+                except Exception:
+                    logger.debug("Failed to record LLM retry metrics", exc_info=True)
                 time.sleep(delay)
                 last_exc = e
             else:
@@ -174,7 +187,9 @@ def llm_node(state: dict[str, Any]) -> dict[str, Any]:
                 messages=messages,
                 temperature=cfg.get("temperature", 0.7),
                 max_tokens=cfg.get("max_tokens") or 2000,
-            )
+            ),
+            model=cfg["model"],
+            provider=provider_label(cfg.get("base_url")),
         )
         observe_llm_usage(
             model=cfg["model"],
@@ -380,7 +395,9 @@ def llm_node_stream(state: dict[str, Any]) -> Generator[tuple[str, bool], None, 
                 max_tokens=cfg.get("max_tokens") or 2000,
                 stream=True,
                 **_stream_usage_options(),
-            )
+            ),
+            model=cfg["model"],
+            provider=provider_label(cfg.get("base_url")),
         )
         usage = None
         for chunk in stream:
@@ -501,5 +518,13 @@ async def generate_chat_candidate(state: dict[str, Any]) -> tuple[str, bool]:
                 )
                 if not retry:
                     break
-                await asyncio.sleep(BASE_DELAY * (2**attempt))
+                hinted = retry_after_seconds(exc) is not None
+                delay = bounded_retry_delay(exc, attempt, base_delay=BASE_DELAY)
+                try:
+                    from server.metrics import record_llm_retry
+
+                    record_llm_retry(cfg["model"], provider_label(cfg.get("base_url")), status, retry_after_used=hinted)
+                except Exception:
+                    logger.debug("Failed to record LLM retry metrics", exc_info=True)
+                await asyncio.sleep(delay)
     return fallback, True
