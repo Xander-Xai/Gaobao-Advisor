@@ -4,10 +4,12 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
-## 3.1.4 — 2026-12-02
+## 3.1.4 — 2026-12-02 (prepared; merge pending exact-head CI)
 
 Final engineering freeze after the evidence and Issue audit. This is still a
-synthetic/demo source release; production acceptance remains **HOLD**.
+synthetic/demo source release; production acceptance remains **HOLD**. The
+release PR was prepared while GitHub Actions was in a major outage, so merge and
+tagging wait for the required exact-head checks.
 
 - **Catalog.** Added a bounded read-only
   `GET /api/v1/catalog/rank-comparison` for the same province / subject / batch

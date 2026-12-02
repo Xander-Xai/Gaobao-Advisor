@@ -23,8 +23,10 @@ These states describe separate questions and may coexist:
 The engineering freeze is based on the default branch after PR #245 was reviewed
 and squash-merged as `cd68b4e`; the PR-head checks and the post-merge
 default-branch CI (CodeQL, Python 3.10/3.11, lint, Compose, Java, security) were
-green. Release PR #246 records this freeze and is tagged **v3.1.4** on its merge
-commit. It is a synthetic/demo source release, not a production deployment.
+green. Release PR #246 records this freeze and is intended to be tagged
+**v3.1.4** on its merge commit; at the time of writing the GitHub Actions
+platform is in a major outage, so the exact-head checks and merge are pending.
+It is a synthetic/demo source release, not a production deployment.
 
 - Frozen 39-case real-model rerun on the candidate Python path: **39/39**
   deterministic content/citation checks, 0 critical, 0 HTTP non-200; SQL 15/15,
