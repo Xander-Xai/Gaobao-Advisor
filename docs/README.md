@@ -28,7 +28,13 @@ dated audit records remain historical snapshots and should not be read as live s
 - [Chat research report](admissions-research-private-report-20261125.md) —
   session-owned request and report behavior.
 - [API reference](../openapi.yaml) / [JSON schema](../openapi.json) — generated
-  OpenAPI contract; a running service also exposes `/docs`.
+  OpenAPI contract for the **Python FastAPI routes only** (`/api/v1/data/**`,
+  `/api/v1/chat`, admin routes, etc.); a running service also exposes `/docs`.
+  It does not describe the Java Catalog routes.
+- [Java Catalog API](java-microservices.md#招生历史查询接口2026-12-02) — the
+  `/api/v1/catalog/**` read-only contract, documented outside FastAPI OpenAPI.
+- [Keyless full-stack reproduction evidence, 2026-12-02](validation/demo-closeout-20261202.md) —
+  Vue → Gateway → Java Catalog → MySQL, Chat citation/refusal and scoped checks.
 - [Database schema matrix](database-schema-matrix.md)
 - [Admissions history index measurement](performance/mysql-admissions-history-index-20261127.md) — synthetic benchmark, not a production SLA.
 - [ADRs](superpowers/adr/) — recorded architecture decisions.

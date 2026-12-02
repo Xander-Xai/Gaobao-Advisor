@@ -1,8 +1,14 @@
 """Generate .env.full for the standard Java/MySQL/Redis local stack.
 
     python scripts/setup_full_env.py
-    docker compose --env-file .env.full \\
-      -f docker-compose.yml -f docker-compose.full.yml --profile full up --build
+    python scripts/compose_standard.py up --build -d
+
+The standard entry loads .env.full and adds docker-compose.yml,
+docker-compose.full.yml and docker-compose.java.yml with the full and java
+profiles. The equivalent explicit command is:
+    docker compose --env-file .env.full \
+      -f docker-compose.yml -f docker-compose.full.yml -f docker-compose.java.yml \
+      --profile full --profile java up --build -d
 
 The file is local-only (gitignored), mode 0600, and prints the generated admin
 password once. It never writes the real password into the repository.
