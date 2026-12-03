@@ -18,9 +18,9 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
-## MiniMax research acceptance (2026-12-03, candidate worktree)
+## MiniMax research acceptance (2026-12-03, release v3.1.5)
 
-This round continues the v3.1.4 baseline and is not yet a released tag. It adds
+This round continues the v3.1.4 baseline and is released as **v3.1.5** after exact-SHA CI. It adds
 an isolated Python 3.11 Research Worker image/lock, model/endpoint approval
 binding, fail-closed Java Catalog history reads, Host finalization of complete
 research receipts, bounded Planner JSON, and metadata-only model-call logs.

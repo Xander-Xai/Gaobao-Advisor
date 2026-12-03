@@ -4,7 +4,7 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
-## 3.1.5 — 2026-12-03 (candidate; release/tag pending CI)
+## 3.1.5 — 2026-12-03 (released)
 
 This candidate continues the v3.1.4 synthetic/demo baseline. Production remains
 **HOLD**; provider billing, independent gold and production UAT are not claimed.
