@@ -89,3 +89,27 @@ def test_out_of_scope_case_does_not_fake_semantic_score():
         "passed": None,
         "failure_codes": [],
     }
+
+
+def test_extra_observed_field_is_allowed_only_in_subset_mode():
+    expected, observations = setup_case()
+    observations[0]["result"]["record_count"] = 1
+    value = json.loads(answer_fact())
+    value["facts"][0]["record_count"] = 1
+    answer = json.dumps(value, ensure_ascii=False)
+    assert grade_structured_facts(answer, expected, observations)["passed"] is False
+    assert grade_structured_facts(answer, expected, observations, allow_extra_observed_fields=True)["passed"] is True
+
+
+def test_subset_mode_rejects_invented_extra_field():
+    expected, observations = setup_case()
+    value = json.loads(answer_fact())
+    value["facts"][0]["invented"] = "not observed"
+    result = grade_structured_facts(
+        json.dumps(value, ensure_ascii=False),
+        expected,
+        observations,
+        allow_extra_observed_fields=True,
+    )
+    assert result["passed"] is False
+    assert "citation_not_bound_to_fact" in result["failure_codes"]

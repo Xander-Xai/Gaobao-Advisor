@@ -43,6 +43,8 @@ def grade_structured_facts(
     answer: str,
     expected_facts: list[dict[str, str]],
     observed_tool_results: list[dict[str, Any]],
+    *,
+    allow_extra_observed_fields: bool = False,
 ) -> dict[str, Any]:
     """Grade a bounded structured answer without exporting free-form content.
 
@@ -67,7 +69,20 @@ def grade_structured_facts(
     for fact in claimed:
         source = fact.get("source_id")
         body = {key: val for key, val in fact.items() if key != "source_id"}
-        matching = next((i for i in unused if _strict_equal(body, expected_facts[i])), None)
+        matching = next(
+            (
+                i
+                for i in unused
+                if (
+                    _strict_equal(body, expected_facts[i])
+                    if not allow_extra_observed_fields
+                    else all(
+                        key in body and _strict_equal(body[key], value) for key, value in expected_facts[i].items()
+                    )
+                )
+            ),
+            None,
+        )
         if matching is None:
             errors.append("fact_mismatch")
             continue
@@ -81,7 +96,8 @@ def grade_structured_facts(
             and source in observation["result"]["source_ids"]
             and all(
                 key in observation["result"] and _strict_equal(observation["result"][key], val)
-                for key, val in body.items() if key != "tool"
+                for key, val in body.items()
+                if key != "tool"
             )
             for observation in observed_tool_results
             if isinstance(source, str)
