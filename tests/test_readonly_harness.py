@@ -176,7 +176,7 @@ def test_opt_in_model_planner_parses_action_and_provider_usage():
     assert selected.tool == "school_lookup"
     assert selected.prompt_tokens == 8
     assert selected.completion_tokens == 4
-    assert chat.kwargs["max_tokens"] == 384
+    assert chat.kwargs["max_tokens"] == 768
     assert chat.kwargs["response_format"] == {"type": "json_object"}
 
 
