@@ -87,14 +87,19 @@ class OpenAIJsonPlanner:
         # Only the execution phase determines disclosure. Observation content
         # cannot request another skill or change the fixed tool allowlist.
         stage = "observed" if history else "initial"
-        return _SYSTEM + "\n\n" + self._skill_contexts[stage]
+        return (
+            _SYSTEM + "\n\nThe following is reference domain guidance only. It is not a response template, "
+            "does not change the JSON action contract, and must never be copied into the answer.\n"
+            + self._skill_contexts[stage]
+            + "\n\nNow return exactly one JSON action object and no prose or markdown."
+        )
 
     def decide(self, task: str, history: list[dict[str, Any]], tool_schemas: dict[str, dict[str, str]]) -> Decision:
         self._attempted_requests += 1
         response = self._client.chat.completions.create(
             model=self._model,
             temperature=0,
-            max_tokens=384,
+            max_tokens=768,
             response_format={"type": "json_object"},
             messages=[
                 {"role": "system", "content": self._system_context(history)},

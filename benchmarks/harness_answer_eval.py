@@ -11,6 +11,17 @@ import json
 from typing import Any
 
 
+def _strict_equal(left: Any, right: Any) -> bool:
+    """Compare JSON-like values without conflating booleans and numbers."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(_strict_equal(left[key], right[key]) for key in left)
+    if isinstance(left, list):
+        return len(left) == len(right) and all(_strict_equal(a, b) for a, b in zip(left, right, strict=True))
+    return left == right
+
+
 def _parse_answer(answer: str) -> list[dict[str, Any]] | None:
     if not isinstance(answer, str) or len(answer) > 4000:
         return None
@@ -32,6 +43,8 @@ def grade_structured_facts(
     answer: str,
     expected_facts: list[dict[str, str]],
     observed_tool_results: list[dict[str, Any]],
+    *,
+    allow_extra_observed_fields: bool = False,
 ) -> dict[str, Any]:
     """Grade a bounded structured answer without exporting free-form content.
 
@@ -56,16 +69,36 @@ def grade_structured_facts(
     for fact in claimed:
         source = fact.get("source_id")
         body = {key: val for key, val in fact.items() if key != "source_id"}
-        matching = next((i for i in unused if body == expected_facts[i]), None)
+        matching = next(
+            (
+                i
+                for i in unused
+                if (
+                    _strict_equal(body, expected_facts[i])
+                    if not allow_extra_observed_fields
+                    else all(
+                        key in body and _strict_equal(body[key], value) for key, value in expected_facts[i].items()
+                    )
+                )
+            ),
+            None,
+        )
         if matching is None:
             errors.append("fact_mismatch")
             continue
         unused.remove(matching)
         valid_source = any(
-            observation.get("tool") == body["tool"]
+            isinstance(observation, dict)
+            and _strict_equal(observation.get("tool"), body["tool"])
             and isinstance(observation.get("result"), dict)
-            and source in observation["result"].get("source_ids", [])
-            and all(observation["result"].get(key) == val for key, val in body.items() if key != "tool")
+            and isinstance(observation["result"].get("source_ids"), list)
+            and all(isinstance(item, str) for item in observation["result"]["source_ids"])
+            and source in observation["result"]["source_ids"]
+            and all(
+                key in observation["result"] and _strict_equal(observation["result"][key], val)
+                for key, val in body.items()
+                if key != "tool"
+            )
             for observation in observed_tool_results
             if isinstance(source, str)
         )

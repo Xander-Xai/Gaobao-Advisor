@@ -181,7 +181,11 @@ def test_chat_research_options_expose_searchable_authorized_catalog_ids(admin_cl
     assert options["majors"] == [{"id": major_id, "name": "Authorized Research Major"}]
 
 
-def test_chat_request_approval_worker_and_private_report_use_one_journal(admin_client, research_env):
+def test_chat_request_approval_worker_and_private_report_use_one_journal(admin_client, research_env, monkeypatch):
+    monkeypatch.setenv("RESEARCH_LLM_PROVIDER", "openai")
+    monkeypatch.setenv("RESEARCH_LLM_API_KEY", "fictional-test-key")
+    monkeypatch.setenv("RESEARCH_LLM_BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("RESEARCH_LLM_MODEL", "approved-model")
     from server.agent.admissions_analysis_sandbox import _expected
     from server.agent.admissions_deepagents import _coverage
 

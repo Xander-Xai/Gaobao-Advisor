@@ -17,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from config.loader import require_research_model
 from server.agent.synthetic_decision_card import DecisionCardProfile, build_synthetic_decision_card
 from server.agent.taskrun_receipt_verifier import verify_taskrun_receipt
 from server.agent.taskrun_store import SyntheticTaskRunStore, TaskRunConflict
@@ -38,18 +39,19 @@ def _gate_execution(engine: str, *, permit_external_model: bool, model: str | No
     ):
         raise ValueError("Synthetic Agent worker disabled or unsafe environment")
     if engine == "deepagents":
-        if not permit_external_model or not model or not model.startswith("openai:") or not os.getenv("OPENAI_API_KEY"):
+        if not permit_external_model or not model or not model.startswith("openai:"):
             raise ValueError("Deep Agents requires explicit model authorization and provider key")
+        require_research_model(model)
     elif engine == "native_harness":
         if (
             not permit_external_model
             or not model
             or not model.startswith("openai:")
             or not model.removeprefix("openai:").strip()
-            or not os.getenv("OPENAI_API_KEY")
             or os.getenv("APP_ENV", "").lower() not in {"development", "local", "test", "testing"}
         ):
             raise ValueError("Native Harness requires explicit local model authorization and provider key")
+        require_research_model(model)
     elif permit_external_model or model:
         raise ValueError("Deterministic mode must not request external model access")
 

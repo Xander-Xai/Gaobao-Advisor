@@ -15,7 +15,9 @@ def install_runner(monkeypatch, prompt, completion, reason=None):
     limits_seen = []
     monkeypatch.setattr(evaluation, "synthetic_readonly_tools", lambda: [])
     monkeypatch.setattr(evaluation, "_capturing_tools", lambda tools, captured: tools)
-    monkeypatch.setattr(evaluation, "grade_structured_facts", lambda *args: {"status": "SCORED", "passed": False})
+    monkeypatch.setattr(
+        evaluation, "grade_structured_facts", lambda *args, **kwargs: {"status": "SCORED", "passed": False}
+    )
 
     def run(task, planner, tools, limits):
         limits_seen.append(limits.max_reported_tokens)

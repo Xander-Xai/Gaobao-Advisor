@@ -21,6 +21,10 @@ os.environ["DATABASE_URL"] = "sqlite:///" + str(home / "fictional.sqlite")
 os.environ["ENABLE_OUTBOUND_FETCH"] = "false"
 os.environ["ENABLE_SYNTHETIC_AGENT_EXPERIMENT"] = "true"
 os.environ["APP_ENV"] = "development"
+os.environ["RESEARCH_LLM_PROVIDER"] = "openai"
+os.environ["RESEARCH_LLM_MODEL"] = "fake-planning-runtime"
+os.environ["RESEARCH_LLM_API_KEY"] = "fictional-test-token"
+os.environ["RESEARCH_LLM_BASE_URL"] = "https://example.invalid/v1"
 from scripts.seed_demo_data import seed_database, DEMO_YEAR
 seed_database(db_path=home / "fictional.sqlite", reset=True)
 from server.agent.synthetic_decision_card import DecisionCardProfile, build_synthetic_decision_card
@@ -63,6 +67,9 @@ else:
 assert calls == []
 store.approve(run_id, "demo-checker")
 os.environ.pop("OPENAI_API_KEY")
+os.environ.pop("RESEARCH_LLM_API_KEY")
+os.environ.pop("RESEARCH_LLM_BASE_URL")
+os.environ.pop("RESEARCH_LLM_MODEL")
 try:
     execute_approved_run(
         store, run_id, permit_external_model=True,
@@ -74,6 +81,9 @@ else:
     raise AssertionError("Worker did not enforce missing provider permission")
 assert calls == []
 os.environ["OPENAI_API_KEY"] = "fictional-test-token-" + "x" * 26
+os.environ["RESEARCH_LLM_MODEL"] = "fake-planning-runtime"
+os.environ["RESEARCH_LLM_API_KEY"] = "fictional-test-token"
+os.environ["RESEARCH_LLM_BASE_URL"] = "https://example.invalid/v1"
 result = execute_approved_run(
     store, run_id, permit_external_model=True,
     model="openai:fake-planning-runtime", agent_runner=synthetic_runner

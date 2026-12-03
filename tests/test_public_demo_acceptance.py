@@ -443,10 +443,11 @@ class TestExcludedAssetsAbsent:
         # Allow limited growth for source and tests, not a bulk corpus import.
         # The path, corpus, attribution and binary-data gates above remain intact.
         # The ceiling moves only with reviewed source capabilities. This round
-        # adds the deterministic Java admissions read API (typed DTOs,
-        # repository, service, controller, error envelope and two tests), one
-        # Vue data-panel and three Python regressions. It is bounded source and
-        # test growth, not a corpus import; the byte ceiling below is unchanged.
+        # adds the deterministic Java admissions read API, the independent
+        # structured-fact Oracle probe, an isolated reproducible Research
+        # Worker image/lock, the Java wire-contract test and focused regression
+        # tests. It is bounded source and test growth, not a corpus import; the
+        # byte ceiling below is unchanged.
         result = subprocess.run(
             ["git", "ls-tree", "-r", "-l", "-z", "HEAD"],
             cwd=REPO_ROOT,
@@ -454,7 +455,7 @@ class TestExcludedAssetsAbsent:
             check=True,
         )
         entries = [entry for entry in result.stdout.split(b"\x00") if entry]
-        assert 50 < len(entries) <= 830
+        assert 50 < len(entries) <= 860
         sizes = []
         for entry in entries:
             metadata, _ = entry.split(b"\t", 1)

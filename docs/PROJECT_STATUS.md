@@ -18,6 +18,33 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
+## MiniMax research acceptance (2026-12-03, candidate worktree)
+
+This round continues the v3.1.4 baseline and is not yet a released tag. It adds
+an isolated Python 3.11 Research Worker image/lock, model/endpoint approval
+binding, fail-closed Java Catalog history reads, Host finalization of complete
+research receipts, bounded Planner JSON, and metadata-only model-call logs.
+
+- Managed sandbox run `research_88338385e55ab6f71f5bcab3f8a8c244` reached
+  `SUCCEEDED` / `VERIFIED_RESEARCH` with `MiniMax-M3.1-Flash`; provider usage
+  32,266 input / 1,371 output; independent SQL/sandbox Oracle passed.
+- A frozen synthetic direct-engine stability suite produced complete research
+  **19/24 = 79.2%**; all **19/19** provider-reachable complete attempts passed.
+  Five attempts failed on provider connection/timeout with usage `unknown`.
+  Partial-data handling **6/6** and no-history refusal **6/6**.
+- Context A/B reduced input tokens **7.87%** with equal pooled quality (9/16
+  both arms); the 15% target was not reached.
+- Skills A/B reached 7/8 baseline vs 8/8 staged, at 7,250 → 34,534 prompt
+  tokens; the staged policy remains opt-in.
+- Independent Oracle directed probe: 32/32 invalid rejected, 12/12 valid
+  accepted after `6ddfd9d`; it is not a blind holdout.
+- Java Maven 24/24, Java/MySQL/Redis Compose parity, SSE, reader grants,
+  Redis/MySQL outage recovery, two-replica shared Redis rate limit, Vue
+  typecheck/tests/build all passed. The Docker daemon later became unreachable;
+  subsequent direct-engine tasks did not use a container.
+- Production remains **HOLD**. Six historical issues remain open. Full evidence:
+  [`validation/minimax-final-acceptance-20261203.md`](validation/minimax-final-acceptance-20261203.md).
+
 ## Final freeze (2026-12-02, release `fda7dba` / v3.1.4)
 
 The engineering freeze is based on the default branch after PR #245 was reviewed

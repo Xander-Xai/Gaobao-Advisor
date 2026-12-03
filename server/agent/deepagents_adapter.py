@@ -21,7 +21,12 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
-from config.loader import load_research_llm_config, provider_timeout_seconds
+from config.loader import (
+    load_research_llm_config,
+    provider_timeout_seconds,
+    require_research_model,
+    research_http_client,
+)
 from server.agent.readonly_harness import HarnessResult
 from server.agent.readonly_tools import _major
 from server.agent.synthetic_decision_card import (
@@ -29,6 +34,7 @@ from server.agent.synthetic_decision_card import (
     _fetch_row,
     compose_synthetic_decision_card,
 )
+from server.llm_request_log import model_callbacks
 from server.llm_usage import observe_llm_usage, provider_label
 from server.observability.agent_trace import safe_agent_span
 
@@ -330,15 +336,18 @@ def run_deepagents_research(
             ),
         )
         backend = StateBackend()
-        research = load_research_llm_config()
+        research = require_research_model(model_id)
         model = ChatOpenAI(
-            model=model_id.removeprefix("openai:") or research["model"],
+            model=research["model"],
             api_key=research["api_key"],
             base_url=research["base_url"] or None,
             temperature=0,
             max_tokens=research["max_output_tokens"],
             timeout=provider_timeout_seconds(),
             max_retries=0,
+            http_client=research_http_client(),
+            http_socket_options=(),
+            callbacks=model_callbacks(provider_label(research["base_url"]), research["model"]),
             **({"extra_body": {"reasoning_effort": research["reasoning_effort"]}} if research["is_minimax"] else {}),
         )
         if checkpointer is None:

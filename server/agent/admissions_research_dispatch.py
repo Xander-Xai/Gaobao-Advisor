@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import os
 
+from config.loader import require_research_model
 from server.agent.admissions_research_taskrun import (
     ResearchConflict,
     canonical,
@@ -47,8 +48,12 @@ def main(argv=None):
     parser.add_argument("--max-tasks", type=int, choices=range(1, 4), required=True)
     parser.add_argument("--authorize-model-call", action="store_true", required=True)
     args = parser.parse_args(argv)
-    if not os.getenv("DATABASE_URL") or not os.getenv("OPENAI_API_KEY"):
+    if not os.getenv("DATABASE_URL"):
         parser.error("Explicit approved data and model credentials required")
+    try:
+        require_research_model(args.model)
+    except ValueError as exc:
+        parser.error(str(exc))
     from db.database import get_session
 
     report = dispatch(

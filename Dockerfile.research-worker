@@ -1,0 +1,30 @@
+# Isolated, reproducible Deep Agents research worker.
+# This image is separate from the public FastAPI image because the approved
+# research engine needs Python >=3.11 and newer LangChain packages than the
+# long-lived API runtime. It reuses the same repository code, journal, worker
+# entrypoint, approval checks and Oracle; it is not a second runtime.
+FROM python:3.11-slim
+
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements-research-worker.lock /app/requirements-research-worker.lock
+RUN pip install --require-hashes -r /app/requirements-research-worker.lock \
+    && python -c "import deepagents, langchain_openai, sqlalchemy, pymysql, httpx" \
+    && pip check
+
+COPY . /app
+RUN useradd --create-home --uid 10001 worker \
+    && mkdir -p /app/data \
+    && chown -R worker:worker /app
+
+USER worker
+ENTRYPOINT ["python"]
+CMD ["-m", "server.agent.admissions_research_taskrun", "--help"]

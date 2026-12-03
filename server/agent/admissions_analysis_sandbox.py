@@ -378,8 +378,16 @@ def main(argv: list[str] | None = None) -> int:
     scope = Scope(
         args.province, args.subject_type, args.batch, args.year_from, args.year_to, args.level, args.school_id
     )
-    if args.model and (not args.authorize_model_call or not os.environ.get("OPENAI_API_KEY")):
-        parser.error("Model mode requires explicit --authorize-model-call and OPENAI_API_KEY")
+    research = None
+    if args.model:
+        if not args.authorize_model_call:
+            parser.error("Model mode requires explicit --authorize-model-call")
+        from config.loader import require_research_model
+
+        try:
+            research = require_research_model(args.model)
+        except ValueError as exc:
+            parser.error(str(exc))
     program = None
     if args.code:
         with args.code.open("rb") as handle:
@@ -397,14 +405,22 @@ def main(argv: list[str] | None = None) -> int:
             if args.model:
                 from openai import OpenAI
 
-                client = OpenAI(timeout=30.0, max_retries=0)
+                from config.loader import research_http_client
+
+                client = OpenAI(
+                    api_key=research["api_key"],
+                    base_url=research["base_url"],
+                    timeout=30.0,
+                    max_retries=0,
+                    http_client=research_http_client(),
+                )
                 try:
                     receipt = run_analysis_agent(
                         rows,
                         scope,
                         tuple(args.group_by),
                         client=client,
-                        model=args.model,
+                        model=research["model"],
                         image_id=args.image,
                         approval_ref=args.approval_ref,
                         authorized=args.authorized_data,

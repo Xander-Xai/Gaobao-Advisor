@@ -19,6 +19,83 @@ def journal(tmp_path):
     return ResearchJournal(tmp_path / "research.sqlite")
 
 
+@pytest.fixture(autouse=True)
+def research_model_config(monkeypatch):
+    monkeypatch.setenv("RESEARCH_LLM_PROVIDER", "openai")
+    monkeypatch.setenv("RESEARCH_LLM_API_KEY", "fictional-test-key")
+    monkeypatch.setenv("RESEARCH_LLM_BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("RESEARCH_LLM_MODEL", "approved-model")
+
+
+def test_unbound_legacy_approval_cannot_be_claimed(journal, spec, monkeypatch):
+    item = journal.create("operator", "request-unbound-provider", spec)
+    # Simulate a row created by the older, unversioned release.
+    with journal.tx() as db:
+        db.execute(
+            "UPDATE authorized_research_runs SET spec=?,spec_sha256=? WHERE id=?",
+            (canonical(spec), digest(spec), item["run_id"]),
+        )
+    journal.approve(item["run_id"], "admin", digest(spec))
+    for provider, endpoint in (("openai", "https://first.invalid/v1"), ("custom", "https://second.invalid/v1")):
+        monkeypatch.setenv("RESEARCH_LLM_PROVIDER", provider)
+        monkeypatch.setenv("RESEARCH_LLM_BASE_URL", endpoint)
+        with pytest.raises(ResearchConflict, match="recreate and reapprove"):
+            execute_approved(journal, item["run_id"], spec["dataset_ref"], None, runner=lambda *a, **k: pytest.fail())
+        assert journal.get(item["run_id"], "operator")["status"] == "APPROVED"
+
+
+def test_provider_binding_creation_approval_and_claim(journal, spec, monkeypatch):
+    monkeypatch.delenv("RESEARCH_LLM_API_KEY")
+    item = journal.create("operator", "request-bound-provider", spec)
+    assert item["spec"]["model_identity"]["version"] == 2
+    assert item["spec"]["model_identity"]["endpoint_authority"] == "example.invalid"
+    assert "https://example.invalid/v1" not in canonical(item)
+    journal.approve(item["run_id"], "admin", item["spec_sha256"])
+    monkeypatch.setenv("RESEARCH_LLM_API_KEY", "fictional-test-key")
+    monkeypatch.setenv("RESEARCH_LLM_BASE_URL", "https://other.invalid/v1")
+    with pytest.raises(ResearchConflict, match="does not match"):
+        execute_approved(journal, item["run_id"], spec["dataset_ref"], None, runner=lambda *a, **k: pytest.fail())
+    assert journal.get(item["run_id"], "operator")["status"] == "APPROVED"
+    monkeypatch.setenv("RESEARCH_LLM_BASE_URL", "https://EXAMPLE.invalid:443/v1/")
+    called = []
+
+    def runner(*args, **kwargs):
+        monkeypatch.setenv("RESEARCH_LLM_BASE_URL", "https://changed.invalid/v1")
+        assert kwargs["research_config"]["base_url"] == "https://EXAMPLE.invalid:443/v1/"
+        called.append(True)
+        return {"status": "BLOCKED"}
+
+    result = execute_approved(journal, item["run_id"], spec["dataset_ref"], None, runner=runner)
+    assert called == [True]
+    assert result["status"] == "FAILED"
+    assert "fictional-test-key" not in canonical(result)
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://user:pass@example.invalid/v1",
+        "https://example.invalid/v1?token=secret",
+        "https://example.invalid/v1#secret",
+        "https://example.invalid/v1//",
+    ],
+)
+def test_provider_identity_rejects_sensitive_endpoint(journal, spec, monkeypatch, endpoint):
+    monkeypatch.setenv("RESEARCH_LLM_BASE_URL", endpoint)
+    with pytest.raises(ValueError, match="Invalid research provider endpoint") as exc:
+        journal.create("operator", "request-invalid-url", spec)
+    assert endpoint not in str(exc.value)
+
+
+def test_model_mismatch_preserves_approval(journal, spec, monkeypatch):
+    item = journal.create("operator", "request-model-mismatch", spec)
+    journal.approve(item["run_id"], "admin", item["spec_sha256"])
+    monkeypatch.setenv("RESEARCH_LLM_MODEL", "different-model")
+    with pytest.raises(ValueError, match="does not match"):
+        execute_approved(journal, item["run_id"], spec["dataset_ref"], None, runner=lambda *a, **k: pytest.fail())
+    assert journal.get(item["run_id"], "operator")["status"] == "APPROVED"
+
+
 @pytest.fixture
 def spec():
     return {

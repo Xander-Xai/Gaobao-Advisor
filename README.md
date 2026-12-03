@@ -196,12 +196,29 @@ export LLM_MODEL='your-model-id'
 uvicorn server.main:app --reload
 ```
 
-MiniMax（OpenAI 兼容，按量付费）可选预设：`LLM_PROVIDER=minimax-m3`（`MiniMax-M3`）或
-`LLM_PROVIDER=minimax-m3-flash`（`MiniMax-M3.1-Flash`），国内站 `https://api.minimax.cn/v1`，
+MiniMax（OpenAI 兼容，按量付费）研究预设：`RESEARCH_LLM_PROVIDER=minimax-m3`（`MiniMax-M3`）或
+`RESEARCH_LLM_PROVIDER=minimax-m3-flash`（`MiniMax-M3.1-Flash`），国内站 `https://api.minimax.cn/v1`，
 国际站 `https://api.minimax.io/v1`，以 Key 所属平台为准、不要混用。复杂研究链路使用独立变量
 （`RESEARCH_LLM_PROVIDER/RESEARCH_LLM_API_KEY/RESEARCH_LLM_BASE_URL/RESEARCH_LLM_MODEL`、
 `RESEARCH_LLM_MAX_OUTPUT_TOKENS`、`RESEARCH_LLM_REASONING_EFFORT`），不会覆盖普通 Chat/Judge 的
 `LLM_*` 或全局 `OPENAI_*` 配置；建议单次请求超时 `GAOBAO_PROVIDER_TIMEOUT_SECONDS=120`。
+
+研究链路默认使用 `minimax-m3-flash`（`MiniMax-M3.1-Flash`，国内端点），需要单独设置
+`MINIMAX_API_KEY`；国际站须同时选择与该 Key 匹配的 `MINIMAX_BASE_URL`。旧部署若使用
+OpenAI 兼容服务，必须显式设置 `RESEARCH_LLM_PROVIDER=openai` 和相应的 `OPENAI_API_KEY`、
+`OPENAI_BASE_URL`（或 `OPENAI_API_BASE`）。独立研究服务必须同时设置
+`RESEARCH_LLM_PROVIDER`、`RESEARCH_LLM_API_KEY`、`RESEARCH_LLM_BASE_URL` 和 `RESEARCH_LLM_MODEL`；
+完整设置时不依赖 YAML 预设，也不会借用其他变量的密钥或地址。创建任务时可以暂不提供密钥，
+但自定义 provider、base URL 和 model 仍需完整配置；执行前必须提供对应密钥。
+模型 ID 必须与研究模型配置一致；历史 `openai:` 前缀仅表示兼容接口格式。
+新建受管研究任务由服务端在审批 spec 中冻结版本化 provider、端点主机与端口以及规范化端点的 SHA-256 指纹，
+不存储密钥或完整端点；审批者应核对主机、端口和指纹。claim 前检查身份，实际调用使用同一份配置快照，
+且不跟随重定向。端点不可包含用户名、密码、查询参数、片段或多个尾随斜杠。
+旧版未绑定 provider/端点的审批会在 claim 前被拒绝并保持原状态；需重新创建任务并重新审批。
+普通 Chat 保留修复前的 YAML 解析及配置优先级；随仓库提供的配置在未显式覆盖时沿用原有 DeepSeek 地址与模型，
+四空格缩进的自定义 YAML 则继续按原规则生效。切换服务时应核对地址、模型和对应的 `LLM_API_KEY`。
+研究 Worker 的独立 Python 3.11 镜像、锁文件、Host 收尾和 2026-12-03 的合成真实模型验收证据见
+[`docs/validation/minimax-final-acceptance-20261203.md`](docs/validation/minimax-final-acceptance-20261203.md)。
 
 前端另开终端运行 `cd frontend && npm ci && npm run dev`，默认地址 <http://localhost:3080>。删除或停止模型配置后即可回到无 Key 的确定性路径。`LLM_API_KEY` 不要写入 shell 历史、截图、日志或仓库。
 停止 API 和前端开发服务器分别按 Ctrl+C。

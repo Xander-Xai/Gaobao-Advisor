@@ -29,7 +29,7 @@ def _load_yaml_simple(path: str) -> dict[str, Any]:
     """
     result: dict[str, Any] = {}
     current_section: dict[str, Any] = result
-    section_stack: list[tuple[int, dict]] = [(0, result)]
+    section_stack: list[tuple[int, dict]] = [(-1, result)]
 
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -54,10 +54,37 @@ def _load_yaml_simple(path: str) -> dict[str, Any]:
                     # 子字典或列表开始
                     new_section: dict[str, Any] = {}
                     current_section[key] = new_section
-                    section_stack.append((indent + 2, new_section))
+                    section_stack.append((indent, new_section))
                 else:
                     current_section[key] = _parse_yaml_value(value)
 
+    return result
+
+
+def _load_yaml_legacy(path: str) -> dict[str, Any]:
+    """Preserve the original Chat parser, including its indentation behavior."""
+    result: dict[str, Any] = {}
+    section_stack: list[tuple[int, dict]] = [(0, result)]
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            stripped = line.rstrip()
+            if not stripped or stripped.lstrip().startswith("#"):
+                continue
+            indent = len(line) - len(line.lstrip())
+            raw = stripped.lstrip()
+            while section_stack and indent <= section_stack[-1][0] and len(section_stack) > 1:
+                section_stack.pop()
+            current_section = section_stack[-1][1]
+            if ":" in raw:
+                key, _, value = raw.partition(":")
+                key = key.strip()
+                value = value.strip()
+                if value == "" or value == "|":
+                    new_section: dict[str, Any] = {}
+                    current_section[key] = new_section
+                    section_stack.append((indent + 2, new_section))
+                else:
+                    current_section[key] = _parse_yaml_value(value)
     return result
 
 
@@ -148,24 +175,48 @@ MAX_RESEARCH_OUTPUT_TOKENS = 8192
 MIN_RESEARCH_OUTPUT_TOKENS = 512
 
 
-def load_research_llm_config(config_path: str | None = None) -> dict[str, Any]:
+def load_research_llm_config(config_path: str | None = None, *, identity_only: bool = False) -> dict[str, Any]:
     """研究链路独立模型配置。
 
     只读取 RESEARCH_LLM_* / MINIMAX_* 与 Provider 预设，不写回 OPENAI_* 或
     LLM_* 环境变量，避免覆盖普通 Chat、Judge 或其他供应商的全局配置。
-    未显式配置时回退到既有 OPENAI_* 研究变量，保持历史行为。
+    默认使用 MiniMax-M3.1-Flash；旧 OpenAI 配置必须显式选择 openai。
     """
+    research_key = os.getenv("RESEARCH_LLM_API_KEY", "").strip()
+    research_base = os.getenv("RESEARCH_LLM_BASE_URL", "").strip()
+    research_model = os.getenv("RESEARCH_LLM_MODEL", "").strip()
+    explicit_provider = os.getenv("RESEARCH_LLM_PROVIDER", "").strip().lower()
+    standalone = any((research_key, research_base, research_model))
+    if standalone and not all((research_base, research_model, explicit_provider)):
+        raise ValueError("Custom research provider, API key, base URL and model must be configured together")
+    if standalone and not research_key and not identity_only:
+        raise ValueError("Custom research provider, API key, base URL and model must be configured together")
     if config_path is None:
         config_path = os.environ.get(
             "LLM_CONFIG_PATH",
             os.path.join(os.path.dirname(__file__), "llm_providers.yaml"),
         )
     yaml_config: dict[str, Any] = {}
-    if os.path.exists(config_path):
+    if not standalone and os.path.exists(config_path):
         yaml_config = _load_yaml_simple(config_path)
 
-    provider_name = os.getenv("RESEARCH_LLM_PROVIDER", "").lower()
-    preset = yaml_config.get("providers", {}).get(provider_name, {}) if provider_name else {}
+    provider_name = explicit_provider or "minimax-m3-flash"
+    providers = yaml_config.get("providers", {})
+    if not standalone and provider_name not in providers:
+        raise ValueError(f"Unknown research LLM provider: {provider_name}")
+    preset = providers.get(provider_name, {})
+    is_minimax = provider_name.startswith("minimax")
+    is_legacy_openai = provider_name == "openai"
+    provider_key = (
+        os.getenv("MINIMAX_API_KEY", "")
+        if is_minimax
+        else (os.getenv("OPENAI_API_KEY", "") if is_legacy_openai else "")
+    )
+    provider_base = (
+        os.getenv("MINIMAX_BASE_URL", "")
+        if is_minimax
+        else ((os.getenv("OPENAI_BASE_URL") or os.getenv("OPENAI_API_BASE") or "") if is_legacy_openai else "")
+    )
 
     raw_limit = os.getenv("RESEARCH_LLM_MAX_OUTPUT_TOKENS", "").strip()
     try:
@@ -178,24 +229,33 @@ def load_research_llm_config(config_path: str | None = None) -> dict[str, Any]:
 
     return {
         "provider": provider_name,
-        "api_key": (
-            os.getenv("RESEARCH_LLM_API_KEY") or os.getenv("MINIMAX_API_KEY") or os.getenv("OPENAI_API_KEY", "")
-        ),
-        "base_url": (
-            os.getenv("RESEARCH_LLM_BASE_URL")
-            or os.getenv("MINIMAX_BASE_URL")
-            or preset.get("base_url")
-            or os.getenv("OPENAI_BASE_URL")
-            or os.getenv("OPENAI_API_BASE")
-            or ""
-        ),
-        "model": (os.getenv("RESEARCH_LLM_MODEL") or os.getenv("MINIMAX_MODEL") or preset.get("model") or ""),
+        "api_key": research_key if standalone else provider_key,
+        "base_url": research_base or provider_base or preset.get("base_url") or "",
+        "model": (research_model or (os.getenv("MINIMAX_MODEL") if is_minimax else "") or preset.get("model") or ""),
         "max_output_tokens": output_tokens,
         "reasoning_effort": os.getenv("RESEARCH_LLM_REASONING_EFFORT", "low").strip() or "low",
-        "is_minimax": provider_name.startswith("minimax")
-        or "minimax" in (os.getenv("RESEARCH_LLM_BASE_URL", "") + os.getenv("MINIMAX_BASE_URL", "")).lower(),
+        "is_minimax": is_minimax,
         "timeout": provider_timeout_seconds(),
     }
+
+
+def require_research_model(model_id: str | None = None, *, config: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Validate the configured endpoint and reject an overriding model ID."""
+    config = load_research_llm_config() if config is None else config
+    if not all(str(config.get(key) or "").strip() for key in ("api_key", "base_url", "model")):
+        raise ValueError("Research model credentials, endpoint and model must be configured")
+    if model_id is not None:
+        requested = model_id.removeprefix("openai:")
+        if not requested or requested != config["model"]:
+            raise ValueError("Requested model does not match configured research model")
+    return config
+
+
+def research_http_client(*, transport=None):
+    """Never forward provider credentials or request bodies through redirects."""
+    import httpx
+
+    return httpx.Client(follow_redirects=False, transport=transport)
 
 
 def load_llm_config(config_path: str | None = None) -> dict[str, Any]:
@@ -217,17 +277,13 @@ def load_llm_config(config_path: str | None = None) -> dict[str, Any]:
     # 加载 YAML（如果存在）
     yaml_config: dict[str, Any] = {}
     if os.path.exists(config_path):
-        yaml_config = _load_yaml_simple(config_path)
+        yaml_config = _load_yaml_legacy(config_path)
 
     providers = yaml_config.get("providers", {})
     defaults = yaml_config.get("defaults", {})
-
-    # 确定当前 provider
     provider_name = os.getenv("LLM_PROVIDER", "").lower()
     if not provider_name:
         provider_name = defaults.get("provider", "deepseek")
-
-    # 从 YAML 获取 provider 配置
     preset = providers.get(provider_name, {})
 
     # 默认值

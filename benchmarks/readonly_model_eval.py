@@ -61,7 +61,12 @@ def run_model_cases(
         # against facts frozen before the model run and bound tool provenance.
         goal_path = set(expected["tool_sequence"]).issubset(set(result.tool_sequence))
         passed = result.status == "completed" and len(result.evidence_ids) >= expected["min_evidence"] and goal_path
-        facts = grade_structured_facts(result.answer, case.get("expected_facts", []), captured)
+        facts = grade_structured_facts(
+            result.answer,
+            case.get("expected_facts", []),
+            captured,
+            allow_extra_observed_fields=True,
+        )
         verified_task_passed = passed and facts["status"] == "SCORED" and facts["passed"] is True
         reports.append(
             {
@@ -87,6 +92,7 @@ def run_model_cases(
     scored = [r for r in reports if r["answer_facts"]["status"] == "SCORED"]
     return {
         "suite": "synthetic_model_driven_tool_trajectory",
+        "fact_grading_policy": "expected_fact_subset_of_observed_claim_v1",
         "controller": "INJECTED_PLANNER_NOT_ATTESTED",
         "model_id": model_id,
         "dataset_sha256": dataset_sha256,

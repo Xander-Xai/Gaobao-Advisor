@@ -17,6 +17,10 @@ os.environ["ENABLE_OUTBOUND_FETCH"] = "false"
 os.environ["ENABLE_SYNTHETIC_AGENT_EXPERIMENT"] = "true"
 os.environ["APP_ENV"] = "development"
 os.environ["OPENAI_API_KEY"] = "fictional-test-key"
+os.environ["RESEARCH_LLM_PROVIDER"] = "openai"
+os.environ["RESEARCH_LLM_MODEL"] = "stub-model"
+os.environ["RESEARCH_LLM_API_KEY"] = "fictional-test-key"
+os.environ["RESEARCH_LLM_BASE_URL"] = "https://example.invalid/v1"
 from scripts.seed_demo_data import seed_database, DEMO_YEAR
 seed_database(db_path=home / "fictional.sqlite", reset=True)
 from server.agent.taskrun_store import SyntheticTaskRunStore, TaskRunConflict

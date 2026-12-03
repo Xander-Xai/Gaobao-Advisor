@@ -65,9 +65,11 @@ When `ADMISSIONS_RESEARCH_ENABLED=true`, the legacy standalone `admissions_deepa
 Configure ADMISSIONS_RESEARCH_ENABLED=true, ADMISSIONS_RESEARCH_DATASET_REF
 (an operator-approved identifier; not independently verified provenance),
 ADMISSIONS_RESEARCH_JOURNAL (absolute SQLite path in a worker-owned 0700
-directory), DATABASE_URL (authorized data source), OPENAI_API_KEY, and the
-existing Deep Agents and immutable local Docker image. Keep credentials
-and private data outside Git. API routes:
+directory), DATABASE_URL (authorized data source), the research model and
+immutable local Docker image. The default research preset is
+`RESEARCH_LLM_PROVIDER=minimax-m3-flash` (`MiniMax-M3.1-Flash`) with
+`MINIMAX_API_KEY`; legacy providers require an explicit provider choice. Keep
+credentials and private data outside Git. API routes:
 POST /api/v1/admin/admissions-research/runs, GET /runs/{id},
 POST /runs/{id}/approve (spec_sha256), POST /runs/{id}/cancel under the same
 prefix. Maker cannot approve their own run. Worker:
@@ -76,9 +78,33 @@ prefix. Maker cannot approve their own run. Worker:
 python -m server.agent.admissions_research_taskrun --run-id research_<id> --authorize-model-call
 ```
 
+The isolated worker image uses `Dockerfile.research-worker` and the pinned,
+hash-checked `requirements-research-worker.lock`; it is separate from the API
+image because the approved engine needs Python >= 3.11 and newer LangChain
+packages. It runs the same module, journal and approval path:
+
+```bash
+docker run --rm --env-file /private/worker.env \
+  -v /private/journal:/journal -v /var/run/docker.sock:/var/run/docker.sock \
+  gaobao-research-worker:local -m server.agent.admissions_research_taskrun \
+  --run-id research_<id> --authorize-model-call
+```
+
+Set `ADMISSIONS_RESEARCH_CATALOG_URL` to the Java Catalog origin to make the
+history dimension read the Java read-only API. The adapter rejects missing,
+oversized, paginated, synthetic, or SQL-mismatched rows; it never silently falls
+back to a second calculation.
+
 Worker checks lease before every model step and before/after SQL and sandbox
 execution. Cancellation stops future actions and publication, not an already
 in-flight provider call. Expired leases are not automatically replayed.
+When both fixed receipts exist (and the sandbox analysis is verified when
+required), the Host may finalize the deterministic `submit_research` contract
+step; the report records `host_finalized_submission`. A repeated deterministic
+delegation returns the same receipt and records `repeated_delegations` instead
+of aborting the run. Set `GAOBAO_LLM_REQUEST_LOG` to an absolute private path to
+record metadata-only model calls (model, usage, latency, status); prompts,
+completions and credentials are never written.
 The journal retains coverage, verified aggregate and hashes, not raw SQL rows
 or provider secrets. This is a private local operator workflow, not anonymous
 chat, distributed queue, hard process cancellation or production deployment.
