@@ -4,7 +4,40 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
-## 3.1.4 — 2026-12-02 (prepared; merge pending exact-head CI)
+## 3.1.5 — 2026-12-03 (candidate; release/tag pending CI)
+
+This candidate continues the v3.1.4 synthetic/demo baseline. Production remains
+**HOLD**; provider billing, independent gold and production UAT are not claimed.
+
+- **MiniMax research governance.** The default research preset is
+  `minimax-m3-flash` / `MiniMax-M3.1-Flash`; research credentials, endpoint and
+  model are resolved as one provider group. Managed approvals freeze a versioned,
+  non-secret provider/endpoint identity and reject legacy or mismatched approvals
+  before claim. Research clients disable redirects and use the approved
+  configuration snapshot.
+- **Reproducible worker.** Added an isolated Python 3.11
+  `Dockerfile.research-worker` with a pinned, hash-checked
+  `requirements-research-worker.lock` (`deepagents 0.7.44`), separate from the
+  API lock.
+- **Harness reliability.** Complete receipts can be finalized deterministically
+  by the Host when the SQL/sandbox prerequisites hold; repeated deterministic
+  delegation is idempotent. Planner action JSON has a bounded 768-token budget.
+  Optional metadata-only `GAOBAO_LLM_REQUEST_LOG` records model/usage/latency
+  without prompts or credentials.
+- **Java/Python integration.** The research history dimension can read the
+  Java Catalog admissions API through a bounded, fail-closed adapter that must
+  match authoritative SQL row-for-row. Maven verify, Java/MySQL/Redis Compose,
+  outage recovery, shared Redis limiting and Vue typecheck/tests/build passed.
+- **Evaluation.** Managed `MiniMax-M3.1-Flash` sandbox research reached
+  `VERIFIED_RESEARCH`. A frozen direct-engine suite recorded 19/24 complete
+  (19/19 provider-reachable), 6/6 partial and 6/6 no-history refusals; five
+  provider transport failures remain in the denominator with unknown usage.
+  Context input tokens fell 7.87% at equal pooled quality; staged Skills improved
+  7/8 to 8/8 at 4.8× prompt tokens. Oracle directed probe: 32/32 invalid
+  rejected and 12/12 valid accepted after `6ddfd9d`.
+- Evidence: [`docs/validation/minimax-final-acceptance-20261203.md`](docs/validation/minimax-final-acceptance-20261203.md).
+
+## 3.1.4 — 2026-12-02 (released)
 
 Final engineering freeze after the evidence and Issue audit. This is still a
 synthetic/demo source release; production acceptance remains **HOLD**. The

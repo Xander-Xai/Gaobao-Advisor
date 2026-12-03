@@ -79,7 +79,7 @@ GET /api/v1/catalog/meta
 
 验证（2026-12-02，本地）：
 
-- `mvn -f java-services/pom.xml verify`：Catalog 18 项（院校目录 4、招生历史仓储 8、控制器/错误契约 6）与 Gateway 8 项测试通过。
+- `mvn -f java-services/pom.xml verify`：Catalog 24 项（含真实 Spring 应用 HTTP snake_case wire contract）与 Gateway 8 项测试通过（2026-12-03 复跑为 BUILD SUCCESS）。
 - 真实 MySQL 8.4 + Redis 7 + Gateway：Catalog 与 Gateway readiness 均为 `UP`；经 Gateway 查询返回强类型录取记录、`total=1200`、`next_cursor` 与 `has_more`；`SCOPE_REQUIRED`、`INVALID_LIMIT`、404 均按统一信封返回。
 - `EXPLAIN`：计数查询使用覆盖索引 `ix_adm_history_scope_rank`；院校历史使用 `ix_adm_lookup`；游标分页按主键范围扫描。
 - 前端 `vitest` 130 项、`vue-tsc` 与 `vite build` 通过。
@@ -104,6 +104,21 @@ GET /api/v1/catalog/meta
 - **只读边界**：`gaobao_reader` 仅被授予五张公开读模型的 SELECT；实测五表可读，
   `UPDATE schools` 与读取会话表 `conversations` 均被拒绝，根密码不进入 Catalog。
 
+### Agent 侧真实调用（2026-12-03）
+
+受管研究的历史维度可设置 `ADMISSIONS_RESEARCH_CATALOG_URL` 指向 Java Catalog
+origin。`server/agent/catalog_research_adapter.py` 逐学校/年份调用
+`GET /api/v1/catalog/admissions`，限制响应字节数、行数和总截止时间，拒绝分页、
+越界、合成标记或与权威 SQL 投影不一致的结果；任一失败都会使研究失败，不会静默
+回退到另一套同名计算。2026-12-03 的合成研究
+`research_88338385e55ab6f71f5bcab3f8a8c244` 经该路径完成，Java 行与 SQL 证据
+逐行一致后才进入 Sandbox 和独立 Oracle。
+
+实机验证还覆盖：Java/MySQL/Redis Compose 的 SSE 透传、8 组 Java/Python 目录
+parity、只读账号 5 张 SELECT 授权、Redis 停止时 Catalog 503 与恢复 200、MySQL
+停止时 500 与恢复 200，以及两个 Gateway 副本共享 Redis 预算（20 次突发中
+5×200、15×429）。本机无法路由到 Docker user-defined network，因此直接
+container-IP 的 HA 检查未执行；上述故障与限流证据使用发布端口链路。
 **OpenAPI 边界**：`/docs`、`openapi.json` 与 `openapi.yaml` 只描述 Python FastAPI
 路由，不含任何 `/api/v1/catalog/**` 路径；Java Catalog 契约以本文档为准。
 

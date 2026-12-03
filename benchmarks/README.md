@@ -38,6 +38,24 @@ private raw receipts are intentionally not in Git.
 Do not treat the admin synthetic decision-card API as user-facing volunteer-plan
 review.
 
+The independent structured-fact Oracle probe is offline and does not call a
+provider:
+
+```bash
+python -m benchmarks.independent_oracle_probe
+python -m pytest benchmarks/test_independent_oracle_probe.py -q --no-cov
+```
+
+It is a directed adversarial regression suite, not a blind holdout. Its current
+labels and scope are documented in
+[`independent_oracle_probe.md`](independent_oracle_probe.md).
+
+Real-model Context and Skills evidence for 2026-12-03 is recorded in
+[`docs/validation/minimax-final-acceptance-20261203.md`](../docs/validation/minimax-final-acceptance-20261203.md):
+Context input tokens fell 7.87% with equal pooled quality; staged Skills
+improved one task to 8/8 but at 34,534 prompt tokens versus 7,250. Neither result
+is a production or real-admissions accuracy claim.
+
 ## Admin SQL/repository benchmark
 
 ```bash

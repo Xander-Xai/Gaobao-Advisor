@@ -3,7 +3,7 @@
 Default: dry-run with NO API calls. --scripted-smoke uses a fake OpenAI-compatible
 controller and is NOT evidence of real LLM token savings or quality. Paid model
 A/B requires --execute --permit-external-model --confirm-provider-charges,
-a private OPENAI_API_KEY, an explicit model ID and a nonproduction environment.
+a configured research provider, an explicit matching model ID and a nonproduction environment.
 
 Examples:
   python -m benchmarks.context_ab_eval --model YOUR_MODEL_ID
@@ -31,7 +31,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from benchmarks.decision_card_business_eval import ProviderBudget, frozen_cases, run_cases
-from config.loader import load_research_llm_config, provider_timeout_seconds
+from config.loader import provider_timeout_seconds, require_research_model, research_http_client
 from server.agent.context_ablation import ContextABPlanner
 from server.agent.decision_card_model_planner import DecisionCardModelPlanner, prompt_for_variant
 
@@ -99,14 +99,15 @@ def run_arm(
     if real_model:
         if not 1 <= max_provider_calls <= 64:
             raise ValueError("Context arm call cap must be between 1 and 64")
+        research = require_research_model(model_id)
         from openai import OpenAI
 
-        research = load_research_llm_config()
         delegate = OpenAI(
             api_key=research["api_key"],
             base_url=research["base_url"] or None,
             timeout=provider_timeout_seconds(),
             max_retries=0,
+            http_client=research_http_client(),
         ).chat.completions
     else:
         delegate = _FakeCompletions()
@@ -549,7 +550,6 @@ def main(argv: list[str] | None = None) -> int:
             and args.confirm_provider_charges
             and isinstance(args.model, str)
             and _MODEL_RE.fullmatch(args.model)
-            and load_research_llm_config()["api_key"]
             and os.environ.get("APP_ENV", "development").lower() != "production"
         ):
             parser.error(
@@ -557,6 +557,10 @@ def main(argv: list[str] | None = None) -> int:
             )
         if args.scripted_smoke:
             parser.error("Cannot mix scripted smoke with paid execution")
+        try:
+            require_research_model(args.model)
+        except ValueError as exc:
+            parser.error(str(exc))
     elif args.permit_external_model or args.confirm_provider_charges:
         parser.error("Model permission and charge confirmation are invalid without --execute")
     if args.internal_arm is not None:
