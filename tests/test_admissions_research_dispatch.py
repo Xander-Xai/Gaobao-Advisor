@@ -76,3 +76,40 @@ def test_expiry_persists_and_never_requeues(tmp_path, monkeypatch):
         state = db.execute("SELECT state FROM authorized_research_runs WHERE id=?", (item["run_id"],)).fetchone()
         assert state["state"] == "EXPIRED"
     assert journal.approved_candidates(spec["dataset_ref"], spec["model_id"], spec["image_id"]) == []
+
+
+def test_dispatch_skips_older_mismatched_endpoint(tmp_path, monkeypatch):
+    tmp_path.chmod(0o700)
+    journal = taskrun.ResearchJournal(tmp_path / "research.db")
+    spec = {
+        "scope": {
+            "school_ids": [101, 102],
+            "major_id": 42,
+            "province": "广东",
+            "subject_type": "物理",
+            "batch": "本科",
+            "year_from": 2022,
+            "year_to": 2024,
+        },
+        "dataset_ref": "approved-data",
+        "model_id": "openai:approved-model",
+        "image_id": "sha256:" + "a" * 64,
+        "approval_ref": "review-001",
+    }
+    monkeypatch.setenv("MINIMAX_BASE_URL", "https://first.invalid/v1")
+    older = journal.create("owner", "request-older", spec)
+    monkeypatch.setenv("MINIMAX_BASE_URL", "https://second.invalid/v1")
+    current = journal.create("owner", "request-current", spec)
+    for item in (older, current):
+        journal.approve(item["run_id"], "admin", item["spec_sha256"])
+    report = dispatch(
+        journal,
+        spec["dataset_ref"],
+        spec["model_id"],
+        spec["image_id"],
+        None,
+        max_tasks=1,
+        execute=lambda store, run_id, *_: {"status": "SUCCEEDED"},
+    )
+    assert report["results"] == [{"run_id": current["run_id"], "status": "SUCCEEDED"}]
+    assert journal.get(older["run_id"], "owner")["status"] == "APPROVED"

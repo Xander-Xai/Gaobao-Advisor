@@ -22,7 +22,13 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from config.loader import load_research_llm_config, provider_timeout_seconds
+from config.loader import (
+    load_research_llm_config,
+    provider_timeout_seconds,
+    require_research_model,
+    research_http_client,
+)
+from server.llm_request_log import model_callbacks
 from server.llm_usage import observe_llm_usage, provider_label
 
 logger = logging.getLogger(__name__)
@@ -178,7 +184,7 @@ def build_research_subgraph(name: str, collect: Callable[[str], str]):
     return graph.compile()
 
 
-def build_deep_agent(model_id: str, tools: list, subagents: list, *, lease_guard=None):
+def build_deep_agent(model_id: str, tools: list, subagents: list, *, lease_guard=None, research_config=None):
     """Optional SDK construction. Restrict default tools but keep task/todos."""
     from deepagents import (
         GeneralPurposeSubagentProfile,
@@ -200,15 +206,18 @@ def build_deep_agent(model_id: str, tools: list, subagents: list, *, lease_guard
         ),
     )
     backend = StateBackend()
-    research = load_research_llm_config()
+    research = require_research_model(model_id, config=research_config)
     model = ChatOpenAI(
-        model=model_id.removeprefix("openai:") or research["model"],
+        model=research["model"],
         api_key=research["api_key"],
         base_url=research["base_url"] or None,
         temperature=0,
         max_tokens=research["max_output_tokens"],
         timeout=provider_timeout_seconds(),
         max_retries=0,
+        http_client=research_http_client(),
+        http_socket_options=(),
+        callbacks=model_callbacks(provider_label(research["base_url"]), research["model"]),
         **({"extra_body": {"reasoning_effort": research["reasoning_effort"]}} if research["is_minimax"] else {}),
     )
 
@@ -246,6 +255,7 @@ def run_admissions_research(
     agent_factory: Callable = build_deep_agent,
     analysis_image_id: str | None = None,
     lease_guard: Callable[[], None] | None = None,
+    research_config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Private operator entrypoint. Only validated SQL evidence may be returned."""
     if authorized is not True or model_authorized is not True:
@@ -262,22 +272,50 @@ def run_admissions_research(
     analysis_attempts = 0
     analysis_running = False
     analysis_attempt_log: list[dict[str, Any]] = []
+    repeated_delegations = 0
     if analysis_image_id is not None and not re.fullmatch(r"sha256:[0-9a-f]{64}", analysis_image_id):
         raise ValueError("Invalid immutable sandbox image")
     kinds = ("admission-history", "enrollment-plans")
+    catalog_url = os.environ.get("ADMISSIONS_RESEARCH_CATALOG_URL")
 
     def guard() -> None:
         if lease_guard is not None:
             lease_guard()
 
     def collect(kind: str) -> str:
+        nonlocal repeated_delegations
         guard()
         with lock:
-            if kind not in kinds or kind in attempted or submitted:
-                raise ValueError("Unapproved or repeated research delegation")
+            if kind not in kinds or submitted:
+                raise ValueError("Unapproved research delegation")
+            if kind in attempted:
+                if kind not in receipts:
+                    raise ValueError("Research delegation is already in progress")
+                repeated_delegations += 1
+                rows = snapshots[kind]
+                coverage = _coverage(rows, scope, kind)
+                return _canonical(
+                    {
+                        "kind": kind,
+                        "receipt": receipts[kind],
+                        "row_count": len(rows),
+                        "missing_count": len(coverage["missing"]),
+                        "ambiguous_count": len(coverage["ambiguous"]),
+                        "incomplete_count": len(coverage["incomplete"]),
+                        "reused": True,
+                    }
+                )
             attempted.add(kind)
         with session_factory() as session:
-            rows = read_research_rows(session, scope, kind)
+            if kind == "admission-history" and catalog_url is not None:
+                import httpx
+
+                from server.agent.catalog_research_adapter import verified_catalog_history
+
+                with httpx.Client(trust_env=False) as client:
+                    rows = verified_catalog_history(session, client, catalog_url, scope, lease_guard=guard)
+            else:
+                rows = read_research_rows(session, scope, kind)
         guard()
         coverage = _coverage(rows, scope, kind)
         ref = _digest({"task": task_id, "scope": asdict(scope), "kind": kind, "rows": rows})
@@ -423,7 +461,7 @@ def run_admissions_research(
         tools = [submit_research] if analysis_image_id is None else [submit_research, analyze_history]
         guard()
         agent = (
-            build_deep_agent(model_id, tools, subagents, lease_guard=lease_guard)
+            build_deep_agent(model_id, tools, subagents, lease_guard=lease_guard, research_config=research_config)
             if agent_factory is build_deep_agent
             else agent_factory(model_id, tools, subagents)
         )
@@ -434,6 +472,8 @@ def run_admissions_research(
         else:
             file_data = {"content": [_SKILL]}
         invoke_started = time.monotonic()
+        usage_log = os.getenv("GAOBAO_LLM_REQUEST_LOG", "").strip()
+        usage_offset = os.path.getsize(usage_log) if usage_log and os.path.exists(usage_log) else 0
         outcome = agent.invoke(
             {
                 "messages": [
@@ -477,8 +517,28 @@ def run_admissions_research(
             )
             else None
         )
+        if report["provider_usage"] is None and usage_log:
+            try:
+                with open(usage_log, encoding="utf-8") as handle:
+                    handle.seek(usage_offset)
+                    rows = [json.loads(line) for line in handle if line.strip()]
+                totals = {"input_tokens": 0, "output_tokens": 0}
+                complete = bool(rows)
+                for row in rows:
+                    count = row.get("usage") if isinstance(row, dict) else None
+                    for key in totals:
+                        value = count.get(key) if isinstance(count, dict) else None
+                        if type(value) is not int or value < 0:
+                            complete = False
+                        else:
+                            totals[key] += value
+                if complete:
+                    report["provider_usage"] = totals
+                    report["usage_source"] = "metadata_callback"
+            except (OSError, ValueError):
+                pass
         if agent_factory is build_deep_agent:
-            research_cfg = load_research_llm_config()
+            research_cfg = research_config or load_research_llm_config()
             observe_llm_usage(
                 model=model_id.removeprefix("openai:"),
                 provider=provider_label(research_cfg.get("base_url")),
@@ -487,6 +547,19 @@ def run_admissions_research(
                 latency_seconds=time.monotonic() - invoke_started,
                 calls=max(1, len(usage)),
             )
+        host_finalized = False
+        if not submitted and set(receipts) == set(kinds):
+            # The two fixed SQL subgraphs and the independent sandbox oracle
+            # have already produced every required receipt. Final submission
+            # is a deterministic contract step, not an extra model judgment.
+            if analysis_image_id is None or (
+                analysis_receipt is not None and analysis_receipt.get("status") == "VERIFIED_DESCRIPTIVE_ANALYSIS"
+            ):
+                with lock:
+                    if not submitted:
+                        submitted = True
+                        host_finalized = True
+        report["host_finalized_submission"] = host_finalized
         if not submitted:
             report["error"] = "unverified_finish"
             return report
@@ -517,6 +590,7 @@ def run_admissions_research(
     finally:
         report["delegated_dimensions"] = sorted(snapshots)
         report["sandbox_attempts"] = analysis_attempt_log
+        report["repeated_delegations"] = repeated_delegations
     return report
 
 
@@ -596,8 +670,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("Managed research requires an approved journal run; use admissions_research_taskrun or dispatch")
     if args.report_out is not None and (args.report_out.exists() or args.report_out.resolve() == args.out.resolve()):
         parser.error("Report output must be a new, separate path")
-    if not os.getenv("DATABASE_URL") or not os.getenv("OPENAI_API_KEY"):
+    if not os.getenv("DATABASE_URL"):
         parser.error("Explicit authorized database and model credentials required")
+    try:
+        require_research_model(args.model)
+    except ValueError as exc:
+        parser.error(str(exc))
     scope = ResearchScope(
         tuple(args.school_ids),
         args.major_id,

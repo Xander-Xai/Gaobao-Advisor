@@ -21,6 +21,10 @@ os.environ["ENABLE_OUTBOUND_FETCH"] = "false"
 os.environ["ENABLE_SYNTHETIC_AGENT_EXPERIMENT"] = "true"
 os.environ["APP_ENV"] = "development"
 os.environ["OPENAI_API_KEY"] = "fake-test-credential-" + "x" * 24
+os.environ["RESEARCH_LLM_PROVIDER"] = "fake"
+os.environ["RESEARCH_LLM_API_KEY"] = "fictional-test-key"
+os.environ["RESEARCH_LLM_BASE_URL"] = "https://example.invalid/v1"
+os.environ["RESEARCH_LLM_MODEL"] = "test-fixture"
 
 from scripts.seed_demo_data import DEMO_SCHOOLS, DEMO_MAJORS, DEMO_YEAR, seed_database
 from server.agent.synthetic_decision_card import build_synthetic_decision_card

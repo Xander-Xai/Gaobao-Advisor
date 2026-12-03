@@ -22,6 +22,10 @@ os.environ["ENABLE_OUTBOUND_FETCH"] = "false"
 os.environ["ENABLE_SYNTHETIC_AGENT_EXPERIMENT"] = "true"
 os.environ["APP_ENV"] = "development"
 os.environ["OPENAI_API_KEY"] = "mock-only-not-a-provider-secret"
+os.environ["RESEARCH_LLM_PROVIDER"] = "fake"
+os.environ["RESEARCH_LLM_API_KEY"] = "fictional-test-key"
+os.environ["RESEARCH_LLM_BASE_URL"] = "https://example.invalid/v1"
+os.environ["RESEARCH_LLM_MODEL"] = "fictional-test"
 
 from scripts.seed_demo_data import DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR, seed_database
 seed_database(db_path=root / "synthetic.sqlite", reset=True)

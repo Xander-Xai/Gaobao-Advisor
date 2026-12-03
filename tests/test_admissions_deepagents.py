@@ -57,7 +57,7 @@ def sessions():
     engine.dispose()
 
 
-def controller(*, submit=True, mutate=None):
+def controller(*, submit=True, mutate=None, delegate_count=2, repeat=False):
     def factory(model_id, tools, subagents):
         assert model_id == "openai:test-model"
         assert len(tools) == 1 and tools[0].__name__ == "submit_research"
@@ -67,7 +67,7 @@ def controller(*, submit=True, mutate=None):
             def invoke(self, state, **kwargs):
                 assert "广东" not in json.dumps(state, ensure_ascii=False)
                 received = {}
-                for a in subagents:
+                for a in subagents[:delegate_count]:
                     outcome = a["runnable"].invoke({"messages": [{"role": "user", "content": "research"}]})
                     value = json.loads(outcome["messages"][-1].content)
                     assert set(value) == {
@@ -80,6 +80,9 @@ def controller(*, submit=True, mutate=None):
                     }
                     assert "12345" not in json.dumps(value)
                     received[a["name"]] = value["receipt"]
+                if repeat:
+                    outcome = subagents[0]["runnable"].invoke({"messages": [{"role": "user", "content": "research"}]})
+                    assert json.loads(outcome["messages"][-1].content)["reused"] is True
                 if submit:
                     tools[0](received["admission-history"], received["enrollment-plans"])
                 if mutate:
@@ -112,10 +115,25 @@ def test_two_real_sql_subgraphs_and_verified_host_report(sessions):
         assert {r["school_id"] for r in records} == {1, 2}
 
 
-def test_no_submitted_receipt_cannot_publish(sessions):
+def test_host_finalizes_complete_receipts_when_model_omits_submit(sessions):
     receipt = run(sessions, controller(submit=False))
+    assert receipt["status"] == "VERIFIED_RESEARCH"
+    assert receipt["host_finalized_submission"] is True
+    assert receipt["evidence"]
+
+
+def test_missing_delegation_receipt_cannot_publish(sessions):
+    receipt = run(sessions, controller(submit=False, delegate_count=1))
     assert receipt["status"] == "BLOCKED"
+    assert receipt["error"] == "unverified_finish"
     assert "evidence" not in receipt
+
+
+def test_repeated_delegation_is_idempotent_not_fatal(sessions):
+    receipt = run(sessions, controller(repeat=True))
+    assert receipt["status"] == "VERIFIED_RESEARCH"
+    assert receipt["repeated_delegations"] == 1
+    assert receipt["receipt_ids"] == receipt["receipt_ids"]
 
 
 def test_source_change_after_delegation_blocks(sessions):
@@ -182,6 +200,10 @@ def test_actual_sdk_builds_specialized_delegation_graph(monkeypatch):
     pytest.importorskip("deepagents")
     pytest.importorskip("langchain_openai")
     monkeypatch.setenv("OPENAI_API_KEY", "sdk-construction-test-only")
+    monkeypatch.setenv("RESEARCH_LLM_PROVIDER", "openai")
+    monkeypatch.setenv("RESEARCH_LLM_MODEL", "research-sdk-no-call")
+    monkeypatch.setenv("RESEARCH_LLM_API_KEY", "synthetic-sdk-test")
+    monkeypatch.setenv("RESEARCH_LLM_BASE_URL", "https://example.invalid/v1")
 
     def submit_research(history_receipt: str, plans_receipt: str) -> str:
         """Submit research receipts."""
@@ -211,6 +233,10 @@ def test_actual_sdk_task_and_todos_with_scripted_model(sessions, monkeypatch):
     from langchain_openai import ChatOpenAI
 
     monkeypatch.setenv("OPENAI_API_KEY", "sdk-dispatch-test-only")
+    monkeypatch.setenv("RESEARCH_LLM_PROVIDER", "openai")
+    monkeypatch.setenv("RESEARCH_LLM_MODEL", "research-sdk-dispatch-no-call")
+    monkeypatch.setenv("RESEARCH_LLM_API_KEY", "synthetic-sdk-test")
+    monkeypatch.setenv("RESEARCH_LLM_BASE_URL", "https://example.invalid/v1")
     requested = []
 
     def generate(self, messages, stop=None, run_manager=None, **kwargs):
@@ -354,7 +380,7 @@ def test_private_report_preserves_partial_and_blocks_unsubmitted(sessions):
     assert "VERIFIED_PARTIAL_RESEARCH" in rendered
     assert '"missing":[[2,2024]]' in rendered
     with pytest.raises(ValueError, match="verified"):
-        research.render_verified_research(run(sessions, controller(submit=False)))
+        research.render_verified_research(run(sessions, controller(submit=False, delegate_count=1)))
 
 
 def test_managed_research_rejects_direct_cli_before_io(monkeypatch, tmp_path):
