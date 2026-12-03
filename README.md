@@ -217,7 +217,7 @@ OpenAI 兼容服务，必须显式设置 `RESEARCH_LLM_PROVIDER=openai` 和相�
 旧版未绑定 provider/端点的审批会在 claim 前被拒绝并保持原状态；需重新创建任务并重新审批。
 普通 Chat 保留修复前的 YAML 解析及配置优先级；随仓库提供的配置在未显式覆盖时沿用原有 DeepSeek 地址与模型，
 四空格缩进的自定义 YAML 则继续按原规则生效。切换服务时应核对地址、模型和对应的 `LLM_API_KEY`。
-研究 Worker 的独立 Python 3.11 镜像、锁文件、Host 收尾和 2026-12-03 的合成真实模型验收证据见
+v3.1.5 的独立 Python 3.11 研究 Worker 镜像、锁文件、Host 收尾和 2026-12-03 合成真实模型验收证据见
 [`docs/validation/minimax-final-acceptance-20261203.md`](docs/validation/minimax-final-acceptance-20261203.md)。
 
 前端另开终端运行 `cd frontend && npm ci && npm run dev`，默认地址 <http://localhost:3080>。删除或停止模型配置后即可回到无 Key 的确定性路径。`LLM_API_KEY` 不要写入 shell 历史、截图、日志或仓库。
