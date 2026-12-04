@@ -18,10 +18,12 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
-## Research-default governance (2026-12-04, local worktree)
+## Research-default governance (2026-12-04)
 
-`IMPLEMENTED` / `INTEGRATED` on branch `governance/research-default-20261204`,
-based on `origin/master`. This change is **not merged** and is not a release.
+`MERGED` as PR #250 (squash commit `1aa7b17`) into `master`; the branch
+`governance/research-default-20261204` was based on `origin/master`. This is an
+integration, **not a production release**: real-model/real-data acceptance
+remains `BLOCKED` and production remains **HOLD**.
 The Chat complex-research capability is now default-on in a standard configured
 runtime: `ADMISSIONS_RESEARCH_ENABLED` and
 `ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED` default to `true`, with
@@ -32,7 +34,7 @@ industrial profile still requires `ADMISSIONS_RESEARCH_ENABLED=false` at startup
 
 - `VERIFIED` for the deterministic contract scope only:
   `python3 -m pytest tests/test_research_default_governance.py tests/test_chat_research_runs.py -q --no-cov --override-ini addopts=''`
-  → **26 passed** (18 new governance tests plus 8 chat-research-run tests).
+  → **29 passed** (21 governance tests plus 8 chat-research-run tests).
   These cover the capability gate, the seven-path classifier, low-risk
   auto-authorization and same-transaction audit rows, the in-process supervisor,
   session ownership and idempotency. They do not call a real model.
