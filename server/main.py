@@ -85,7 +85,13 @@ async def lifespan(app: FastAPI):
     else:
         _logger.warning("RAG not ready: %s", rag_service.status())
 
-    yield
+    from server.agent import research_supervisor
+
+    await research_supervisor.start()
+    try:
+        yield
+    finally:
+        await research_supervisor.stop()
 
 
 app = FastAPI(

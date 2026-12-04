@@ -79,17 +79,19 @@ class NewChatResearch(BaseModel):
 
 
 def _enabled() -> bool:
-    return (
-        os.getenv("APP_ENV", "development").strip().lower() != "production"
-        and os.getenv("GAOBAO_RUNTIME_PROFILE", "").strip().lower() != "industrial"
-        and os.getenv("ADMISSIONS_RESEARCH_ENABLED", "").strip().lower() == "true"
-        and os.getenv("ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED", "").strip().lower() == "true"
-    )
+    from server.agent.research_capability import research_gate
+
+    return research_gate().enabled
 
 
 def _journal():
-    if not _enabled():
-        raise HTTPException(status_code=404, detail="Resource not found")
+    from server.agent.research_capability import research_gate
+
+    capability = research_gate()
+    if not capability.enabled:
+        raise HTTPException(
+            status_code=404, detail={"message": "Research capability unavailable", "reasons": capability.reasons}
+        )
     if any(
         not os.getenv(name, "").strip()
         for name in (
@@ -145,7 +147,12 @@ def create_chat_research(request: NewChatResearch, authorization: str | None = H
         "image_id": os.environ["ADMISSIONS_RESEARCH_IMAGE_ID"],
         "approval_ref": os.environ["ADMISSIONS_RESEARCH_APPROVAL_REF"],
     }
-    return _translate(lambda: journal.create(_owner(request.session_id), request.idempotency_key, spec))
+    from server.agent.research_authorization import evaluate_auto_authorization
+
+    decision = evaluate_auto_authorization(spec, owner=_owner(request.session_id))
+    return _translate(
+        lambda: journal.create(_owner(request.session_id), request.idempotency_key, spec, decision=decision)
+    )
 
 
 @router.get("/options")
@@ -164,10 +171,28 @@ def chat_research_options(
         schools = schools.filter(School.name.ilike(f"%{school_query.strip()}%"))
     if major_query.strip():
         majors = majors.filter(Major.name.ilike(f"%{major_query.strip()}%"))
+    from server.agent.research_capability import research_execution_readiness, research_gate
+
     return {
         "schools": [{"id": row.id, "name": row.name} for row in schools.order_by(School.name, School.id).limit(50)],
         "majors": [{"id": row.id, "name": row.name} for row in majors.order_by(Major.name, Major.id).limit(50)],
+        "capability": {
+            "enabled": research_gate().enabled,
+            "execution_ready": research_execution_readiness().enabled,
+            "reasons": list(research_gate().reasons),
+        },
     }
+
+
+@router.get("/capability")
+def chat_research_capability(session_id: str | None = None, authorization: str | None = Header(None)):
+    from server.agent.research_capability import research_execution_readiness, research_gate
+
+    if session_id is not None:
+        require_session_auth(session_id, authorization)
+    gate, ready = research_gate(), research_execution_readiness()
+    reasons = list(ready.reasons) if session_id is not None else []
+    return {"enabled": gate.enabled, "execution_ready": ready.enabled, "reasons": reasons}
 
 
 @router.get("/{run_id}")
@@ -175,6 +200,13 @@ def get_chat_research(run_id: str, session_id: str, authorization: str | None = 
     require_session_auth(session_id, authorization)
     journal = _journal()
     return _translate(lambda: journal.get(run_id, _owner(session_id)))
+
+
+@router.get("/{run_id}/authorization-audit")
+def get_chat_research_audit(run_id: str, session_id: str, authorization: str | None = Header(None)):
+    require_session_auth(session_id, authorization)
+    journal = _journal()
+    return _translate(lambda: journal.authorization_audit(run_id, _owner(session_id)))
 
 
 @router.post("/{run_id}/cancel")

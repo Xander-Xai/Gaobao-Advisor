@@ -20,16 +20,26 @@ operator and independently reviewed before use.
 2. Public browsing of school, major, historical admissions and plan data exposed
    by the read-only catalog and Python data API.
 3. Administrator operations for data-quality review and asynchronous jobs.
-4. A narrowly routed, structured complex-research request in explicitly enabled
-   non-production profiles. Chat detects a supported request pattern and links
-   to a form; the user supplies scope, an authenticated session owns the run,
-   and an independent operator approves an immutable request before a dedicated
-   worker can invoke Deep Agents. The report is private and contains validated
-   aggregates, not generated admission probabilities.
+4. A narrowly routed, structured complex-research request that is available by
+   default in a runtime with the required configuration. Chat classifies each
+   request into one of seven paths and links to a form only for the dynamic
+   research path; the user supplies scope, an authenticated session owns the
+   run, and a deterministic server-side policy auto-authorizes only low-risk
+   scopes while all other scopes require independent operator approval of the
+   immutable request. An in-process supervisor or operator worker invokes Deep
+   Agents on approved runs only. The report is private, records its authorized
+   dataset reference, and contains validated aggregates, not generated
+   admission probabilities.
 
-The research request route is off by default and unavailable in production and
-industrial profiles. Submitting a request does not itself call a model or start
-a sandbox. Ordinary consultation remains separate from research execution.
+The research request route is on by default in a standard configured runtime;
+a missing data reference, journal, model, pinned sandbox image, approval policy
+or model credential is reported as an explicit reason and never yields a
+fabricated result. The emergency kill switch disables new requests and
+execution immediately. The industrial profile requires
+`ADMISSIONS_RESEARCH_ENABLED=false` and fails startup otherwise; production
+remains unvalidated and on HOLD. Submitting a request does not itself call a
+model or start a sandbox. Ordinary consultation remains separate from research
+execution.
 
 ## Runtime architecture
 
@@ -42,11 +52,14 @@ a sandbox. Ordinary consultation remains separate from research execution.
   deterministic fallbacks remain authoritative.
 - MySQL stores application and admissions data; Redis supports rate limiting
   and the quality-job delivery path; a separate worker processes quality jobs.
-- Complex research uses one private TaskRun journal, independent approval,
-  one authorized Worker path, Deep Agents, fixed data tools, a restricted
-  analysis sandbox where needed, independent evidence checks and a private
-  report. It is not a distributed graph-resume or exactly-once side-effect
-  contract.
+- Complex research uses a seven-path request classifier, a capability gate with
+  explicit prerequisite reasons, one private TaskRun journal, deterministic
+  server-side low-risk auto-authorization with same-transaction audit rows,
+  independent human approval for higher-risk scopes, a bounded in-process
+  supervisor and operator worker/dispatcher on the single approved execution
+  path, Deep Agents, fixed data tools, a restricted analysis sandbox where
+  needed, independent evidence checks and a private report. It is not a
+  distributed graph-resume or exactly-once side-effect contract.
 
 The authoritative details are in [`docs/architecture/README.md`](docs/architecture/README.md)
 and [`docs/admissions-research-taskrun.md`](docs/admissions-research-taskrun.md).
@@ -87,4 +100,10 @@ See [`DATA_LICENSE.md`](DATA_LICENSE.md), [`PRIVACY.md`](PRIVACY.md) and
 The application version is `server.__version__` in `server/__init__.py` and is
 checked against `pyproject.toml` and generated OpenAPI metadata. Public API
 details are generated in `openapi.yaml` and `openapi.json`; update them through
-the repository's existing generation check when API behavior changes.
+the repository's existing generation check when API behavior changes. Research
+authorization decisions are exposed by
+`GET /api/v1/chat/research-runs/{run_id}/authorization-audit`; capability state
+is included in `/options.capability` and SSE `research_intent.reasons`. The
+dedicated `GET /api/v1/chat/research-runs/capability` endpoint is a verified
+contract: anonymous callers receive only the enabled/ready booleans, and an
+authenticated session additionally receives the explicit prerequisite reasons.

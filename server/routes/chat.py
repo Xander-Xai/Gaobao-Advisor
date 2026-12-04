@@ -3,7 +3,6 @@
 import asyncio
 import json
 import logging
-import os
 import re
 import secrets
 
@@ -113,22 +112,9 @@ def requires_managed_admissions_research(message: str) -> bool:
 
 
 def _managed_research_request_enabled() -> bool:
-    return (
-        os.getenv("APP_ENV", "development").strip().lower() != "production"
-        and os.getenv("GAOBAO_RUNTIME_PROFILE", "").strip().lower() != "industrial"
-        and os.getenv("ADMISSIONS_RESEARCH_ENABLED", "").strip().lower() == "true"
-        and os.getenv("ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED", "").strip().lower() == "true"
-        and all(
-            os.getenv(name, "").strip()
-            for name in (
-                "ADMISSIONS_RESEARCH_DATASET_REF",
-                "ADMISSIONS_RESEARCH_JOURNAL",
-                "ADMISSIONS_RESEARCH_MODEL_ID",
-                "ADMISSIONS_RESEARCH_IMAGE_ID",
-                "ADMISSIONS_RESEARCH_APPROVAL_REF",
-            )
-        )
-    )
+    from server.agent.research_capability import research_gate
+
+    return research_gate().enabled
 
 
 def _unsupported_numbers(state: dict, candidate: str) -> bool:
@@ -455,7 +441,9 @@ async def _sse_generator(
     if query_state:
         initial_state["_query_state"] = query_state
 
-    research_intent = not industrial_enabled() and requires_managed_admissions_research(message)
+    from server.agent.research_routing import DYNAMIC_RESEARCH, classify_request
+
+    research_intent = classify_request(message).path == DYNAMIC_RESEARCH
     try:
         if research_intent:
             # Reuse the existing security gate, then go directly to the
@@ -486,7 +474,11 @@ async def _sse_generator(
         return
 
     if research_intent:
-        enabled = _managed_research_request_enabled()
+        from server.agent.research_capability import research_gate
+
+        capability = research_gate()
+        enabled = capability.enabled
+        unavailable = "；".join(capability.reasons) or "能力未就绪"
         result = dict(result)
         result.update(
             {
@@ -496,7 +488,7 @@ async def _sse_generator(
                     "该流程不会生成录取概率。"
                     if enabled
                     else "这类多院校或多条件请求需要结构化招生研究和独立证据核验，"
-                    "但当前环境未启用该功能，因此不会生成未经核验的志愿建议。"
+                    "但当前环境未启用该功能（" + unavailable + "），因此不会生成未经核验的志愿建议。"
                     "请改为询问一个范围明确、可核验的事实问题。"
                 ),
                 "template_reply": "",
@@ -587,7 +579,7 @@ async def _sse_generator(
         return
 
     if final.get("research_request_intent"):
-        yield f"data: {json.dumps({'type': 'research_intent', 'enabled': final['research_request_enabled']})}\n\n"
+        yield f"data: {json.dumps({'type': 'research_intent', 'enabled': final['research_request_enabled'], 'reasons': [] if final['research_request_enabled'] else list(research_gate().reasons)})}\n\n"
 
     if quality_degraded:
         degraded = True

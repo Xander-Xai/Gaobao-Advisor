@@ -28,7 +28,7 @@ legacy surfaces, deployment profiles and dependency direction are summarised in
 
 **目标边界（非已上线）**：简单咨询 → 确定性业务图；复杂研究 → 经批准的 Deep Agents 执行 → 只读 SQL/分析沙箱 → 独立证据核验 → 报告。Deep Agents 的 InMemorySaver 不等于持久图恢复；受控研究 journal 持久化任务生命周期、身份/审批和执行回执，过期任务不自动重放，不建立平行生产队列。原生 Harness、合成实验、旧 benchmark 保留用于对照或回归，不为每条路径重复增设功能。
 
-**Chat 请求接入（ADR-010）**：`POST /api/v1/chat` 用窄范围、确定性的短语规则识别部分明确的多院校/多约束请求；命中后保留安全扫描、绕过咨询图与 SQL/RAG 查询，并跳过自由文本模型生成和付费 Judge 调用，改为结构化研究入口提示。Chat 页面提供显式研究表单，`POST /api/v1/chat/research-runs` 以当前 session capability 建立同一私有 TaskRun。检测不抽取院校/专业范围、不自动创建 TaskRun、不授权付费调用；简单事实查询仍走确定性业务图。严格需要独立运营审批和现有 Worker。请求功能默认关闭，production/industrial profile 不开放。SSE 是 TaskRun journal 状态的流式投影，不表示未记录的百分比或模型内部步骤。生产及真实数据验收仍未完成。
+**Chat 请求接入（ADR-010，2026-12-04 更新）**：`POST /api/v1/chat` 通过 `server/agent/research_routing.py` 的七路径策略（`SQL_FACT` / `POLICY_RAG` / `PERSONALIZED_GRAPH` / `DETERMINISTIC_STAT` / `DYNAMIC_RESEARCH` / `CLARIFY` / `REFUSE`）选择唯一权威路径；只有 `DYNAMIC_RESEARCH` 进入研究入口，RAG 无证据时走 `REFUSE` 而不升级为研究。命中后保留安全扫描、绕过咨询图与 SQL/RAG 查询，并跳过自由文本模型生成和付费 Judge 调用，改为结构化研究入口提示。`server/agent/research_capability.py` 在请求时给出可用性和显式缺失原因；在完成授权数据/模型/固定 Sandbox 镜像/审批策略配置的标准运行时默认开放，industrial profile 启动时要求主开关为 `false`。Chat 页面提供显式研究表单，`POST /api/v1/chat/research-runs` 以当前 session capability 建立同一私有 TaskRun；`research_authorization.py` 对低风险范围确定性自动授权并在同一事务写审计，高风险保持独立运营审批。检测不抽取院校/专业范围、不自动创建 TaskRun、不授权付费调用；简单事实查询仍走确定性业务图。进程内 Supervisor 只消费已批准任务。SSE 是 TaskRun journal 状态的流式投影，不表示未记录的百分比或模型内部步骤。生产及真实数据验收仍未完成。
 
 **架构裁剪门禁**：先确认默认路由、operator 入口、实验入口的调用关系和兼容合同；再做等价状态/失败回归和简单基线对比。没有证据不删除安全检查，不自动开启模型、沙箱、真实数据或付费调用。未完成架构裁剪前暂停新增技术栈和能力缺口扩展。
 
@@ -45,12 +45,16 @@ The integrated research lifecycle entered master in #192/#193/#194; #196 subsequ
 | `server/agent/admissions_deepagents.py` | Shared Deep Agents research engine with InMemorySaver | Sole complex-research engine; standalone CLI is disabled when managed research is enabled. Process restart is not graph-resume support. |
 | `server/agent/admissions_analysis_sandbox.py` / `sandbox_runtime.py` | Restricted admissions analysis / synthetic security fixtures | Use deterministic SQL/functions first; no arbitrary shell from public chat. |
 | `server/routes/admissions_research_runs.py` → `admissions_research_taskrun.py` | Operator-only API, private SQLite journal, exact-spec approval and CAS state transitions | Single managed research lifecycle; no HTTP model execution. |
-| `server/routes/chat_research_runs.py` | Explicit session-owned request/status/cancel/report surface backed by the same journal | Non-production opt-in; creates PENDING_APPROVAL and never starts a model. |
+| `server/routes/chat_research_runs.py` | Explicit session-owned request/status/cancel/report surface backed by the same journal | Default-on when configured; exposes the `authorization-audit` contract and capability state via `/options`, and never starts a model directly. |
+| `server/agent/research_routing.py` | Seven-path deterministic request classifier for public chat | One authoritative path; RAG failure is `REFUSE`, never dynamic research. |
+| `server/agent/research_capability.py` | Request-time capability gate and pre-paid-execution readiness | Master switch, user-entry switch, emergency stop and explicit prerequisite reasons; no fabricated result. |
+| `server/agent/research_authorization.py` | Deterministic low-risk auto-authorization policy | No LLM grants permission; same-transaction audit rows, `auto_policy:v1`; higher risk stays with the operator. |
+| `server/agent/research_supervisor.py` | Bounded in-process consumer of approved TaskRuns | Uses the trusted `execute_approved` path, 1–3 per poll; never creates tasks or bypasses the lease. |
 | `server/agent/admissions_research_dispatch.py` | Bounded operator dispatch of approved runs | Calls the same execution slot and journal claim; not a separate queue. |
 
 A physically separate synthetic journal is a trust boundary, not a second production engine. The private research path must have exactly one authoritative owner/approval/lease/receipt/state transition contract. Do not expose a second queue, allow synthetic approvals to authorize real work, or interpret a persisted job row as a persisted graph checkpoint. If recovery of a paid or externally uncertain action is not proven, park the run for reconciliation rather than replaying it.
 
-Managed execution flow: operator submission → immutable spec digest → independent admin approval → exclusive local worker slot → journal claim → shared Deep Agents engine → SQL/sandbox evidence verification → guarded terminal result. Cancellation or lease expiry prohibits later publication; in-flight provider work may still finish. Expired paid runs are not automatically replayed. Synthetic TaskRun storage is separate by transactional schema checks. This is single-host local task durability, not distributed graph checkpoint resume, production multi-tenancy, or measured provider success. See [private research taskrun](../admissions-research-taskrun.md) and [dispatch](../admissions-research-dispatch.md).
+Managed execution flow: classified request → capability gate → session-owned submission → immutable spec digest → deterministic low-risk auto-authorization (audit recorded in the same transaction) or independent admin approval → exclusive local worker slot → journal claim by the in-process supervisor or operator dispatcher → shared Deep Agents engine → SQL/sandbox evidence verification → guarded terminal result. Cancellation or lease expiry prohibits later publication; in-flight provider work may still finish. Expired paid runs are not automatically replayed. Synthetic TaskRun storage is separate by transactional schema checks. This is single-host local task durability, not distributed graph checkpoint resume, production multi-tenancy, or measured provider success. See [private research taskrun](../admissions-research-taskrun.md) and [dispatch](../admissions-research-dispatch.md).
 
 Retain existing graph nodes until a behavior-preserving comparison justifies removal. Security scan, profile branching, data validation, source attribution, candidate gate and final persistence are distinct responsibilities; simple sequential edges alone are not evidence that a node is redundant. Any consolidation must preserve the SSE event/refusal contract, hard admissions constraints and single ownership of final persistence.
 
@@ -101,6 +105,15 @@ flowchart LR
     API --> Admin["Admin RBAC workbench<br/>server/admin"]
 
     Chat --> Graph["LangGraph StateGraph<br/>server/graph"]
+    Chat --> Router["Seven-path classifier<br/>research_routing.py"]
+    Router -->|DYNAMIC_RESEARCH| Gate["Capability gate<br/>research_capability.py"]
+    Gate --> Form["Session-owned research form"]
+    Form --> Policy["Deterministic auto-authorization<br/>research_authorization.py"]
+    Policy --> Journal[("Private research journal")]
+    Journal --> Sup["In-process supervisor<br/>research_supervisor.py"]
+    Sup --> Harness["Deep Agents engine"]
+    Harness --> DB
+    Harness --> Sandbox["Bounded analysis sandbox"]
     Graph --> DataQuery["Structured data query<br/>legacy adapter + db/crud"]
     Graph --> RAG["RAG service<br/>BM25 + optional dense"]
     Graph --> Skills["SkillService<br/>fail-closed safety rules"]
@@ -196,6 +209,48 @@ Important invariants:
   The template reply is the offline/error/quality-gate fallback.
 * RAG failures are explicit (`RAG_ERROR` / `NO_EVIDENCE` / `RAG_DISABLED`), not
   silently converted into an answer without evidence.
+
+## 2A. Managed research request lifecycle (2026-12-04)
+
+The research path is a separate, default-on-when-configured lifecycle. It never
+shares the consultation graph's model or Judge call. `research_gate()` checks
+the two boolean switches, the emergency stop, the five required configuration
+values and journal/image/dataset validity; `research_execution_readiness()`
+adds the model-credential preflight before any paid execution. Missing inputs
+are explicit reasons, not a fabricated result.
+
+```mermaid
+flowchart TD
+    Request["POST /api/v1/chat"] --> Classify{"classify_request<br/>seven paths"}
+    Classify -->|"SQL_FACT / POLICY_RAG / PERSONALIZED_GRAPH / DETERMINISTIC_STAT / CLARIFY / REFUSE"| Graph["Deterministic consultation graph"]
+    Classify -->|DYNAMIC_RESEARCH| Gate{"research_gate<br/>enabled + reasons"}
+    Gate -->|not ready| Explain["Explicit prerequisite reasons<br/>no result, no progress"]
+    Gate -->|ready| Form["Structured form / POST research-runs"]
+    Form --> Authz["evaluate_auto_authorization"]
+    Authz -->|"low risk, all conditions"| Auto["APPROVED<br/>audit AUTO_AUTHORIZED<br/>approver auto_policy:v1"]
+    Authz -->|"high risk or condition missing"| Pending["PENDING_APPROVAL<br/>audit HUMAN_APPROVAL_REQUIRED"]
+    Pending --> Human["Independent operator approves exact digest"]
+    Auto --> Journal[("Private research journal")]
+    Human --> Journal
+    Journal --> Sup["research_supervisor poll<br/>1-3 approved runs, lease respected"]
+    Sup --> Exec["execute_approved<br/>Deep Agents + SQL/sandbox"]
+    Exec --> Verify["Receipt / coverage / cleanup checks"]
+    Verify --> Report["Private report<br/>authorized dataset reference"]
+```
+
+Low-risk auto-authorization requires: an authorized dataset reference matching
+the configured one, pinned `sha256:` sandbox image, approved model and approval
+policy, session-scoped owner, a two-school/five-year bounded scope,
+`ENABLE_OUTBOUND_FETCH=false`, and no admin/role/privilege/write/shell markers.
+Every create and human approval writes a `research_authorization_audit` row in
+the same transaction; the browser reads it through
+`GET /api/v1/chat/research-runs/{run_id}/authorization-audit`; capability state
+is carried by `/options.capability` and SSE `research_intent.reasons`. The
+dedicated `GET /api/v1/chat/research-runs/capability` endpoint is verified. Only the
+supervisor or an operator-invoked worker/dispatcher executes approved runs; no
+browser click calls a model directly. This is an engineering contract:
+real-model and real-data acceptance is `BLOCKED` in the current environment and
+production remains **HOLD**.
 
 ## 3. LangGraph state flow
 
@@ -421,7 +476,7 @@ Python application.
 | [ADR-007](../superpowers/adr/ADR-007-admin-workbench-rbac.md) | Admin workbench RBAC and audit |
 | [ADR-008](../superpowers/adr/ADR-008-mysql-redis-worker.md) | Optional MySQL/Redis/worker profile |
 | [ADR-009](../superpowers/adr/ADR-009-redis-delivery-selection.md) | Keep Redis List + Outbox as delivery mechanism |
-| [ADR-010](../superpowers/adr/ADR-010-chat-submitted-admissions-research.md) | Chat may submit an explicit scope to the existing operator-approved research lifecycle |
+| [ADR-010](../superpowers/adr/ADR-010-chat-submitted-admissions-research.md) | Chat may submit an explicit scope to the existing research lifecycle; default-on when configured, with deterministic low-risk auto-authorization and approval audit |
 
 ## 11. Boundaries
 
@@ -441,4 +496,4 @@ Python application.
 
 ## Industrial release contract
 
-The separate `docker-compose.industrial.yml` is the public SQL product release candidate, not the legacy credential smoke Compose. It requires externally managed MySQL and Redis, independently migrated schema, approved non-synthetic data, Java Gateway/Catalog, Python API and worker; it binds ingress to loopback behind external TLS. Startup rejects synthetic seeding, SQLite fallback, synthetic RAG, disabled required dependencies and unapproved experimental features. Redis failure makes readiness fail closed. Managed paid research remains an isolated approved operator service; no automatic paid dispatch is added to the public stack. See [release contract and acceptance matrix](industrial-release-contract.md). This design is not production verified.
+The separate `docker-compose.industrial.yml` is the public SQL product release candidate, not the legacy credential smoke Compose. It requires externally managed MySQL and Redis, independently migrated schema, approved non-synthetic data, Java Gateway/Catalog, Python API and worker; it binds ingress to loopback behind external TLS. Startup rejects synthetic seeding, SQLite fallback, synthetic RAG, disabled required dependencies and unapproved experimental features. Redis failure makes readiness fail closed. Managed complex research is disabled in this profile: `validate_industrial_config` requires `ADMISSIONS_RESEARCH_ENABLED=false` and fails startup otherwise; the in-process supervisor stays inert. Operator-controlled CLI/dispatch remain separate approved services; no automatic paid dispatch is added to the public stack. See [release contract and acceptance matrix](industrial-release-contract.md). This design is not production verified.

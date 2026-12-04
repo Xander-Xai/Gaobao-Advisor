@@ -2,42 +2,80 @@
 
 The synthetic journal is an isolated evaluation fixture, not a second business research runtime. The private business journal is the sole managed authority for approved business research and accepts an explicitly authorized data reference and immutable model/image/scope. This separation is deliberate: the synthetic read-only recovery policy permits bounded replay, while approved paid research must never automatically replay. Do not merge their storage or expose the synthetic engine as a production fallback. Both stores now reject the other schema under a SQLite write transaction, even if environment variables are missing; a configured private journal path is reserved before synthetic initialization. The business dispatch layer invokes the same journal claim/execute path rather than creating another lifecycle.
 
-## Chat-submitted requests (non-production opt-in)
+## Chat-submitted requests (default-on when configured)
 
 The Chat page has an explicit structured form backed by
 `POST /api/v1/chat/research-runs`, `GET /{run_id}`, `GET /{run_id}/events`,
-`POST /{run_id}/cancel` and `GET /{run_id}/report`. It uses the current chat
-session's existing Bearer capability; the journal owner is a SHA-256-derived
-session identifier, not a user-supplied owner. The submitted scope is limited
-to two school IDs, one major ID, province, subject type, batch and at most five
-continuous years. The service supplies the configured dataset/model/image and
-authorization reference; those values are not caller-controlled.
-`GET /options` uses that same session proof to search the configured catalog
-for school and major IDs; synthetic-demo schools are excluded. The form does
-not ask users to guess database identifiers.
+`POST /{run_id}/cancel`, `GET /{run_id}/report` and
+`GET /{run_id}/authorization-audit`. Capability state is included in `/options`
+and SSE `research_intent.reasons`, so the form can show missing prerequisites
+without generating progress or a result; the dedicated `GET /capability`
+endpoint reports `enabled`, `execution_ready` and the explicit prerequisite
+reasons. It uses the
+current chat session's existing Bearer capability; the journal owner is a
+`session_` + SHA-256-derived identifier, not a user-supplied owner. The submitted
+scope is limited to two school IDs, one major ID, province, subject type, batch
+and at most five continuous years. The service supplies the configured
+dataset/model/image and authorization reference; those values are not
+caller-controlled. `GET /options` uses that same session proof to search the
+configured catalog for school and major IDs; synthetic-demo schools are
+excluded. The form does not ask users to guess database identifiers. The status
+view shows the approver and the authorized dataset reference; aggregate reports
+state `数据来源: 已授权数据集 <dataset_ref>`.
 
-The route is **off by default** and is unavailable when `APP_ENV=production`
-or `GAOBAO_RUNTIME_PROFILE=industrial`. In a non-production environment it
-requires `ADMISSIONS_RESEARCH_ENABLED=true`,
-`ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED=true`,
+The route is **default-on in a configured standard runtime**:
+`ADMISSIONS_RESEARCH_ENABLED` (master switch) and
+`ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED` (user entry) both default to
+`true`; `ADMISSIONS_RESEARCH_EMERGENCY_STOP` defaults to `false` and stops new
+requests and in-flight execution at the next lease guard when set; an in-flight
+provider call itself is not interrupted. Auto-authorization is additionally
+bounded by `ADMISSIONS_RESEARCH_AUTO_DAILY_LIMIT` (default 2 per session owner
+per 24 hours). `research_gate()` checks these switches plus
 `ADMISSIONS_RESEARCH_DATASET_REF`, `ADMISSIONS_RESEARCH_JOURNAL`,
-`ADMISSIONS_RESEARCH_MODEL_ID`, `ADMISSIONS_RESEARCH_IMAGE_ID` and
-`ADMISSIONS_RESEARCH_APPROVAL_REF`. Keep the journal in the existing worker-
-owned private directory. The approval reference is a deployment setting and
-must be independently checked by the reviewing operator; its presence alone
-does not prove data rights.
+`ADMISSIONS_RESEARCH_MODEL_ID`, `ADMISSIONS_RESEARCH_IMAGE_ID` (a pinned
+`sha256:` digest) and `ADMISSIONS_RESEARCH_APPROVAL_REF`; a missing or invalid
+value yields explicit reasons in the API/Web UI, never a fabricated research
+result. `research_execution_readiness()` additionally requires the model
+credential before any paid execution. Keep the journal in the existing
+worker-owned private directory (0700). The approval reference is a deployment
+setting and must be independently checked by the reviewing operator; its
+presence alone does not prove data rights. The industrial profile requires
+`ADMISSIONS_RESEARCH_ENABLED=false` at startup and fails validation otherwise.
 
-Submission only creates the existing journal's `PENDING_APPROVAL` record and
-is idempotent by session and request key. It does not call the provider or
-start a sandbox. The operator workbench lists pending items; a distinct
-authorized admin approves the immutable spec; only the existing Worker or
-dispatcher executes it. The browser's SSE stream projects actual journal
-states (approval, worker wait, running, terminal), without invented percent
-progress. Cancellation, private report access, fail-closed verification and
-no automatic paid replay use the same TaskRun lifecycle. Ordinary `/chat`
-answers stay deterministic and no free-text complexity classifier starts a
-run. This is an opt-in request/submission path, not production authorization,
-real-model evaluation, real-data acceptance or production deployment.
+Submission is idempotent by session and request key and does not call the
+provider or start a sandbox. A deterministic server-side policy
+(`server/agent/research_authorization.py`, no LLM involvement) may
+auto-authorize a frozen, low-risk scope when **all** of these hold:
+auto-authorization is enabled (default `true`), no emergency stop,
+`ENABLE_OUTBOUND_FETCH=false`, a session-scoped owner, the dataset reference
+matches the configured authorized reference, the sandbox image is the
+configured pinned digest, the model ID and approval reference match
+configuration and the provider identity still matches, the scope has exactly
+two schools with `year_to - year_from <= 5`, and the spec carries no
+admin/role/privilege/write/shell markers. The journal then stores state
+`APPROVED`, approver `auto_policy:v1` and an `AUTO_AUTHORIZED` audit row. Any
+failed condition leaves the run `PENDING_APPROVAL` with
+`HUMAN_APPROVAL_REQUIRED` plus machine-readable reasons; a distinct authorized
+admin then approves the immutable spec via the existing maker-checker path and
+records `HUMAN_APPROVED`. Every decision is written to
+`research_authorization_audit` in the same transaction as the run creation or
+human approval, and is readable through `GET /{run_id}/authorization-audit`.
+
+The in-process supervisor (`server/agent/research_supervisor.py`, gated by
+`ADMISSIONS_RESEARCH_WORKER_ENABLED`, default `true`, batch 1, bounded to 1–3
+per poll) consumes only approved runs through the trusted `execute_approved`
+path after full execution readiness. It preserves the existing journal lease,
+fencing, timeout, expiry and container cleanup; it never creates tasks or calls
+a model itself. The operator workbench still lists pending items and the
+operator CLI/dispatcher remain available for explicitly controlled runs. The
+browser's SSE stream projects actual journal states (approval, worker wait,
+running, terminal), without invented percent progress. Cancellation, private
+report access, fail-closed verification and no automatic paid replay use the
+same TaskRun lifecycle. Ordinary `/chat` answers stay deterministic and the
+seven-path classifier only offers the structured form for `DYNAMIC_RESEARCH`;
+RAG failure routes to `REFUSE`, never to research. This is a default-on request
+path when configured, not production authorization, real-model evaluation,
+real-data acceptance or production deployment.
 
 The default Deep Agents graph uses LangGraph `InMemorySaver`; it does not
 provide cross-process restoration of model-graph state. The private TaskRun
@@ -57,10 +95,18 @@ worker's pre-model admission-history read, so a caller that forges synthetic
 IDs cannot turn demo rows into a report or provider request; an empty approved
 cohort returns the existing deterministic `no_admission_history` refusal.
 
-The operator API creates and inspects the run; a different admin approves its
-exact request digest. Only a separately invoked worker can spend model tokens
-or start a sandbox. No browser click triggers model calls.
-When `ADMISSIONS_RESEARCH_ENABLED=true`, the legacy standalone `admissions_deepagents` CLI refuses execution before opening output or calling a provider. Managed operators must use the approved journal worker or dispatcher below. The standalone CLI remains an explicitly authorized offline validation path only when managed research is disabled; it is not a second managed lifecycle or a production fallback.
+The operator API creates and inspects the run; low-risk runs are auto-approved
+by the server policy, while all other requests require a different admin to
+approve the exact digest. Only the in-process supervisor or an operator-invoked
+worker can spend model tokens or start a sandbox. No browser click directly
+triggers a model call.
+When `ADMISSIONS_RESEARCH_ENABLED=true` (the default), the legacy standalone
+`admissions_deepagents` CLI refuses execution before opening output or calling
+a provider. Managed operators must use the approved journal worker, the
+in-process supervisor or the dispatcher below; these remain operator-controlled
+entry points for approved runs. The standalone CLI remains an explicitly
+authorized offline validation path only when managed research is disabled; it
+is not a second managed lifecycle or a production fallback.
 
 Configure ADMISSIONS_RESEARCH_ENABLED=true, ADMISSIONS_RESEARCH_DATASET_REF
 (an operator-approved identifier; not independently verified provenance),

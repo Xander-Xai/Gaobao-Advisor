@@ -18,6 +18,61 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
+## Research-default governance (2026-12-04, local worktree)
+
+`IMPLEMENTED` / `INTEGRATED` on branch `governance/research-default-20261204`,
+based on `origin/master`. This change is **not merged** and is not a release.
+The Chat complex-research capability is now default-on in a standard configured
+runtime: `ADMISSIONS_RESEARCH_ENABLED` and
+`ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED` default to `true`, with
+`ADMISSIONS_RESEARCH_EMERGENCY_STOP` defaulting to `false`. Missing data
+reference, journal, model, pinned sandbox image, approval policy or model
+credentials produce explicit reasons, never a fabricated research result. The
+industrial profile still requires `ADMISSIONS_RESEARCH_ENABLED=false` at startup.
+
+- `VERIFIED` for the deterministic contract scope only:
+  `python3 -m pytest tests/test_research_default_governance.py tests/test_chat_research_runs.py -q --no-cov --override-ini addopts=''`
+  → **26 passed** (18 new governance tests plus 8 chat-research-run tests).
+  These cover the capability gate, the seven-path classifier, low-risk
+  auto-authorization and same-transaction audit rows, the in-process supervisor,
+  session ownership and idempotency. They do not call a real model.
+- The companion acceptance matrix (a separate agent's scope) ran
+  `python3 -m pytest tests/test_research_acceptance_matrix.py tests/test_research_default_governance.py -q --no-cov`
+  → **33 passed, 3 xfailed**: 12 deterministic PASS rows and three real-execution
+  scenarios (9/10/15) `BLOCKED` as strict xfails; the paired comparison is
+  `NOT_EXECUTED`. The capability-endpoint defect found during that run was fixed
+  and the final result re-recorded in the dated validation report.
+- Public chat now uses an explicit seven-path policy
+  (`SQL_FACT` / `POLICY_RAG` / `PERSONALIZED_GRAPH` / `DETERMINISTIC_STAT` /
+  `DYNAMIC_RESEARCH` / `CLARIFY` / `REFUSE`); the policy defines a RAG failure as
+  `REFUSE`, never `DYNAMIC_RESEARCH`, and public chat currently classifies from
+  the message (no automatic RAG-failure promotion exists). Low-risk scopes are auto-authorized by a
+  deterministic server-side policy (`AUTO_AUTHORIZED`, approver
+  `auto_policy:v1`); higher-risk scopes stay `PENDING_APPROVAL` for
+  independent human approval. No LLM grants permission.
+- A bounded in-process supervisor consumes only approved TaskRuns through the
+  existing `execute_approved` path (1–3 per poll, gated by
+  `ADMISSIONS_RESEARCH_WORKER_ENABLED` and full execution readiness including
+  model credentials). Lease/fencing/timeout/expiry and container cleanup are
+  unchanged; operator CLI/dispatcher remain available for controlled runs.
+- Read contracts: `GET /api/v1/chat/research-runs/{run_id}/authorization-audit`
+  and capability state via `/options.capability` plus SSE `research_intent.reasons`.
+  The dedicated `GET /api/v1/chat/research-runs/capability` endpoint is
+  verified for enabled / execution-ready / explicit prerequisite reasons.
+  Aggregate reports state
+  `数据来源: 已授权数据集 <dataset_ref>`.
+- `BLOCKED` / `NOT_MEASURED` for real acceptance: no research model key, pinned
+  sandbox image or authorized real admissions dataset exists in this
+  environment, so a fresh real-model/real-data run was **NOT** re-run here.
+  Earlier real-provider runs used synthetic data and are engineering evidence
+  only. Provider billing remains unreconciled and independent production UAT
+  was not performed. Production remains **HOLD**; `PRODUCTION_VALIDATED` is not
+  claimed. Long-term user memory stays default-off and production-forbidden
+  (audit conclusion only; unchanged).
+- Companion record: [research-default governance validation](validation/research-default-governance-20261204.md);
+  architecture detail: [architecture overview](architecture/README.md) and
+  [product capabilities and boundaries](architecture/product-capabilities-and-boundaries.md).
+
 ## MiniMax research acceptance (2026-12-03, release v3.1.5)
 
 This round continues the v3.1.4 baseline and is released as **v3.1.5** after exact-SHA CI. It adds
@@ -294,7 +349,7 @@ evidence and boundaries: [`validation/minimax-real-acceptance-20261201.md`](vali
 | Standard consultation | `server/routes/chat.py` → deterministic intent routing → `server/graph/` preparation → SQL/RAG evidence and final-answer gates → persisted SSE response | Required CI on the release head plus the 2026-12-02 real-model 39-case run | IMPLEMENTED / INTEGRATED / MERGED / VERIFIED for the measured cases; real admissions quality NOT_MEASURED |
 | Dedicated volunteer-plan audit | No user-facing plan submission or audit route | [`tests/test_synthetic_decision_card_e2e.py`](../tests/test_synthetic_decision_card_e2e.py), [`benchmarks/decision_card_business_eval.py`](../benchmarks/decision_card_business_eval.py) cover synthetic decision cards only | NOT IMPLEMENTED as a user workflow; synthetic admin fixture is not user-plan validation or an admissions recommendation; input/output/rule contract required before scope |
 | Data-source manifest and row lineage | Industrial SQL evidence path in `server/services/industrial_admissions.py` and manifest validation | PR #203 and its tests, merged before reviewed baseline | IMPLEMENTED / INTEGRATED / MERGED; real-source authorization remains external |
-| Chat complex-research request | `server/routes/chat.py` → structured form → `server/routes/chat_research_runs.py` → session-owned private journal; request does not execute a model | PRs #205–#208; `tests/test_chat_research_runs.py` | IMPLEMENTED / INTEGRATED / MERGED / VERIFIED in synthetic/injected-worker tests; feature is opt-in, not production validated |
+| Chat complex-research request | `server/routes/chat.py` → seven-path classifier + capability gate → structured form → `server/routes/chat_research_runs.py` → server-side authorization policy → session-owned private journal → in-process supervisor / operator worker; request does not execute a model | PRs #205–#208; `tests/test_chat_research_runs.py`; 2026-12-04 governance worktree contract tests | IMPLEMENTED / INTEGRATED / VERIFIED for deterministic contracts; default-on when configured (not merged on 2026-12-04); real-data/real-model acceptance `BLOCKED`, production **HOLD** |
 | Approved research execution | `server/routes/admissions_research_runs.py` → `server/agent/admissions_research_taskrun.py` → dedicated worker → `server/agent/admissions_deepagents.py` | Managed TaskRun, approval and evidence-integrity tests; optional SDK no-network CI smoke | IMPLEMENTED / INTEGRATED; real provider/data and operational deployment NOT_MEASURED |
 | SQL/RAG and provenance | MySQL/SQLAlchemy, `server/services/rag.py`, BM25 and optional configured embeddings | CI tests, redistribution gate and source/row-lineage regressions | VERIFIED against bundled synthetic data; genuine data rights and source correctness need external review |
 | Context and session snapshots | `server/agent/chat_context.py`, encrypted SQL snapshot path and explicit opt-in preference vault | Unit/integration regressions and standard local Compose CI | IMPLEMENTED / INTEGRATED; personal-data privacy acceptance and real-user value NOT_MEASURED |

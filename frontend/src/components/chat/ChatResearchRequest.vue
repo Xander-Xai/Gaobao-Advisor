@@ -5,8 +5,25 @@
     </summary>
     <section class="mx-auto mt-3 max-w-4xl space-y-3" aria-label="复杂招生研究请求">
       <p class="text-xs leading-5 text-slate-600">
-        研究请求会进入现有私有 TaskRun，由运营人员审核后才可能执行。此表单不会直接调用模型；结果只包含经校验的历史汇总，不构成录取预测。
-        请先在数据浏览器确认院校和专业 ID。当前接口仅在已配置的非生产授权环境开放。
+        研究请求会进入现有私有 TaskRun：低风险范围由服务端策略自动授权，高风险仍需运营人员独立审批，随后由授权 Worker 执行。
+        此表单不会直接调用模型或 Sandbox；结果只包含经校验的历史汇总，不构成录取预测。
+        能力在完成授权数据、模型、Sandbox 与审批策略配置后默认开启，请先在数据浏览器确认院校和专业 ID。
+      </p>
+      <p v-if="!capability" role="status" data-testid="research-capability-unknown" class="text-xs leading-5 text-amber-900">
+        研究能力状态尚未确认，暂不开放提交；请稍后刷新重试，服务端是唯一授权来源。
+      </p>
+      <p v-if="capability" role="status" data-testid="research-capability" class="text-xs leading-5" :class="capabilityUsable ? 'text-slate-600' : 'text-amber-900'">
+        <template v-if="capabilityUsable">
+          复杂研究能力已配置且执行就绪；提交不会在浏览器触发模型、Sandbox 或付费调用。
+        </template>
+        <template v-else-if="!capability.enabled">
+          复杂研究能力当前不可用{{ emergencyStop ? '（紧急停止中）' : '' }}，不会生成研究进度或结果。
+          <span v-if="capabilityReasons.length">原因：{{ capabilityReasons.join('；') }}</span>
+        </template>
+        <template v-else>
+          复杂研究能力已配置但执行未就绪（模型凭据或 Sandbox 等前置条件缺失），不会生成研究进度或结果。
+          <span v-if="capabilityReasons.length">原因：{{ capabilityReasons.join('；') }}</span>
+        </template>
       </p>
       <p v-if="!chat.currentSessionId || !chat.sessionToken" class="text-xs text-slate-700" role="status">
         请先在本会话发送一条消息以建立会话凭证。
@@ -18,7 +35,7 @@
         <label class="text-xs">搜索已授权数据中的专业
           <input v-model.trim="majorQuery" maxlength="100" class="mt-1 w-full rounded border border-slate-300 bg-white p-2" />
         </label>
-        <button type="button" data-testid="research-options-search" :disabled="busy || !canSubmit" class="w-fit rounded border border-slate-400 px-3 py-2 text-sm disabled:opacity-50 sm:col-span-2" @click="loadOptions">
+        <button type="button" data-testid="research-options-search" :disabled="busy || !sessionReady" class="w-fit rounded border border-slate-400 px-3 py-2 text-sm disabled:opacity-50 sm:col-span-2" @click="loadOptions">
           搜索可用范围
         </button>
       </div>
@@ -55,7 +72,7 @@
         </label>
         <div class="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
           <button type="submit" :disabled="busy || !canSubmit" class="rounded bg-slate-900 px-3 py-2 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50">
-            {{ busy ? '提交中…' : '提交给运营审核' }}
+            {{ busy ? '提交中…' : '提交研究请求' }}
           </button>
           <button v-if="active" type="button" :disabled="busy" class="rounded border border-slate-400 px-3 py-2 text-sm disabled:opacity-50" @click="cancel">
             取消任务
@@ -67,26 +84,29 @@
             查看验证报告
           </button>
           <button v-if="['FAILED', 'CANCELLED', 'EXPIRED'].includes(status)" type="button" data-testid="research-resubmit" :disabled="busy" class="rounded border border-amber-700 px-3 py-2 text-sm text-amber-900 disabled:opacity-50" @click="resubmitForApproval">
-            重新提交为新待审批任务
+            重新提交为新任务
           </button>
         </div>
       </form>
       <p v-if="['FAILED', 'CANCELLED', 'EXPIRED'].includes(status)" class="text-xs text-amber-900">
-        重新提交会创建新的 TaskRun，并再次等待运营审批；系统不会自动重放失败任务。
+        重新提交会创建新的 TaskRun；低风险范围由服务端策略自动授权，高风险仍需运营审批，失效任务不会自动重放。
       </p>
       <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
       <div v-if="runId" class="space-y-1 rounded border border-slate-200 bg-white p-3 text-xs" aria-live="polite" data-testid="research-status">
         <p>任务：<code>{{ runId }}</code></p>
         <p>状态：{{ statusLabel }}<span v-if="stage"> · {{ stageLabel }}</span></p>
-        <p v-if="failureCode" class="text-red-700">失败代码：{{ failureCode }}</p>
-        <pre v-if="report" class="max-h-64 overflow-auto whitespace-pre-wrap border-t pt-2">{{ report }}</pre>
+        <p v-if="status === 'APPROVED' && approvedBy">授权：{{ approvalLabel }}</p>
+        <p v-if="datasetRef">数据来源：已授权数据集 <code>{{ datasetRef }}</code></p>
+        <p v-if="failureCode" class="text-red-700">失败原因：{{ failureCode }}</p>
+        <pre v-if="report" data-testid="research-report-content" class="max-h-64 overflow-auto whitespace-pre-wrap border-t pt-2">{{ report }}</pre>
+        <p class="text-slate-500">进度仅来自服务端任务状态与 SSE 事件；报告为服务端验证后的历史汇总，不是录取预测。</p>
       </div>
     </section>
   </details>
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { chatResearchAPI } from '../../api/client'
 import { useChatStore } from '../../stores/chat'
 
@@ -103,10 +123,14 @@ const yearTo = ref('')
 const schoolQuery = ref('')
 const majorQuery = ref('')
 const options = ref({ schools: [], majors: [] })
+const serviceCapability = ref(null)
+const optionsCapability = ref(null)
 const runId = ref('')
 const status = ref('')
 const stage = ref('')
 const failureCode = ref('')
+const approvedBy = ref('')
+const datasetRef = ref('')
 const report = ref('')
 const error = ref('')
 const busy = ref(false)
@@ -114,10 +138,31 @@ let lastFingerprint = ''
 let idempotencyKey = ''
 let streamController = null
 const terminal = ['SUCCEEDED', 'NEEDS_REVIEW', 'FAILED', 'CANCELLED', 'EXPIRED']
+const stageByStatus = {
+  PENDING_APPROVAL: 'awaiting_operator_approval',
+  APPROVED: 'awaiting_authorized_worker',
+  RUNNING: 'deep_agents_execution',
+  SUCCEEDED: 'verified_report_ready',
+  NEEDS_REVIEW: 'partial_result_requires_review',
+  FAILED: 'execution_failed',
+  CANCELLED: 'cancelled',
+  EXPIRED: 'expired_without_replay',
+}
 const active = computed(() => runId.value && !terminal.includes(status.value))
 const hasReport = computed(() => ['SUCCEEDED', 'NEEDS_REVIEW'].includes(status.value))
-const canSubmit = computed(() => Boolean(chat.currentSessionId && chat.sessionToken))
 const latestAssistant = computed(() => [...chat.messages].reverse().find(message => message.role === 'assistant'))
+const capability = computed(() => serviceCapability.value || optionsCapability.value || null)
+const capabilityUsable = computed(() => capability.value?.enabled === true && capability.value?.execution_ready === true)
+const capabilityReasons = computed(() => {
+  if (Array.isArray(capability.value?.reasons) && capability.value.reasons.length) return capability.value.reasons
+  return latestAssistant.value?.researchIntent?.reasons || []
+})
+const emergencyStop = computed(() => capabilityReasons.value.some(reason => String(reason).includes('紧急停止')))
+const sessionReady = computed(() => Boolean(chat.currentSessionId && chat.sessionToken))
+const canSubmit = computed(() => sessionReady.value && capabilityUsable.value)
+const approvalLabel = computed(() => approvedBy.value === 'auto_policy:v1'
+  ? '服务端低风险策略自动授权（auto_policy:v1），等待授权 Worker'
+  : `人工审批（${approvedBy.value}），等待授权 Worker`)
 const statusLabel = computed(() => ({
   PENDING_APPROVAL: '待运营人员审批',
   APPROVED: '已审批，等待授权 Worker',
@@ -146,16 +191,19 @@ watch(() => chat.currentSessionId, () => {
   status.value = ''
   stage.value = ''
   failureCode.value = ''
+  approvedBy.value = ''
+  datasetRef.value = ''
   report.value = ''
   error.value = ''
 })
 
 watch(() => latestAssistant.value?.researchIntent, async intent => {
-  if (!intent?.enabled) return
+  if (!intent) return
   await nextTick()
   if (panel.value) panel.value.open = true
 }, { immediate: true })
 
+onMounted(() => { void loadCapability() })
 onBeforeUnmount(() => streamController?.abort())
 
 function scope() {
@@ -225,7 +273,9 @@ async function submit() {
     if (chat.currentSessionId !== sessionId || chat.sessionToken !== token) return
     runId.value = data.run_id
     status.value = data.status
-    stage.value = 'awaiting_operator_approval'
+    stage.value = stageByStatus[data.status] || ''
+    approvedBy.value = data.approved_by || ''
+    datasetRef.value = data.spec?.dataset_ref || ''
     void follow(data.run_id, sessionId, token)
   } catch (err) {
     if (chat.currentSessionId === sessionId && chat.sessionToken === token) {
@@ -236,8 +286,17 @@ async function submit() {
   }
 }
 
+async function loadCapability() {
+  try {
+    const { data, error: apiError } = await chatResearchAPI.capability()
+    if (!apiError && data) serviceCapability.value = data
+  } catch {
+    serviceCapability.value = null
+  }
+}
+
 async function loadOptions() {
-  if (busy.value || !canSubmit.value) return
+  if (busy.value || !sessionReady.value) return
   const sessionId = chat.currentSessionId
   const token = chat.sessionToken
   busy.value = true
@@ -252,6 +311,7 @@ async function loadOptions() {
     if (apiError) throw new Error(apiError.message || '无法读取已授权数据目录。')
     if (chat.currentSessionId !== sessionId || chat.sessionToken !== token) return
     options.value = data
+    if (data?.capability && !serviceCapability.value) optionsCapability.value = data.capability
   } catch (err) {
     if (chat.currentSessionId === sessionId && chat.sessionToken === token) {
       error.value = err?.message || '无法读取已授权数据目录。'
@@ -268,7 +328,7 @@ function resubmitForApproval() {
 }
 
 async function refresh() {
-  if (busy.value || !runId.value || !canSubmit.value) return
+  if (busy.value || !runId.value || !sessionReady.value) return
   const sessionId = chat.currentSessionId
   const token = chat.sessionToken
   const requestedRunId = runId.value
@@ -279,8 +339,10 @@ async function refresh() {
     if (apiError) throw new Error(apiError.message || '读取任务状态失败。')
     if (chat.currentSessionId !== sessionId || chat.sessionToken !== token || runId.value !== requestedRunId) return
     status.value = data.status
+    stage.value = stageByStatus[data.status] || ''
     failureCode.value = data.failure_code || ''
-    stage.value = data.status === 'RUNNING' ? 'deep_agents_execution' : ''
+    approvedBy.value = data.approved_by || ''
+    datasetRef.value = data.spec?.dataset_ref || ''
   } catch (err) {
     if (chat.currentSessionId === sessionId && chat.sessionToken === token && runId.value === requestedRunId) {
       error.value = err?.message || '读取任务状态失败。'
@@ -291,7 +353,7 @@ async function refresh() {
 }
 
 async function cancel() {
-  if (busy.value || !runId.value || !canSubmit.value) return
+  if (busy.value || !runId.value || !sessionReady.value) return
   const sessionId = chat.currentSessionId
   const token = chat.sessionToken
   const requestedRunId = runId.value
@@ -314,7 +376,7 @@ async function cancel() {
 }
 
 async function loadReport() {
-  if (busy.value || !runId.value || !hasReport.value || !canSubmit.value) return
+  if (busy.value || !runId.value || !hasReport.value || !sessionReady.value) return
   const sessionId = chat.currentSessionId
   const token = chat.sessionToken
   const requestedRunId = runId.value

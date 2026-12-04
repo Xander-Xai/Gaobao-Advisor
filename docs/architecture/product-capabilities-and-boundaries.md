@@ -8,6 +8,11 @@ master documentation head is #210; that closeout is documentation-only. Runtime
 and CI evidence below is pinned to the named implementation snapshot and its
 exact Actions runs.
 
+**Current worktree note (2026-12-04):** the research-default governance change
+described below is implemented in a local worktree and is not merged or
+released; it does not change the production verdict. See
+[PROJECT_STATUS.md](../PROJECT_STATUS.md) for the live ledger.
+
 ## Product purpose
 
 Gaobao Advisor supports high-school admissions consultation, admissions-data
@@ -52,25 +57,48 @@ or out-of-scope evidence must remain visible and can require refusal or review.
 
 ### Approved complex research
 
-The authorized research lifecycle is owned by one private TaskRun journal:
+The authorized research lifecycle is owned by one private TaskRun journal. In a
+configured standard runtime it is available by default (2026-12-04 governance
+change, currently in the `governance/research-default-20261204` worktree):
 
-1. A user explicitly submits a bounded structured research scope.
-2. The request is tied to its owner and immutable specification digest.
-3. A different administrator approves that exact digest.
-4. A separately invoked worker claims the run and invokes the existing Deep
-   Agents research engine under the approved scope and budget.
-5. Fixed SQL tools collect admissions history and plan evidence; the analysis
+1. Public chat classifies each request into one of seven authoritative paths;
+   only `DYNAMIC_RESEARCH` reaches the research form, and a RAG failure returns
+   `REFUSE` rather than promoting the request.
+2. `research_gate()` reports availability and explicit prerequisite reasons;
+   a missing data reference, journal, model, pinned sandbox image, approval
+   policy or credential never produces a fabricated result. The emergency stop
+   disables requests and execution, and the industrial profile requires the
+   master switch to be off.
+3. A user explicitly submits a bounded structured research scope tied to the
+   session owner and an immutable specification digest.
+4. `research_authorization.py` deterministically auto-authorizes only low-risk
+   scopes (authorized dataset, pinned image, approved model/policy,
+   session-scoped owner, bounded scope, outbound fetch off, no privilege
+   markers), recording `AUTO_AUTHORIZED` with approver `auto_policy:v1` in the
+   same transaction; all other scopes remain `PENDING_APPROVAL` for a different
+   administrator to approve that exact digest. No LLM grants permission.
+5. A bounded in-process supervisor or an operator-invoked worker claims approved
+   runs through the existing `execute_approved` path and invokes Deep Agents
+   under the approved scope and budget.
+6. Fixed SQL tools collect admissions history and plan evidence; the analysis
    sandbox receives only the approved captured projection.
-6. The worker checks task-bound receipts, coverage, sandbox cleanup, and an
-   independent deterministic aggregate before persisting a private report.
+7. The worker checks task-bound receipts, coverage, sandbox cleanup, and an
+   independent deterministic aggregate before persisting a private report that
+   names the authorized dataset reference.
 
-The Chat intent detector only offers the structured form. It does not extract
+The Chat classifier only offers the structured form. It does not extract
 school/major IDs, create a TaskRun, authorize model spending, run SQL, or launch a
-sandbox. Browser activity cannot approve or execute work. Expired paid tasks
-are not automatically replayed. The journal provides single-host task
-durability, not distributed queue semantics or cross-process graph resume.
+sandbox. Browser activity cannot directly approve or execute work: authorization
+is decided by a server-side deterministic policy or an independent operator.
+Expired paid tasks are not automatically replayed. The journal provides
+single-host task durability, not distributed queue semantics or cross-process
+graph resume. Authorization decisions are readable at
+`GET /api/v1/chat/research-runs/{run_id}/authorization-audit`; capability state
+is carried by `/options.capability`, SSE `research_intent.reasons` and the
+dedicated verified `/capability` endpoint.
 
-The enabled Chat-to-report flow is not production or real-data accepted. Issue
+The Chat-to-report flow is default-on when configured but is **not**
+production- or real-data-accepted. Issue
 [#204](https://github.com/Xander-Xai/Gaobao-Advisor/issues/204) tracks authorized
 non-production acceptance; Issues [#104](https://github.com/Xander-Xai/Gaobao-Advisor/issues/104)
 and [#147](https://github.com/Xander-Xai/Gaobao-Advisor/issues/147) track
