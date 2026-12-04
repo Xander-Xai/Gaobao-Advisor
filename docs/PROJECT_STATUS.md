@@ -18,6 +18,36 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
+## B+ governance round (2026-12-05, v3.2.0)
+
+`IMPLEMENTED / INTEGRATED / VERIFIED` on synthetic data; production **HOLD**.
+
+- **Seven-path routing is observable and partly behavioural.** Every chat turn
+  records the effective path (state/trace, `chat_route_total`, final SSE event).
+  `DYNAMIC_RESEARCH` dispatches to the research form; a confirmed policy
+  question without evidence resolves to `REFUSE` via the deterministic gate. The
+  other paths are labels, not seven separate workflows. A versioned
+  `system_prompt.md` is now loaded (previously a one-line fallback).
+- **Shared LLM governor present.** `server/services/llm_governor.py` enforces
+  RPM/TPM/concurrency through one Redis Lua script with TTL leases and a task
+  budget; chat/judge/Deep Agents calls are governed, retries are fresh
+  admissions. Two OS processes share a local test quota exactly (5 admitted /
+  15 rejected / 0 violations). This is a **local engineering test quota**, not a
+  purchased provider contract; #216 production/quota validation stays OPEN.
+- **Semantic long-term memory present but default OFF.** New
+  `semantic_memory_entries` table/migration, explicit writes only, screening,
+  dedupe/TTL/delete, embedding retrieval and bounded inert injection. A real
+  MiniMax A/B/C study showed no stable benefit and +37% input tokens, so it is
+  **not enabled by default**; #219 identity/retention/effect gates stay OPEN.
+- **Java screening endpoint.** Read-only `GET /api/v1/catalog/screen` with
+  cursor pagination, missing-rank accounting and provenance; Java catalog 27/27
+  and a real MySQL smoke call (`total=3048`, provenance `1.1.0`). Python adapter
+  and Vue client wired. It is read-only single-host, not a Java platform claim.
+- **Formal harness acceptance.** Real MiniMax-M3.1-Flash `/api/v1/chat` run:
+  **13/13** business outcomes; unreachable provider **13/13** deterministic
+  fallback with failures retained. Managed Deep Agents sandbox execution was not
+  re-run in this environment and remains an external acceptance boundary.
+
 ## Research-default governance (2026-12-04)
 
 `MERGED` as PR #250 (squash commit `1aa7b17`) into `master`; the branch
@@ -214,8 +244,8 @@ explicitly cleared):
 | #104 | Real-provider 39-case rerun is 39/39 deterministic content/citation checks on owner-attested frozen cases, not accuracy or independent gold | OPEN; needs authorized data rights, independent gold/reviewer and provider billing reconciliation |
 | #147 | MiniMax real Context A/B completed (2 trials × 2 arms × 8 cases, 5/8 both, no holdout regression, significance NOT_ESTABLISHED); Skills/Memory A/B and UAT remain | OPEN; needs same-protocol Skills/Memory runs, independent reviewer and production-like UAT environment |
 | #204 | Opt-in flow implemented; one representative real case reached `NEEDS_REVIEW` via the formal approval → Worker → private report path | OPEN; needs authorized data/version manifest, independent operator identity and enabled non-production environment acceptance |
-| #216 | **No distributed governor on mainline.** Only bounded per-call reliability (`Retry-After`, timeouts, bounded retries, 429/retry metrics, usage observation) is present; `config/llm_governance.yaml` and `docs/architecture/llm-resource-governance.md` belong to archived PR #217 and are absent | OPEN; issue body corrected to match mainline. Needs a real provider quota/contract, real 429 observation, two-instance shared-budget evidence and a deployed-Redis outage test before any governor can be accepted |
-| #219 | Opt-in memory layer verified in scoped tests; production gates unchanged | OPEN; needs real identity binding, backup retention/erasure and a real-model four-arm memory-effect study with independent review |
+| #216 | **Shared governor implemented on mainline (2026-12-05).** RPM/TPM/concurrency via Redis Lua, TTL leases, task budgets, chat/judge/Deep Agents admission, local-fallback/fail-closed outage policy; two OS processes share a test quota | `IMPLEMENTED / VERIFIED` on a **local engineering test quota**; real provider quota contract, real 429 observation, deployed-Redis outage and invoice reconciliation remain external, so production acceptance stays OPEN |
+| #219 | **Semantic memory implemented (default OFF).** Shared vault identity, explicit writes, screening, dedupe/TTL/delete, embedding retrieval, bounded inert injection; real MiniMax A/B/C showed no stable benefit (+37% input tokens) | `IMPLEMENTED / VERIFIED`; real identity binding, retention/erasure policy and a larger independent memory-effect study remain external, so production memory stays OPEN/OFF |
 | #220 | Distributed rate-limit code and CI verified; production acceptance not performed | OPEN; needs approved data/manifest with exact trusted-proxy CIDRs, managed-Redis HA/failover, SSE capacity and sustained capacity/SLO evidence |
 
 Ownership boundary: the Gaobao Advisor repository owns the code and metrics in
@@ -598,8 +628,8 @@ privacy acceptance and operational sign-off remain open. The verdict stays
 | PR | Subject | Disposition | Evidence / remaining condition |
 |---|---|---|---|
 | #215 | Admissions-history composite index | **Closed, superseded** | The index, forward migration, legacy-adoption exemption and tests landed via #231. The duplicate branch can be deleted; the original PR remains for history. |
-| #217 | Shared LLM resource governor | **Open, deferred** | Large independent subsystem; archived patch retained. Its acceptance (#216) requires a real provider quota/contract and a rebase onto the current judge/timeout code. It is not part of the v3.1.0 delivery. |
-| #218 | Four-layer memory production governance | **Open, deferred** | Large independent stream; archived patch retained. Its production gates (#219: real identity binding, backup retention, real-model memory effect) remain external. `USER_MEMORY_ENABLED` stays off. |
+| #217 | Shared LLM resource governor | **Re-implemented in v3.2.0** | A distilled Redis governor + task budget landed instead of the huge archived gateway (archived patch retained). Production quota/429/outage contract remains external (#216). |
+| #218 | Four-layer memory production governance | **Partially superseded in v3.2.0** | Semantic memory landed on the existing vault identity with explicit opt-in; AES-GCM/consent/audit from #218 are not adopted. Production identity/retention/effect gates remain external (#219). |
 | #221 | Distributed rate-limit clock/proxy hardening | **Closed after extraction** | The Python clock/Retry-After/trusted-proxy fixes landed in #231; the Java Catalog limiter, Nginx proxy/`/ws/` edge and industrial Compose requirements landed via #235. The branch's load-report and working-session documentation was intentionally not carried; #220 tracks production capacity/failover acceptance. |
 
 No unique engineering result was discarded: the valuable #215/#221 code is on

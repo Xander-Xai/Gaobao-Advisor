@@ -4,6 +4,38 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## 3.2.0 — B+ governance round (2026-12-05)
+
+All items below are engineering evidence on synthetic data; production remains
+**HOLD** and `PRODUCTION_VALIDATED` is not claimed.
+
+- **Routing/prompt correctness.** The seven-path classifier now drives an
+  observable routing outcome (state/trace, `chat_route_total`, final SSE event)
+  with `DYNAMIC_RESEARCH` dispatch and evidence-gated `REFUSE`; the duplicate
+  research regex was collapsed onto `research_routing`. A versioned repo-root
+  `system_prompt.md` is now actually loaded (was silently a one-line fallback).
+- **Shared LLM governor.** `server/services/llm_governor.py` admits every real
+  provider attempt through one Redis Lua script (RPM/TPM/concurrency, TTL
+  leases) with a task budget (`server/agent/task_budget.py`). Chat, judge and
+  Deep Agents calls are wrapped; retries are fresh admissions and the sync SDK
+  no longer compounds retries. Two OS processes share a test quota exactly
+  (5 admitted / 15 rejected / 0 violations).
+- **Opt-in semantic memory.** New `semantic_memory_entries` table + migration,
+  write screening, dedupe/TTL/delete, embedding retrieval and bounded inert
+  prompt injection, sharing the existing user-memory vault identity. A real
+  MiniMax A/B/C study showed **no stable incremental benefit** while adding
+  ~37% input tokens, so it stays **default OFF**.
+- **Java business depth.** Read-only `GET /api/v1/catalog/screen` adds
+  multi-condition screening with cursor pagination, missing-rank accounting and
+  provenance; Java catalog tests 27/27 and a real MySQL smoke call returned
+  `total=3048` with `provenance 1.1.0`. Python adapter + Vue client wired.
+- **Formal harness acceptance.** `benchmarks/harness_e2e_acceptance.py` exercises
+  the real `/api/v1/chat` entry with MiniMax-M3.1-Flash: **13/13** business
+  outcomes; an unreachable-provider run degrades **13/13** deterministically
+  with failures retained. A MiniMax hidden-reasoning empty-draft defect was
+  fixed via `reasoning_effort`.
+- **Regression.** Full Python suite: 2152 passed, 48 skipped, 3 xfailed.
+
 ## Unreleased
 
 Research-default governance (2026-12-04, branch
