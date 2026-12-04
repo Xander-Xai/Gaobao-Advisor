@@ -81,12 +81,16 @@ def _sha256(text: str) -> str:
 # ── Embeddings ────────────────────────────────────────────────
 
 
-def _tokens(text: str) -> list[str]:
+_STOP_CHARS = set("的了和是我有不就也都而及与或这那你我他她它们吗呢吧啊呀")
+
+
+def _tokens(text: str) -> list[tuple[str, float]]:
     lowered = text.lower()
     cjk = re.findall(r"[\u4e00-\u9fff]", lowered)
     bigrams = [cjk[i] + cjk[i + 1] for i in range(len(cjk) - 1)]
     words = re.findall(r"[a-z0-9]+", lowered)
-    return cjk + bigrams + words
+    unigrams = [(c, 0.5) for c in cjk if c not in _STOP_CHARS]
+    return unigrams + [(b, 2.0) for b in bigrams] + [(w, 2.0) for w in words]
 
 
 class HashingEmbedding:
@@ -96,11 +100,11 @@ class HashingEmbedding:
     @staticmethod
     def _vector(text: str) -> np.ndarray:
         vec = np.zeros(HASH_DIM, dtype=np.float32)
-        for token in _tokens(text):
+        for token, weight in _tokens(text):
             digest = hashlib.md5(token.encode("utf-8")).digest()
             bucket = int.from_bytes(digest[:4], "little") % HASH_DIM
             sign = 1.0 if digest[4] & 1 else -1.0
-            vec[bucket] += sign
+            vec[bucket] += sign * weight
         norm = float(np.linalg.norm(vec))
         return vec / norm if norm else vec
 
@@ -371,7 +375,7 @@ def retrieve(
     kinds: tuple[str, ...] | list[str] | None = None,
     top_k: int = DEFAULT_TOP_K,
     max_chars: int = DEFAULT_MAX_CHARS,
-    min_score: float = 0.0,
+    min_score: float = 0.08,
 ) -> list[dict]:
     """Return top-k live memories for one vault, bounded by chars.
 

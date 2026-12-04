@@ -73,9 +73,34 @@ failure is logged and the turn proceeds without it.
 
 ## Evaluation
 
-`benchmarks/semantic_memory_eval.py` (see the run receipt) measures retrieval
-Recall@K/MRR offline and an A/B/C real-model ablation. Negative or flat results
-are retained; memory is not enabled by default merely because it exists.
+`benchmarks/semantic_memory_eval.py` measures offline retrieval and an A/B/C
+real-model ablation (MiniMax-M3.1-Flash, 6 synthetic scenarios, 18 calls,
+0 provider errors). Raw receipt:
+`private-validation/.../semantic-memory-eval-20261205.json`.
+
+Retrieval (15 memories incl. 10 distractors, top-3):
+
+| embedder | Recall@3 | literal | paraphrase |
+|---|---|---|---|
+| hash (offline default) | 0.60 | 1.00 | 0.00 |
+| MiniMax `embo-01` | 0.80 | 0.67 | 1.00 |
+
+Neural embeddings help paraphrase recall but regress one literal case; the
+hashing default cannot do paraphrase. Neither is a general semantic guarantee.
+
+Real-model ablation (preference-following on completed calls):
+
+| arm | completed | pref-following | wrong-memory | input tokens | mean latency |
+|---|---|---|---|---|---|
+| A no memory | 6/6 | 1.00 | 1 | 1,412 | 9.9 s |
+| B structured only | 6/6 | 1.00 | 0 | 1,412 | 8.1 s |
+| C structured + semantic | 6/6 | 1.00 | 1 | 1,933 (+37%) | 11.8 s |
+
+**Result: no stable incremental benefit from semantic memory on this synthetic
+set; it adds ~37% input tokens and latency.** Therefore semantic memory stays
+**opt-in / default OFF**. The deterministic keyword scorer is coarse (e.g. a
+"非军事类" negation can be miscounted) and provider output is stochastic, so
+these numbers are an engineering ablation, not an admissions-quality claim.
 
 ## Boundaries
 
