@@ -299,7 +299,14 @@ def _chat_context_options(*, compaction_enabled: bool = False) -> dict[str, int]
 def _current_prompt_with_preferences(state: dict[str, Any]) -> str:
     current = build_llm_context(state)
     preferences = prompt_context(state.get("user_memory", []))
-    return preferences + "\n\n当前任务：\n" + current if preferences else current
+    try:
+        from server.semantic_memory import prompt_context as semantic_prompt_context
+
+        semantic = semantic_prompt_context(state.get("semantic_memory", []))
+    except Exception:
+        semantic = ""
+    block = "\n\n".join(part for part in (preferences, semantic) if part)
+    return block + "\n\n当前任务：\n" + current if block else current
 
 
 def _system_prompt_with_skill(state: dict[str, Any], system_prompt: str) -> str:

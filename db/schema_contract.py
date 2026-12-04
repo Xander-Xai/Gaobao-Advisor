@@ -49,18 +49,26 @@ ADMIN_TABLES: tuple[str, ...] = (
 SECURITY_TABLES: tuple[str, ...] = ("admin_token_revocations",)
 METADATA_TABLES: tuple[str, ...] = ("dataset_snapshots", "session_compaction_snapshots")
 USER_MEMORY_TABLES: tuple[str, ...] = ("user_memory_vaults", "user_memory_entries")
+SEMANTIC_MEMORY_TABLES: tuple[str, ...] = ("semantic_memory_entries",)
 
 # The legacy baseline that existed before 20261031_0003. ``adopt-existing``
 # must accept older create_all databases that lack the revocation and dataset
 # metadata tables; migrations 0003/0005 create them afterwards.
 BASELINE_TABLES: tuple[str, ...] = HISTORICAL_TABLES + ADMIN_TABLES
 ALL_TABLES: tuple[str, ...] = (
-    BASELINE_TABLES + SECURITY_TABLES + METADATA_TABLES + USER_MEMORY_TABLES + ("chat_turn_receipts",)
+    BASELINE_TABLES
+    + SECURITY_TABLES
+    + METADATA_TABLES
+    + USER_MEMORY_TABLES
+    + SEMANTIC_MEMORY_TABLES
+    + ("chat_turn_receipts",)
 )
 
 
 def _type_signature(value: Any) -> tuple[str, int | None]:
     name = type(value).__name__.lower()
+    if name in {"largebinary", "blob", "binary", "varbinary"}:
+        return "binary", None
     if name in {"string", "varchar", "char"}:
         return "string", getattr(value, "length", None)
     if name in {"integer", "int", "bigint", "smallint"}:

@@ -386,6 +386,7 @@ async def _sse_generator(
     message: str,
     existing_slots: dict | None,
     user_memory: list[dict] | None = None,
+    semantic_memory: list[dict] | None = None,
     *,
     fresh: bool = False,
     turn_key=None,
@@ -433,6 +434,7 @@ async def _sse_generator(
         "scene": scene,
         "slots": persisted_slots,
         "user_memory": user_memory or [],
+        "semantic_memory": semantic_memory or [],
         "messages": [],
         "trace": [],
     }
@@ -683,6 +685,7 @@ async def chat(
 
     # Validate the independent vault credential before any SSE response.
     memory_items: list[dict] = []
+    semantic_items: list[dict] = []
     if x_user_memory_token is not None:
         from server.user_memory import MemoryDisabled, MemoryUnauthorized, list_memories
 
@@ -695,6 +698,17 @@ async def chat(
         except Exception as exc:
             logger.error("Memory read failed (error type: %s)", type(exc).__name__)
             raise HTTPException(status_code=503, detail="User memory storage unavailable") from exc
+        # Semantic memory is optional, untrusted context; a retrieval failure is
+        # logged and the turn continues without it (it is never evidence).
+        try:
+            from server import semantic_memory
+
+            if semantic_memory.enabled():
+                semantic_items = await asyncio.to_thread(
+                    semantic_memory.retrieve, x_user_memory_token, request.message
+                )
+        except Exception as exc:
+            logger.warning("Semantic memory retrieval skipped (error type: %s)", type(exc).__name__)
 
     return StreamingResponse(
         _sse_generator(
@@ -703,6 +717,7 @@ async def chat(
             request.message,
             request.slots,
             memory_items,
+            semantic_items,
             fresh=authorization is None,
             turn_key=turn_key,
         ),
