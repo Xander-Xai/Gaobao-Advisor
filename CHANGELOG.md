@@ -7,7 +7,8 @@ not imply production validation. The application version is maintained in
 ## Unreleased
 
 Research-default governance (2026-12-04, branch
-`governance/research-default-20261204`; not released, not merged):
+`governance/research-default-20261204`; **merged as PR #250 / squash `1aa7b17`;
+not released as a tag**):
 
 - The Chat complex-research capability is now **default-on when configured**.
   `ADMISSIONS_RESEARCH_ENABLED` and `ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED`
@@ -18,8 +19,13 @@ Research-default governance (2026-12-04, branch
   startup.
 - Added an explicit seven-path request classifier
   (`SQL_FACT` / `POLICY_RAG` / `PERSONALIZED_GRAPH` / `DETERMINISTIC_STAT` /
-  `DYNAMIC_RESEARCH` / `CLARIFY` / `REFUSE`); RAG failure routes to `REFUSE`,
-  never to dynamic research, and public chat uses this classifier.
+  `DYNAMIC_RESEARCH` / `CLARIFY` / `REFUSE`). Only `DYNAMIC_RESEARCH` changes
+  dispatch (to the approval form); the other six are the turn's labelled,
+  observable routing outcome and do **not** each start a separate workflow. A
+  confirmed policy question without retrieved evidence resolves to `REFUSE` and
+  is enforced by the deterministic evidence gate, never promoted to dynamic
+  research. Public chat records the effective path in state/trace, a metric and
+  the final SSE event.
 - Added deterministic server-side low-risk auto-authorization with a
   same-transaction `research_authorization_audit` journal
   (`AUTO_AUTHORIZED`, `approved_by == "auto_policy:v1"`); higher-risk scopes

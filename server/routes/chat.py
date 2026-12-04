@@ -24,6 +24,7 @@ from server.graph.nodes.render import _DISCLAIMER
 from server.graph.nodes.source_attribution import source_attribution_node
 from server.quality.chat_repair import chat_rewrite_enabled, generate_chat_rewrite
 from server.quality.school_score_gate import has_unbound_school_score
+from server.metrics import record_chat_route
 from slots.persistence import extract_query_state, flatten_slots
 
 logger = logging.getLogger(__name__)
@@ -86,20 +87,7 @@ def _load_chat_state(session_id: str, provided_slots: dict | None) -> tuple[dict
 # real fact. Score and rank claims remain gated.
 _ASSERTED_NUMBER = re.compile(r"(?<![0-9])(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d{4,7})\s*(?:分|位次|名)")
 _EVIDENCE_NUMBER = re.compile(r"(?<![0-9])\d+(?:\.\d+)?(?![0-9])")
-_MANAGED_RESEARCH_PATTERNS = tuple(
-    re.compile(pattern, re.IGNORECASE)
-    for pattern in (
-        r"(?:比较|对比).{0,36}(?:院校|学校|大学|专业|志愿|选校)",
-        # A selection verb needs an institution-selection noun. "大学生活规划" is
-        # a personal-planning question, not a multi-school research request, so
-        # the generic "大学" prefix plus "规划" must not trigger the route.
-        r"(?:院校|学校|专业|志愿).{0,24}(?:比较|对比|筛选|排序)",
-        r"(?:院校|选校).{0,24}(?:规划|方案)",
-        r"(?:多校|多院校|多专业).{0,30}(?:研究|分析|比较|筛选|规划)",
-        r"(?:志愿|选校|选专业).{0,16}(?:方案|规划|组合|约束|冲稳保)",
-        r"\bcompare\b.{0,36}\b(?:schools?|universities|colleges|majors)\b",
-    )
-)
+_MANAGED_RESEARCH_PATTERNS = None  # retained for backward-compatible imports
 
 
 def requires_managed_admissions_research(message: str) -> bool:
@@ -107,8 +95,14 @@ def requires_managed_admissions_research(message: str) -> bool:
 
     This is a routing hint only: it does not infer a task scope or authorize a
     provider call. False positives are preferable to an unverified model answer.
+
+    The pattern source of truth is ``research_routing.classify_request``; this
+    helper exists so callers/tests share the same decision instead of keeping a
+    second regex that could drift from the seven-path classifier.
     """
-    return any(pattern.search(message) for pattern in _MANAGED_RESEARCH_PATTERNS)
+    from server.agent.research_routing import DYNAMIC_RESEARCH, classify_request
+
+    return classify_request(message, is_research_request=None).path == DYNAMIC_RESEARCH
 
 
 def _managed_research_request_enabled() -> bool:
@@ -256,7 +250,10 @@ def _finalize_chat_answer(
     if not candidate.strip():
         candidate, model_generated = fallback, False
 
-    if model_generated and final.get("knowledge_query") and not final.get("rag_evidence"):
+    if model_generated and (
+        final.get("route_path") == "REFUSE"
+        or (final.get("knowledge_query") and not final.get("rag_evidence"))
+    ):
         # A SQL score row does not establish the text of an admissions policy.
         candidate = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
         model_generated = False
@@ -443,9 +440,16 @@ async def _sse_generator(
 
     from server.agent.research_routing import DYNAMIC_RESEARCH, classify_request
 
-    research_intent = classify_request(message).path == DYNAMIC_RESEARCH
+    # One authoritative routing decision per turn. The path is carried into
+    # state/trace, counted as a metric, and echoed on the final event so the
+    # seven-path policy is observable rather than computed and discarded.
+    route = classify_request(message)
+    initial_state["route_path"] = route.path
+    initial_state["route_reason"] = route.reason
+    research_intent = route.path == DYNAMIC_RESEARCH
     try:
         if research_intent:
+            record_chat_route(route.path)
             # Reuse the existing security gate, then go directly to the
             # approval-form prompt. Do not run SQL/RAG preparation, a provider
             # model, or the paid quality judge on this routing turn.
@@ -456,6 +460,18 @@ async def _sse_generator(
         else:
             graph = get_advisor_graph()
             result = await asyncio.to_thread(graph.invoke, initial_state)
+            # Re-classify once evidence is known so REFUSE/POLICY_RAG/etc. reflect
+            # the actual turn outcome, not just the surface phrasing. A confirmed
+            # policy question with no retrieved evidence is a REFUSE, and the
+            # deterministic answer gate below enforces it without a model call.
+            effective = classify_request(
+                message,
+                knowledge_query=bool(result.get("knowledge_query")),
+                rag_evidence=result.get("rag_evidence"),
+            )
+            result["route_path"] = effective.path
+            result["route_reason"] = effective.reason
+            record_chat_route(effective.path)
     except Exception:
         logger.exception("Chat preparation failed")
         yield f"data: {json.dumps({'type': 'error', 'code': 'GRAPH_FAILED', 'message': '服务暂时不可用，请稍后重试'})}\n\n"
@@ -508,7 +524,9 @@ async def _sse_generator(
     degraded_message = ""
 
     if is_template and llm_configured:
-        if result.get("knowledge_query") and not result.get("rag_evidence"):
+        if result.get("route_path") == "REFUSE" or (
+            result.get("knowledge_query") and not result.get("rag_evidence")
+        ):
             reply = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
             degraded = True
             degraded_message = "缺少可验证的知识依据，已停止模型生成"
@@ -611,6 +629,8 @@ async def _sse_generator(
         "session_id": session_id,
         "message_id": f"{session_id}-response",
         "session_token": create_session_token(session_id),
+        "route": final.get("route_path"),
+        "route_reason": final.get("route_reason"),
     }
     if industrial_enabled():
         done["idempotency_supported"] = True

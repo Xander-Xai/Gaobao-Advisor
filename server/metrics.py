@@ -35,6 +35,14 @@ from starlette.responses import Response
 # HTTP request metrics
 HTTP_REQUESTS = Counter("http_requests_total", "Total HTTP requests", ["method", "endpoint", "status"])
 
+# Chat routing metrics: the seven-path classifier is observable per turn so a
+# path label is not silently computed and discarded.
+CHAT_ROUTE = Counter(
+    "chat_route_total",
+    "Chat turns by effective request-routing path",
+    ["path"],
+)
+
 HTTP_REQUEST_DURATION = Histogram(
     "http_request_duration_seconds",
     "HTTP request duration in seconds",
@@ -106,9 +114,6 @@ RAG_CACHE_HITS = Counter("rag_cache_hits_total", "Total RAG cache hits")
 
 RAG_CACHE_MISSES = Counter("rag_cache_misses_total", "Total RAG cache misses")
 
-# Active sessions
-ACTIVE_SESSIONS = Counter("active_sessions_total", "Total active sessions")
-
 # === Quality Metrics ===
 
 QUALITY_ANTI_PATTERN_HITS = Counter(
@@ -123,25 +128,10 @@ QUALITY_REWRITE = Counter(
     ["reason"],
 )
 
-QUALITY_SOURCE_ATTRIBUTION_RATE = Gauge(
-    "quality_source_attribution_rate",
-    "Rate of source-attributed data points in replies",
-)
-
 QUALITY_JUDGE_SCORE = Gauge(
     "quality_judge_score",
     "LLM judge quality score by dimension",
     ["dimension"],
-)
-
-QUALITY_USER_SATISFACTION = Gauge(
-    "quality_user_satisfaction",
-    "User satisfaction rate (thumbs up / total)",
-)
-
-RAG_CACHE_HIT_RATIO = Gauge(
-    "rag_cache_hit_ratio",
-    "RAG cache hit ratio (hits / total requests)",
 )
 
 QUALITY_HALLUCINATION_DETECTED = Counter(
@@ -269,6 +259,11 @@ async def metrics():
 # ── Helper Functions ──────────────────────────────────────
 
 
+def record_chat_route(path: str) -> None:
+    """Record the effective chat routing path for one turn."""
+    CHAT_ROUTE.labels(path=path or "UNKNOWN").inc()
+
+
 def record_llm_call(model: str, provider: str, success: bool = True, error_type: str | None = None):
     """Record LLM API call metrics."""
     LLM_API_CALLS.labels(model=model, provider=provider).inc()
@@ -336,12 +331,6 @@ def record_cache_hit():
 def record_cache_miss():
     """Record RAG cache miss."""
     RAG_CACHE_MISSES.inc()
-
-
-def set_active_sessions(count: int):
-    """Set active sessions count."""
-    # Note: Prometheus Gauge would be better for this, but keeping simple
-    pass
 
 
 def record_anti_pattern_hit(pattern_type: str, severity: str = "warn"):

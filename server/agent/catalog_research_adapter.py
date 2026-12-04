@@ -27,8 +27,12 @@ class CatalogResearchError(RuntimeError):
 def read_catalog_history(client: httpx.Client, base_url: str, scope: ResearchScope, *, lease_guard=None) -> list[dict]:
     """Read complete slices within a cooperative overall deadline.
 
-    Synchronous HTTPX calls cannot be interrupted while blocked. Socket I/O has
-    a separate timeout; DNS and HTTP header processing are not a hard deadline.
+    Synchronous HTTPX calls cannot be interrupted while blocked. Each request is
+    issued with a per-request socket timeout capped at ``_IO_TIMEOUT_SECONDS``
+    and the remaining ``_CATALOG_DEADLINE_SECONDS`` budget, so a slow DNS/header
+    phase cannot exceed the socket cap and a whole multi-page read still aborts
+    once the cooperative deadline is spent. The deadline is checked between
+    pages and before parsing each response.
     """
     url = urlsplit(base_url)
     if (

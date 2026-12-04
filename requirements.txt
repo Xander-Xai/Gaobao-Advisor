@@ -27,7 +27,10 @@
 openai>=1.0.0,<3.0.0
 sqlalchemy>=2.0.0,<3.0.0
 numpy>=1.24.0,<3.0.0
-fastapi>=0.115.0
+# Upper bound: fastapi>=0.142 pulls native OTEL telemetry whose get_logger()
+# call is incompatible with opentelemetry-api>=1.46, breaking every TestClient
+# request. Pin to the reviewed 0.137.x line used by requirements.lock/uv.lock.
+fastapi>=0.115.0,<0.142
 uvicorn[standard]>=0.32.0
 websockets>=13.0
 python-multipart>=0.0.12

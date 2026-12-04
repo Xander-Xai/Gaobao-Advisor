@@ -152,8 +152,9 @@ def observe_llm_usage(
     usage_source = parsed.source if parsed is not None else "unavailable"
     cost = estimate_cost_cny(parsed)
     try:
-        from server.metrics import record_llm_usage
+        from server.metrics import record_llm_call, record_llm_usage
 
+        record_llm_call(model or "unknown", provider or "unknown")
         record_llm_usage(
             model=model or "unknown",
             provider=provider or "unknown",

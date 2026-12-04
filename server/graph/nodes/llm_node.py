@@ -83,18 +83,46 @@ def _get_llm_client() -> OpenAI:
                     api_key=api_key,
                     base_url=cfg["base_url"],
                     timeout=cfg.get("timeout", 120.0),
-                    max_retries=2,
+                    # Retries are owned by _sync_retry below. Leaving the SDK's
+                    # own retries on would compound them (3x3 attempts) and make
+                    # the observed call count unbounded relative to config.
+                    max_retries=0,
                 )
     return _client
 
 
+SYSTEM_PROMPT_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "..", "system_prompt.md")
+SYSTEM_PROMPT_FALLBACK = "你是一个资深高考志愿规划师。"
+SYSTEM_PROMPT_VERSION = "unknown"
+
+
+def _prompt_version(text: str) -> str:
+    for line in text.splitlines()[:5]:
+        marker = "prompt_version:"
+        if marker in line:
+            return line.split(marker, 1)[1].split(".", 1)[0].strip()
+    return "unversioned"
+
+
 def _load_system_prompt() -> str:
-    path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "system_prompt.md")
+    """Load the versioned repo-root system prompt; log explicitly on fallback.
+
+    The fallback keeps the service available but is intentionally minimal. It is
+    logged at WARNING so a missing prompt file is observable instead of silently
+    degrading every chat turn to a one-line persona.
+    """
+    global SYSTEM_PROMPT_VERSION
     try:
-        with open(path, encoding="utf-8") as f:
-            return f.read()
+        with open(SYSTEM_PROMPT_PATH, encoding="utf-8") as f:
+            prompt = f.read().strip()
+        if prompt:
+            SYSTEM_PROMPT_VERSION = _prompt_version(prompt)
+            return prompt
+        logger.warning("system prompt is empty; using fallback")
     except FileNotFoundError:
-        return "你是一个资深高考志愿规划师。"
+        logger.warning("system prompt file missing (%s); using fallback", SYSTEM_PROMPT_PATH)
+    SYSTEM_PROMPT_VERSION = "fallback"
+    return SYSTEM_PROMPT_FALLBACK
 
 
 # ── Sync retry (for thread-pool / synchronous graph) ──────────────
