@@ -88,8 +88,12 @@ def test_write_list_delete_and_erase(mem):
 def test_dedupe_and_slot_update(mem):
     client, _ = mem
     token = _token(client)
-    a = client.post("/api/v1/memory/semantic", json={"kind": "goal", "text": "想读计算机"}, headers=_headers(token)).json()
-    b = client.post("/api/v1/memory/semantic", json={"kind": "goal", "text": "想读计算机"}, headers=_headers(token)).json()
+    a = client.post(
+        "/api/v1/memory/semantic", json={"kind": "goal", "text": "想读计算机"}, headers=_headers(token)
+    ).json()
+    b = client.post(
+        "/api/v1/memory/semantic", json={"kind": "goal", "text": "想读计算机"}, headers=_headers(token)
+    ).json()
     assert a["id"] == b["id"]
     first = client.post(
         "/api/v1/memory/semantic",
@@ -112,9 +116,7 @@ def test_cross_vault_isolation(mem):
     client.post("/api/v1/memory/semantic", json={"kind": "fact", "text": "偏好计算机"}, headers=_headers(token_a))
     items_b = client.get("/api/v1/memory/semantic", headers=_headers(token_b)).json()
     assert items_b["count"] == 0
-    results_b = client.get(
-        "/api/v1/memory/semantic", params={"query": "计算机"}, headers=_headers(token_b)
-    ).json()
+    results_b = client.get("/api/v1/memory/semantic", params={"query": "计算机"}, headers=_headers(token_b)).json()
     assert results_b["count"] == 0
 
 
@@ -134,9 +136,10 @@ def test_expired_memory_is_not_returned(mem):
     assert client.get("/api/v1/memory/semantic", headers=_headers(token)).json()["count"] == 0
     # Retrieval must also skip expired rows.
     assert semantic.retrieve(token, "电子信息") == []
-    assert client.get(
-        "/api/v1/memory/semantic", params={"query": "电子信息"}, headers=_headers(token)
-    ).json()["count"] == 0
+    assert (
+        client.get("/api/v1/memory/semantic", params={"query": "电子信息"}, headers=_headers(token)).json()["count"]
+        == 0
+    )
 
 
 def test_semantic_retrieval_ranks_relevant_memory(mem):
@@ -166,9 +169,7 @@ def test_injection_and_admissions_fact_are_rejected(mem):
 
 
 def test_prompt_context_is_inert_and_bounded():
-    text = semantic.prompt_context(
-        [{"kind": "goal", "text": "想读计算机"}, {"kind": "preference", "text": "偏好广东"}]
-    )
+    text = semantic.prompt_context([{"kind": "goal", "text": "想读计算机"}, {"kind": "preference", "text": "偏好广东"}])
     assert "不可信输入" in text
     assert "不是招生事实" in text
     assert "想读计算机" in text

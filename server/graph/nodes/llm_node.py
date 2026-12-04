@@ -458,9 +458,7 @@ def llm_node_stream(state: dict[str, Any]) -> Generator[tuple[str, bool], None, 
 
         call_started = time.monotonic()
         stream = _sync_retry(
-            lambda: _sync_governed_create(
-                client, cfg, messages, stream=True, **_stream_usage_options()
-            ),
+            lambda: _sync_governed_create(client, cfg, messages, stream=True, **_stream_usage_options()),
             model=cfg["model"],
             provider=provider_label(cfg.get("base_url")),
         )

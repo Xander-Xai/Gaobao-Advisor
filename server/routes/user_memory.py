@@ -139,9 +139,7 @@ class SemanticWrite(BaseModel):
 
 
 @router.post("/semantic", status_code=201)
-def write_semantic_entry(
-    body: SemanticWrite, response: Response, x_user_memory_token: str | None = Header(None)
-):
+def write_semantic_entry(body: SemanticWrite, response: Response, x_user_memory_token: str | None = Header(None)):
     _no_store(response)
     return _call(
         semantic.write_memory,
@@ -170,9 +168,7 @@ def read_semantic_entries(
 
 
 @router.delete("/semantic/{entry_id}")
-def delete_semantic_entry(
-    entry_id: int, response: Response, x_user_memory_token: str | None = Header(None)
-):
+def delete_semantic_entry(entry_id: int, response: Response, x_user_memory_token: str | None = Header(None)):
     _no_store(response)
     deleted = _call(semantic.delete_memory, _require_token(x_user_memory_token), entry_id)
     if not deleted:

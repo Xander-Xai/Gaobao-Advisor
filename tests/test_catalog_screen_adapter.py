@@ -78,4 +78,6 @@ def test_read_catalog_screen_rejects_inconsistent_count():
 
 def test_read_catalog_screen_rejects_non_origin_base_url():
     with pytest.raises(ValueError):
-        read_catalog_screen(_client(lambda r: httpx.Response(200)), "http://catalog:8081/api", province="p", subject_type="s")
+        read_catalog_screen(
+            _client(lambda r: httpx.Response(200)), "http://catalog:8081/api", province="p", subject_type="s"
+        )

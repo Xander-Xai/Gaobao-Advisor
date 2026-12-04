@@ -116,9 +116,7 @@ def model_call(
     task_budget: TaskBudget | None = None,
 ):
     budget = _budget_for(task_budget)
-    lease, reservation = _reserve(
-        provider, model, operation, estimated_input_tokens, reserved_output_tokens, budget
-    )
+    lease, reservation = _reserve(provider, model, operation, estimated_input_tokens, reserved_output_tokens, budget)
     call = GovernedCall(lease, budget, reservation)
     try:
         yield call

@@ -252,8 +252,7 @@ def _finalize_chat_answer(
         candidate, model_generated = fallback, False
 
     if model_generated and (
-        final.get("route_path") == "REFUSE"
-        or (final.get("knowledge_query") and not final.get("rag_evidence"))
+        final.get("route_path") == "REFUSE" or (final.get("knowledge_query") and not final.get("rag_evidence"))
     ):
         # A SQL score row does not establish the text of an admissions policy.
         candidate = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
@@ -528,9 +527,7 @@ async def _sse_generator(
     turn_budget = TaskBudget(profile="consultation")
 
     if is_template and llm_configured:
-        if result.get("route_path") == "REFUSE" or (
-            result.get("knowledge_query") and not result.get("rag_evidence")
-        ):
+        if result.get("route_path") == "REFUSE" or (result.get("knowledge_query") and not result.get("rag_evidence")):
             reply = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
             degraded = True
             degraded_message = "缺少可验证的知识依据，已停止模型生成"
@@ -704,9 +701,7 @@ async def chat(
             from server import semantic_memory
 
             if semantic_memory.enabled():
-                semantic_items = await asyncio.to_thread(
-                    semantic_memory.retrieve, x_user_memory_token, request.message
-                )
+                semantic_items = await asyncio.to_thread(semantic_memory.retrieve, x_user_memory_token, request.message)
         except Exception as exc:
             logger.warning("Semantic memory retrieval skipped (error type: %s)", type(exc).__name__)
 

@@ -84,7 +84,9 @@ class TaskBudget:
 
     def _check_deadline(self) -> None:
         if time.monotonic() - self._state.started > self.limits.deadline_seconds:
-            raise BudgetExhausted("deadline_seconds", int(self.limits.deadline_seconds), int(time.monotonic() - self._state.started))
+            raise BudgetExhausted(
+                "deadline_seconds", int(self.limits.deadline_seconds), int(time.monotonic() - self._state.started)
+            )
 
     def reserve_call(self, estimated_tokens: int = 0) -> Reservation:
         with self._lock:

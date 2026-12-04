@@ -50,7 +50,9 @@ def test_tpm_reservation_and_settlement():
 
 def test_disabled_governor_admits(monkeypatch):
     monkeypatch.setenv("GAOBAO_LLM_GOVERNOR_ENABLED", "false")
-    g = LLMGovernor(limits=QuotaLimits(rpm=1, tpm=1, max_concurrency=1, reserved_output_tokens=0), force_backend="local")
+    g = LLMGovernor(
+        limits=QuotaLimits(rpm=1, tpm=1, max_concurrency=1, reserved_output_tokens=0), force_backend="local"
+    )
     lease = g.acquire("p4", estimated_input_tokens=1_000_000)
     assert lease.backend == "disabled"
     g.settle(lease)

@@ -145,7 +145,9 @@ def offline_eval() -> dict:
         hit = rank is not None
         hits += int(hit)
         rr.append(1.0 / rank if rank else 0.0)
-        rows.append({"query": query["query"], "style": query["style"], "gold": query["gold"], "rank": rank, "top": texts})
+        rows.append(
+            {"query": query["query"], "style": query["style"], "gold": query["gold"], "rank": rank, "top": texts}
+        )
     recall = hits / len(QUERIES)
     mrr = sum(rr) / len(rr)
 
@@ -170,7 +172,9 @@ def offline_eval() -> dict:
         "slot_updated_to": updated[0]["text"] if updated else None,
         "slot_version": updated[0]["version"] if updated else None,
         "literal_recall": round(
-            sum(1 for r in rows if r["style"] == "literal" and r["rank"]) / max(1, sum(1 for r in rows if r["style"] == "literal")), 4
+            sum(1 for r in rows if r["style"] == "literal" and r["rank"])
+            / max(1, sum(1 for r in rows if r["style"] == "literal")),
+            4,
         ),
         "paraphrase_recall": round(
             sum(1 for r in rows if r["style"] == "paraphrase" and r["rank"])
@@ -183,7 +187,9 @@ def offline_eval() -> dict:
 def _build_messages(scenario: dict, arm: str, token: str | None = None) -> list[dict]:
     blocks = []
     if arm in ("B", "C") and scenario["structured"]:
-        blocks.append(user_memory.prompt_context([{"memory_key": m["key"], "value": m["value"]} for m in scenario["structured"]]))
+        blocks.append(
+            user_memory.prompt_context([{"memory_key": m["key"], "value": m["value"]} for m in scenario["structured"]])
+        )
     if arm == "C" and token:
         try:
             items = semantic.retrieve(token, scenario["question"], top_k=3)
@@ -221,7 +227,7 @@ def _call_model(messages: list[dict], *, attempts: int = 3) -> dict:
                 timeout=120.0,
             )
             if response.status_code in (429, 500, 502, 503) and attempt < attempts - 1:
-                time.sleep(min(2 ** attempt, 8))
+                time.sleep(min(2**attempt, 8))
                 continue
             response.raise_for_status()
             payload = response.json()
@@ -239,7 +245,7 @@ def _call_model(messages: list[dict], *, attempts: int = 3) -> dict:
         except Exception as exc:
             last_error = exc
             if attempt < attempts - 1:
-                time.sleep(min(2 ** attempt, 8))
+                time.sleep(min(2**attempt, 8))
     raise RuntimeError(type(last_error).__name__ if last_error else "provider failure")
 
 
@@ -268,7 +274,16 @@ def real_model_eval(token: str) -> dict:
     for memory in MEMORIES:
         semantic_memories.append(semantic.write_memory(token, kind=memory["kind"], text=memory["text"]))
     arms = {
-        arm: {"pref": [], "wrong": 0, "input_tokens": 0, "output_tokens": 0, "latency": 0.0, "n": 0, "attempted": 0, "errors": 0}
+        arm: {
+            "pref": [],
+            "wrong": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "latency": 0.0,
+            "n": 0,
+            "attempted": 0,
+            "errors": 0,
+        }
         for arm in ("A", "B", "C")
     }
     details = []
