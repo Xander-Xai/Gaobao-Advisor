@@ -151,7 +151,13 @@ const stageByStatus = {
 const active = computed(() => runId.value && !terminal.includes(status.value))
 const hasReport = computed(() => ['SUCCEEDED', 'NEEDS_REVIEW'].includes(status.value))
 const latestAssistant = computed(() => [...chat.messages].reverse().find(message => message.role === 'assistant'))
-const capability = computed(() => serviceCapability.value || optionsCapability.value || null)
+const capability = computed(() => {
+  const service = serviceCapability.value
+  const options = optionsCapability.value
+  if (service?.reasons?.length) return service
+  if (options?.reasons?.length) return options
+  return service || options || null
+})
 const capabilityUsable = computed(() => capability.value?.enabled === true && capability.value?.execution_ready === true)
 const capabilityReasons = computed(() => {
   if (Array.isArray(capability.value?.reasons) && capability.value.reasons.length) return capability.value.reasons
@@ -288,7 +294,10 @@ async function submit() {
 
 async function loadCapability() {
   try {
-    const { data, error: apiError } = await chatResearchAPI.capability()
+    const { data, error: apiError } = await chatResearchAPI.capability({
+      sessionId: chat.currentSessionId,
+      token: chat.sessionToken,
+    })
     if (!apiError && data) serviceCapability.value = data
   } catch {
     serviceCapability.value = null
@@ -311,7 +320,7 @@ async function loadOptions() {
     if (apiError) throw new Error(apiError.message || '无法读取已授权数据目录。')
     if (chat.currentSessionId !== sessionId || chat.sessionToken !== token) return
     options.value = data
-    if (data?.capability && !serviceCapability.value) optionsCapability.value = data.capability
+    if (data?.capability) optionsCapability.value = data.capability
   } catch (err) {
     if (chat.currentSessionId === sessionId && chat.sessionToken === token) {
       error.value = err?.message || '无法读取已授权数据目录。'

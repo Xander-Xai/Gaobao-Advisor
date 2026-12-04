@@ -227,7 +227,7 @@ def test_research_cli_gates_use_selected_provider(monkeypatch, tmp_path, entry):
     else:
         module = admissions_deepagents
         monkeypatch.setattr(module, "ResearchScope", stop)
-        monkeypatch.delenv("ADMISSIONS_RESEARCH_ENABLED", raising=False)
+        monkeypatch.setenv("ADMISSIONS_RESEARCH_ENABLED", "false")
         args = [
             "--authorized-data",
             "--authorize-model-call",
@@ -262,3 +262,38 @@ def test_research_cli_gates_use_selected_provider(monkeypatch, tmp_path, entry):
     monkeypatch.setenv("MINIMAX_API_KEY", "fictional-minimax")
     with pytest.raises(PassedGate):
         module.main(args)
+
+
+def test_direct_engine_refuses_by_default_when_managed_research_enabled(monkeypatch):
+    from server.agent import admissions_deepagents
+
+    monkeypatch.delenv("ADMISSIONS_RESEARCH_ENABLED", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        admissions_deepagents.main(
+            [
+                "--authorized-data",
+                "--authorize-model-call",
+                "--approval-ref",
+                "test",
+                "--school-ids",
+                "1",
+                "2",
+                "--major-id",
+                "1",
+                "--province",
+                "test",
+                "--subject-type",
+                "test",
+                "--batch",
+                "test",
+                "--year-from",
+                "2020",
+                "--year-to",
+                "2021",
+                "--model",
+                "MiniMax-M3",
+                "--out",
+                "/tmp/out",
+            ]
+        )
+    assert exc.value.code == 2

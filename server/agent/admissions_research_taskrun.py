@@ -347,6 +347,8 @@ class ResearchJournal:
             decision_label = decision.label if decision is not None else "HUMAN_APPROVAL_REQUIRED"
             if auto:
                 decision_label = "AUTO_AUTHORIZED"
+            elif decision is not None and decision.auto_approve:
+                decision_label = "AUTO_AUTHORIZATION_DENIED"
             db.execute(
                 "INSERT INTO authorized_research_runs "
                 "(id,owner,idem,spec,spec_sha256,state,approver,created,updated) "

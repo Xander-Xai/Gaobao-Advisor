@@ -259,7 +259,7 @@ docker compose --env-file .env.industrial -f docker-compose.industrial.yml down
 
 项目提供普通咨询 API 的无 Key 演示。复杂研究能力在完成配置的标准运行时默认开放：主开关 `ADMISSIONS_RESEARCH_ENABLED` 与用户入口 `ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED` 默认 `true`，`ADMISSIONS_RESEARCH_EMERGENCY_STOP` 默认 `false`（紧急停止立即关闭新请求和执行），`ADMISSIONS_RESEARCH_AUTO_AUTHORIZE` 默认 `true`，`ADMISSIONS_RESEARCH_AUTO_DAILY_LIMIT` 默认 2（每会话 24 小时自动授权上限），`ADMISSIONS_RESEARCH_WORKER_ENABLED` 默认 `true`、`ADMISSIONS_RESEARCH_WORKER_BATCH` 默认 1（上限 3）。仍需显式配置 `ADMISSIONS_RESEARCH_DATASET_REF`、私有 0700 目录下的 `ADMISSIONS_RESEARCH_JOURNAL`、`ADMISSIONS_RESEARCH_MODEL_ID`、`ADMISSIONS_RESEARCH_IMAGE_ID`（sha256 固定摘要）与 `ADMISSIONS_RESEARCH_APPROVAL_REF`，并具备研究模型凭据。缺少任何一项时 Web 入口列出具体原因，不会伪造研究进度或结果；industrial profile 在启动时要求主开关为 `false`。
 
-Web 入口位于 Chat 的结构化研究表单：前端优先请求专用 `GET /capability`，并回退到 `/options` 的 `capability` 字段与 SSE `research_intent.reasons` 展示就绪状态；提交后通过 `GET /{run_id}/authorization-audit` 查看授权决策。专用端点已验证可用；匿名请求只返回布尔状态，带会话凭据时返回明确的前置条件原因。低风险范围（授权数据集、固定镜像、批准模型/策略、会话所有者、两校且最多五年跨度、出站抓取关闭、无提权标记）由服务端确定性策略自动授权，审计决策 `AUTO_AUTHORIZED`、审批者 `auto_policy:v1`；其余请求保持 `PENDING_APPROVAL`，由独立运营人员审批（maker-checker 不变）。LLM 不授予权限。进程内 Supervisor 只消费已批准任务，运营 CLI/调度器仍保留用于显式受控运行。
+Web 入口位于 Chat 的结构化研究表单：前端优先请求专用 `GET /capability`，并回退到 `/options` 的 `capability` 字段与 SSE `research_intent.reasons` 展示就绪状态；提交后通过 `GET /{run_id}/authorization-audit` 查看授权决策。专用端点已验证可用；匿名请求只返回布尔状态，带会话凭据时返回明确的前置条件原因。低风险范围（授权数据集、固定镜像、批准模型/策略、会话所有者、两校且最多五个连续年份、出站抓取关闭、无提权标记）由服务端确定性策略自动授权，审计决策 `AUTO_AUTHORIZED`、审批者 `auto_policy:v1`；其余请求保持 `PENDING_APPROVAL`，由独立运营人员审批（maker-checker 不变）。LLM 不授予权限。进程内 Supervisor 只消费已批准任务，运营 CLI/调度器仍保留用于显式受控运行。
 
 可在无外部模型调用的前提下复现路由分类、能力门、授权审计、会话隔离、幂等和私有报告契约：
 

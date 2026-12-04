@@ -81,6 +81,7 @@ def test_emergency_stop_disables_master_capability(research_env, monkeypatch):
         ("请比较两所院校并结合专业约束制定志愿方案", {}, "DYNAMIC_RESEARCH"),
         ("我想报考但还没填省份", {"profile_complete": False}, "CLARIFY"),
         ("请解释平行志愿规则", {"rag_evidence": False}, "REFUSE"),
+        ("比较两个专业的选科要求", {}, "POLICY_RAG"),
     ],
 )
 def test_routing_policy_selects_one_authoritative_path(message, kwargs, expected):
@@ -277,3 +278,4 @@ def test_auto_authorization_daily_limit_downgrades_to_human_approval(admin_clien
         headers=_headers(),
     )
     assert "auto_daily_limit_reached" in audit.json()[0]["reasons"]
+    assert audit.json()[0]["decision"] == "AUTO_AUTHORIZATION_DENIED"

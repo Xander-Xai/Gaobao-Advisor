@@ -51,7 +51,7 @@ auto-authorization is enabled (default `true`), no emergency stop,
 matches the configured authorized reference, the sandbox image is the
 configured pinned digest, the model ID and approval reference match
 configuration and the provider identity still matches, the scope has exactly
-two schools with `year_to - year_from <= 5`, and the spec carries no
+two schools with `year_to - year_from <= 4` (at most five continuous years), and the spec carries no
 admin/role/privilege/write/shell markers. The journal then stores state
 `APPROVED`, approver `auto_policy:v1` and an `AUTO_AUTHORIZED` audit row. Any
 failed condition leaves the run `PENDING_APPROVAL` with

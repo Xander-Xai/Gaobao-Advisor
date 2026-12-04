@@ -48,9 +48,13 @@ def classify_request(
     is_research_request: bool | None = None,
 ) -> Route:
     """Choose one authoritative path. Explicit research requests win first."""
+    explicit = is_research_request is not None
     if is_research_request is None:
         is_research_request = bool(_DYNAMIC.search(message or ""))
-    if is_research_request:
+    policy_comparison = bool(_POLICY.search(message or "")) and not re.search(
+        r"院校|学校|选校|冲稳保|志愿方案", message or ""
+    )
+    if is_research_request and (explicit or not policy_comparison):
         return Route(DYNAMIC_RESEARCH, "explicit dynamic multi-stage research request")
     if rag_evidence is False:
         return Route(REFUSE, "no verifiable evidence; refuse or degrade instead of researching")

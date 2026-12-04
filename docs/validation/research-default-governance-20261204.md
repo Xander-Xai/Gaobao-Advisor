@@ -139,6 +139,18 @@ and the dependent status/architecture documents were corrected. The endpoint is
 now a verified deterministic contract; this does not change any scenario verdict
 above and is not a real-model acceptance claim.
 
+Post-review hardening applied in the same change set:
+- the emergency/master switch is also checked in the journal `claim()` and
+  `guard()` execution boundary, not only at request time;
+- a 24h per-owner auto-approval cap (default 2) downgrades further low-risk
+  requests to human approval and records `AUTO_AUTHORIZATION_DENIED`;
+- the standalone direct engine now refuses by default when managed research is
+  enabled, instead of only when the switch is explicitly `true`;
+- comparison-style policy questions are routed to `POLICY_RAG` rather than the
+  dynamic-research path;
+- the frontend sends the session credential to `/capability` and prefers the
+  richer reason list from `/options`.
+
 ## 7. Commands actually run and their results
 
 1. Baseline and branch:
@@ -201,7 +213,7 @@ python3 -m pytest tests/test_research_acceptance_matrix.py \
   tests/test_research_default_governance.py -q --no-cov
 ```
 
-Result: **`33 passed, 3 xfailed, 2 warnings in 14.73s`** after two additional
+Result: **`34 passed, 3 xfailed, 2 warnings in 20.28s`** after the review-driven
 execution-boundary/daily-limit regression tests were added. The 3 xfails are
 scenarios 9, 10 and 15 (strict, missing real prerequisites). Warnings are
 pre-existing Starlette/Pydantic deprecation and namespace warnings, not

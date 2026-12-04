@@ -38,7 +38,7 @@ industrial profile still requires `ADMISSIONS_RESEARCH_ENABLED=false` at startup
   session ownership and idempotency. They do not call a real model.
 - The companion acceptance matrix (a separate agent's scope) ran
   `python3 -m pytest tests/test_research_acceptance_matrix.py tests/test_research_default_governance.py -q --no-cov`
-  → **33 passed, 3 xfailed**: 12 deterministic PASS rows and three real-execution
+  → **34 passed, 3 xfailed**: 12 deterministic PASS rows and three real-execution
   scenarios (9/10/15) `BLOCKED` as strict xfails; the paired comparison is
   `NOT_EXECUTED`. The capability-endpoint defect found during that run was fixed
   and the final result re-recorded in the dated validation report.

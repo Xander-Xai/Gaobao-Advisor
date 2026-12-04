@@ -71,7 +71,7 @@ def evaluate_auto_authorization(
             reasons.append("provider_identity_changed")
     except (ValueError, TypeError, OSError):
         reasons.append("provider_identity_unverifiable")
-    if scope.year_to - scope.year_from > 5 or len({*scope.school_ids}) != 2:
+    if scope.year_to - scope.year_from > 4 or len({*scope.school_ids}) != 2:
         reasons.append("scope_exceeds_budget")
     if any(key in spec for key in ("admin", "role", "privilege", "write", "shell")):
         reasons.append("privilege_escalation_marker")
