@@ -24,7 +24,8 @@ dated audit records remain historical snapshots and should not be read as live s
 - [Industrial release contract](architecture/industrial-release-contract.md) —
   deployment candidate, configuration and release gates; not a production approval.
 - [Approved admissions research TaskRun](admissions-research-taskrun.md) —
-  private journal, approval, worker, evidence checks and report boundary.
+  default-on-when-configured chat requests, deterministic auto-authorization and
+  audit, private journal, human approval, in-process supervisor and report boundary.
 - [Chat research report](admissions-research-private-report-20261125.md) —
   session-owned request and report behavior.
 - [API reference](../openapi.yaml) / [JSON schema](../openapi.json) — generated
@@ -57,6 +58,7 @@ dated audit records remain historical snapshots and should not be read as live s
 - [Real-model business evaluation, 2026-12-02](validation/real-model-eval-20261202.md)
 - [MiniMax real-model research acceptance, 2026-12-01](validation/minimax-real-acceptance-20261201.md)
 - [MiniMax research, Worker, Java and stability acceptance, 2026-12-03](validation/minimax-final-acceptance-20261203.md)
+- [Research-default governance, 2026-12-04](validation/research-default-governance-20261204.md) — default-on capability contract, route classifier, authorization audit and supervisor; real acceptance is blocked here and production remains HOLD.
 - [Harness and business acceptance snapshot, 2026-11-26](validation/harness-business-acceptance-20261126.md)
 - [Context/provider budget evaluation](validation/context-ab-provider-budget.md)
 - [Session snapshot validation](validation/session-compaction-snapshot-20261124.md)

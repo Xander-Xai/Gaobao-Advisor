@@ -55,9 +55,16 @@ def digest(value) -> str:
     return hashlib.sha256(canonical(value).encode()).hexdigest()
 
 
+def research_switches_open() -> bool:
+    return (
+        os.getenv("ADMISSIONS_RESEARCH_ENABLED", "true").strip().lower() == "true"
+        and os.getenv("ADMISSIONS_RESEARCH_EMERGENCY_STOP", "false").strip().lower() != "true"
+    )
+
+
 def configured_dataset() -> str:
-    if os.getenv("ADMISSIONS_RESEARCH_ENABLED", "").lower() != "true":
-        raise ValueError("Approved admissions research is disabled")
+    if not research_switches_open():
+        raise ValueError("Approved admissions research is disabled or in emergency stop")
     ref = os.getenv("ADMISSIONS_RESEARCH_DATASET_REF", "")
     if not DATASET.fullmatch(ref):
         raise ValueError("Explicit authorized dataset reference required")
@@ -195,6 +202,12 @@ class ResearchJournal:
                 failure TEXT, created REAL NOT NULL, updated REAL NOT NULL,
                 UNIQUE(owner, idem))"""
             )
+            db.execute(
+                """CREATE TABLE IF NOT EXISTS research_authorization_audit (
+                id TEXT PRIMARY KEY, run_id TEXT NOT NULL, owner TEXT NOT NULL,
+                action TEXT NOT NULL, decision TEXT NOT NULL, reasons TEXT NOT NULL,
+                spec_sha256 TEXT NOT NULL, actor TEXT NOT NULL, created REAL NOT NULL)"""
+            )
 
     def _check_private_file(self):
         # A hard-linked alias would otherwise use a different worker-lock pathname.
@@ -283,7 +296,7 @@ class ResearchJournal:
         if row["owner"] != actor and not admin:
             raise ResearchNotFound("Unknown research run")
 
-    def create(self, owner: str, key: str, spec: dict):
+    def create(self, owner: str, key: str, spec: dict, decision=None):
         validate_spec(spec)
         if "model_identity" in spec:
             raise ValueError("Research provider identity is server-managed")
@@ -313,10 +326,50 @@ class ResearchJournal:
                 raise ResearchConflict("Journal quota")
             run_id = "research_" + secrets.token_hex(16)
             now = time.time()
+            from server.agent.research_authorization import AUTO_APPROVER
+
+            auto = decision is not None and decision.auto_approve
+            reasons = list(decision.reasons) if decision is not None else []
+            if auto:
+                try:
+                    daily_limit = max(0, min(20, int(os.getenv("ADMISSIONS_RESEARCH_AUTO_DAILY_LIMIT", "2"))))
+                except ValueError:
+                    daily_limit = 2
+                used = db.execute(
+                    "SELECT COUNT(*) FROM authorized_research_runs WHERE owner=? AND approver=? AND created>=?",
+                    (owner, AUTO_APPROVER, now - 86400),
+                ).fetchone()[0]
+                if used >= daily_limit:
+                    auto = False
+                    reasons.append("auto_daily_limit_reached")
+            state = "APPROVED" if auto else "PENDING_APPROVAL"
+            approver = AUTO_APPROVER if auto else None
+            decision_label = decision.label if decision is not None else "HUMAN_APPROVAL_REQUIRED"
+            if auto:
+                decision_label = "AUTO_AUTHORIZED"
+            elif decision is not None and decision.auto_approve:
+                decision_label = "AUTO_AUTHORIZATION_DENIED"
             db.execute(
                 "INSERT INTO authorized_research_runs "
-                "(id,owner,idem,spec,spec_sha256,state,created,updated) VALUES(?,?,?,?,?,'PENDING_APPROVAL',?,?)",
-                (run_id, owner, key, canonical(spec), digest(spec), now, now),
+                "(id,owner,idem,spec,spec_sha256,state,approver,created,updated) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
+                (run_id, owner, key, canonical(spec), digest(spec), state, approver, now, now),
+            )
+            db.execute(
+                "INSERT INTO research_authorization_audit "
+                "(id,run_id,owner,action,decision,reasons,spec_sha256,actor,created) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
+                (
+                    "audit_" + secrets.token_hex(16),
+                    run_id,
+                    owner,
+                    "create",
+                    decision_label,
+                    canonical(reasons),
+                    digest(spec),
+                    AUTO_APPROVER if auto else "request",
+                    now,
+                ),
             )
             return self._view(self._row(db, run_id))
 
@@ -346,14 +399,48 @@ class ResearchJournal:
             ).fetchall()
             return [self._view(self._row(db, row["id"])) for row in rows]
 
+    def authorization_audit(self, run_id: str, actor: str, *, admin: bool = False):
+        with self.tx() as db:
+            row = self._row(db, run_id)
+            self._visible(row, actor, admin)
+            return [
+                {
+                    "action": item["action"],
+                    "decision": item["decision"],
+                    "reasons": json.loads(item["reasons"]),
+                    "actor": item["actor"],
+                    "created": item["created"],
+                }
+                for item in db.execute(
+                    "SELECT * FROM research_authorization_audit WHERE run_id=? ORDER BY created,id", (run_id,)
+                ).fetchall()
+            ]
+
     def approve(self, run_id: str, approver: str, spec_sha256: str):
         with self.tx() as db:
             row = self._row(db, run_id)
             if row["owner"] == approver or row["state"] != "PENDING_APPROVAL" or row["spec_sha256"] != spec_sha256:
                 raise ResearchConflict("Independent approval of exact request required")
+            now = time.time()
             db.execute(
                 "UPDATE authorized_research_runs SET state='APPROVED',approver=?,updated=? WHERE id=?",
-                (approver, time.time(), run_id),
+                (approver, now, run_id),
+            )
+            db.execute(
+                "INSERT INTO research_authorization_audit "
+                "(id,run_id,owner,action,decision,reasons,spec_sha256,actor,created) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
+                (
+                    "audit_" + secrets.token_hex(16),
+                    run_id,
+                    row["owner"],
+                    "approve",
+                    "HUMAN_APPROVED",
+                    canonical([]),
+                    spec_sha256,
+                    approver,
+                    now,
+                ),
             )
             return self._view(self._row(db, run_id))
 
@@ -409,6 +496,8 @@ class ResearchJournal:
             return selected
 
     def claim(self, run_id: str, dataset_ref: str, *, validate_model=None):
+        if not research_switches_open():
+            raise ResearchConflict("Research capability disabled or in emergency stop")
         with self.tx() as db:
             row = self._row(db, run_id)
             spec = json.loads(row["spec"])
@@ -430,6 +519,8 @@ class ResearchJournal:
             return spec, lease
 
     def guard(self, run_id: str, lease: str):
+        if not research_switches_open():
+            raise ResearchConflict("Research capability disabled or in emergency stop")
         self.expire_abandoned()
         with self.tx() as db:
             row = self._row(db, run_id)
@@ -637,6 +728,7 @@ def render_aggregate_report(item: dict) -> str:
             "任务: " + canonical(item["run_id"]),
             "状态: " + item["status"],
             "研究范围: " + canonical(item["spec"]["scope"]),
+            "数据来源: 已授权数据集 " + str(item["spec"].get("dataset_ref", "")),
             "覆盖缺口: " + canonical(result["coverage"]),
             "历史分数与位次统计: " + canonical(result["analysis"]),
             "证据摘要: " + result["evidence_sha256"],

@@ -191,6 +191,9 @@ export const highlightAPI = {
 }
 
 export const chatResearchAPI = {
+  capability({ sessionId, token } = {}) {
+    return _request(`/chat/research-runs/capability${_toQuery({ session_id: sessionId })}`, { token })
+  },
   options({ sessionId, schoolQuery = '', majorQuery = '', token }) {
     return _request(`/chat/research-runs/options${_toQuery({ session_id: sessionId, school_query: schoolQuery, major_query: majorQuery })}`, { token })
   },

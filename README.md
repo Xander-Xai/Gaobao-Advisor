@@ -30,7 +30,7 @@ GAOBAO_HTTP_PORT=18080 python scripts/compose_standard.py --project-name gaobao-
 - 进行多轮志愿咨询，查询院校、专业、历史录取数据与招生计划。
 - 在知识检索有依据时查看来源；缺证据、数据或检索资产异常时明确降级或拒答。
 - 通过 Vue 数据浏览器查看演示数据，并用 Java Catalog 的只读接口按省份、年份、科类和分数/位次筛选招生历史；通过运营工作台管理质检任务和审核。
-- 在显式启用的非生产环境中提交结构化复杂研究请求；请求属于会话所有者，进入独立审批与私有任务流程，完成后仅返回经过校验的汇总报告。
+- 在完成授权数据、模型、Sandbox 与审批策略配置的标准运行时中提交结构化复杂研究请求；请求属于会话所有者，低风险范围由服务端确定性策略自动授权，高风险仍需独立运营审批，完成后仅返回经过校验的汇总报告。
 - 用合成基准、独立数据 Oracle 和集成测试检查执行边界，而不把合成结果当作真实模型质量或招生效果。
 - 当前没有面向用户的真实志愿清单审核入口；管理端合成决策卡仅用于规则回归与评测，不构成个人方案审核或录取建议。
 
@@ -45,18 +45,23 @@ flowchart LR
     Gateway -->|只读目录| Catalog[Java Catalog]
     Nginx -->|WebSocket| API
 
-    API --> Route{确定性意图路由}
-    Route -->|普通咨询| Graph[LangGraph 咨询准备图]
+    API --> Route{请求分类 classify_request}
+    Route -->|其余六类路径| Graph[LangGraph 咨询准备图]
+    Route -->|DYNAMIC_RESEARCH| Gate{能力门 research_gate}
+    Gate -->|不可用：显式原因| Unavailable[不生成进度或伪造结果]
+    Gate -->|已配置| Form[结构化研究表单]
     Graph --> SQL[结构化 SQL 查询]
     Graph --> RAG[BM25 / 可选 Dense RAG]
     SQL --> Evidence[来源与质量校验]
     RAG --> Evidence
     Evidence --> Persist[持久化最终答复]
     Persist -->|SSE| Vue
-    Route -->|复杂研究提示| Form[结构化研究表单]
-    Form -->|会话 Bearer / 幂等请求| Journal[(私有 Research Journal)]
-    Operator[独立运营审批] --> Journal
-    Journal --> Worker[受控 Worker]
+    Form -->|会话 Bearer / 幂等请求| AuthPolicy[服务端自动授权策略]
+    AuthPolicy -->|低风险 AUTO_AUTHORIZED| Journal[(私有 Research Journal)]
+    AuthPolicy -->|高风险 PENDING_APPROVAL| Journal
+    Operator[独立运营审批] -->|仅高风险| Journal
+    Journal --> Supervisor[进程内 Supervisor Worker]
+    Supervisor --> Worker[受控执行 execute_approved]
     Worker --> Harness[Deep Agents Harness]
     Harness --> ReadSQL[授权只读招生数据]
     Harness --> Sandbox[按需受限分析 Sandbox]
@@ -71,7 +76,7 @@ flowchart LR
     Worker --> MySQL
 ```
 
-普通咨询由现有确定性 LangGraph 工作流处理。命中复杂研究规则时，Chat 只执行安全扫描并显示结构化请求入口，不在该轮运行 SQL/RAG、模型或付费 Judge；提交请求仍不会启动模型。请求需独立运营人员审批，随后由既有 Worker 调用 Deep Agents，并在发布报告前执行独立验证。原生只读 Harness 与 Coding Sandbox 基准是回归/评测资产，不是第二个默认聊天引擎。
+普通咨询由现有确定性 LangGraph 工作流处理。`classify_request` 给出七条互斥路径（SQL_FACT / POLICY_RAG / PERSONALIZED_GRAPH / DETERMINISTIC_STAT / DYNAMIC_RESEARCH / CLARIFY / REFUSE）；只有 DYNAMIC_RESEARCH 进入研究流程，RAG 无证据时走 REFUSE，不会升级为研究。命中研究意图时，Chat 只执行安全扫描并显示结构化请求入口，不在该轮运行 SQL/RAG、模型或付费 Judge；提交请求仍不会启动模型。标准运行时在完成授权数据、模型、固定 Sandbox 镜像与审批策略配置后默认开放该能力：`research_gate()` 缺配置时返回显式原因而非伪造成果；`research_authorization.py` 对满足全部低风险条件的请求自动授权，并在同一事务写入审计，否则保留独立运营审批；进程内 Supervisor 只领取已批准任务，通过既有 `execute_approved` 路径执行，保留租约/隔离与超时契约。原生只读 Harness 与 Coding Sandbox 基准是回归/评测资产，不是第二个默认聊天引擎。
 
 ## 业务流程
 
@@ -101,27 +106,41 @@ sequenceDiagram
 sequenceDiagram
     participant U as 用户 / Vue
     participant A as FastAPI
+    participant C as 路由分类 / 能力门
+    participant P as 服务端授权策略
     participant J as 私有 Journal
     participant O as 独立运营管理员
-    participant W as Worker
+    participant W as 进程内 Supervisor
     participant H as Deep Agents
     participant S as 只读 SQL / 按需 Sandbox
     participant V as 独立校验
-    U->>A: 复杂研究意图
-    A-->>U: 结构化表单入口（不执行模型）
-    U->>A: 指定院校、专业和数据范围
-    A->>J: 会话归属请求，状态 PENDING_APPROVAL
-    O->>J: 审批不可变请求摘要
-    W->>J: 领取已审批任务
-    W->>H: 受控研究调用
-    H->>S: 有界、授权的数据查询 / 分析
-    S-->>V: 工具回执与证据
-    V->>J: 仅记录已校验的终态和汇总
-    U->>A: 查询状态 / SSE / 私有报告
-    A-->>U: 返回会话所有者可见结果
+    U->>A: 自然语言请求
+    A->>C: classify_request 七路径分类
+    alt RAG 无证据
+        C-->>U: REFUSE，不升级为研究
+    else DYNAMIC_RESEARCH 且能力就绪
+        C-->>U: 结构化表单入口（不执行模型）
+        U->>A: 指定院校、专业和数据范围
+        A->>P: evaluate_auto_authorization
+        alt 低风险全部条件满足
+            P->>J: APPROVED，审计 AUTO_AUTHORIZED / auto_policy:v1
+        else 高风险或条件缺失
+            P->>J: PENDING_APPROVAL，审计 HUMAN_APPROVAL_REQUIRED
+            O->>J: 独立审批不可变请求摘要
+        end
+        W->>J: 领取已批准任务
+        W->>H: 经 execute_approved 受控研究调用
+        H->>S: 有界、授权的数据查询 / 分析
+        S-->>V: 工具回执与证据
+        V->>J: 仅记录已校验的终态和汇总
+        U->>A: 查询状态 / SSE / 审计 / 私有报告
+        A-->>U: 返回会话所有者可见结果
+    else 能力未配置
+        C-->>U: 列出缺失前置条件，不生成研究结果
+    end
 ```
 
-当前研究 Chat 接入默认为关闭，且 production/industrial profile 不开放；标准演示环境也不会执行真实模型研究。该流程的合成 HTTP/审批/Worker/隔离测试见 [`tests/test_chat_research_runs.py`](tests/test_chat_research_runs.py)。
+研究 Chat 接入在完成配置的标准运行时默认开启；生产环境仍未验收，industrial profile 启动时要求 `ADMISSIONS_RESEARCH_ENABLED=false` 并保持关闭，标准无 Key 演示也不执行真实模型研究。开关、前置条件与授权审计见[私有复杂研究 TaskRun](docs/admissions-research-taskrun.md)；确定性契约测试见 [`tests/test_research_default_governance.py`](tests/test_research_default_governance.py) 与 [`tests/test_chat_research_runs.py`](tests/test_chat_research_runs.py)。
 
 ## 快速开始
 
@@ -167,7 +186,7 @@ curl -N -X POST http://localhost/api/v1/chat \
   -d '{"session_id":"demo-session-001","scene":"gaokao","message":"我是示例省·甲的物理类考生，600分，想了解计算机专业（合成演示）"}'
 ```
 
-首次请求会忽略请求体里的会话 ID，返回服务端签发的 ID 和 Bearer token；该咨询输出只演示软件行为，不是志愿建议。复杂研究短语会被安全路由：默认环境明确拒绝启动研究；在获批、显式启用的非生产环境才显示结构化表单，仍需独立运营审批。停止服务并保留本地数据卷：
+首次请求会忽略请求体里的会话 ID，返回服务端签发的 ID 和 Bearer token；该咨询输出只演示软件行为，不是志愿建议。复杂研究短语会被安全路由：缺少授权数据/模型/Sandbox/审批策略配置时明确给出缺失原因且不启动研究；完成配置的标准运行时显示结构化表单，低风险由服务端策略自动授权、高风险仍需独立运营审批。停止服务并保留本地数据卷：
 
 ```bash
 python scripts/compose_standard.py --project-name gaobao-demo down
@@ -238,14 +257,18 @@ docker compose --env-file .env.industrial -f docker-compose.industrial.yml down
 
 ### 4. 可复现研究 Demo 与限制
 
-项目提供普通咨询 API 的无 Key 演示。复杂研究路径在默认配置下关闭；没有授权数据、独立审批配置及真实模型授权时，正确结果是请求不可用或停止执行，不会用合成院校伪造招生研究。可在无外部模型调用的前提下复现会话隔离、幂等、审批状态、Worker 回执和私有报告契约：
+项目提供普通咨询 API 的无 Key 演示。复杂研究能力在完成配置的标准运行时默认开放：主开关 `ADMISSIONS_RESEARCH_ENABLED` 与用户入口 `ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED` 默认 `true`，`ADMISSIONS_RESEARCH_EMERGENCY_STOP` 默认 `false`（紧急停止立即关闭新请求和执行），`ADMISSIONS_RESEARCH_AUTO_AUTHORIZE` 默认 `true`，`ADMISSIONS_RESEARCH_AUTO_DAILY_LIMIT` 默认 2（每会话 24 小时自动授权上限），`ADMISSIONS_RESEARCH_WORKER_ENABLED` 默认 `true`、`ADMISSIONS_RESEARCH_WORKER_BATCH` 默认 1（上限 3）。仍需显式配置 `ADMISSIONS_RESEARCH_DATASET_REF`、私有 0700 目录下的 `ADMISSIONS_RESEARCH_JOURNAL`、`ADMISSIONS_RESEARCH_MODEL_ID`、`ADMISSIONS_RESEARCH_IMAGE_ID`（sha256 固定摘要）与 `ADMISSIONS_RESEARCH_APPROVAL_REF`，并具备研究模型凭据。缺少任何一项时 Web 入口列出具体原因，不会伪造研究进度或结果；industrial profile 在启动时要求主开关为 `false`。
+
+Web 入口位于 Chat 的结构化研究表单：前端优先请求专用 `GET /capability`，并回退到 `/options` 的 `capability` 字段与 SSE `research_intent.reasons` 展示就绪状态；提交后通过 `GET /{run_id}/authorization-audit` 查看授权决策。专用端点已验证可用；匿名请求只返回布尔状态，带会话凭据时返回明确的前置条件原因。低风险范围（授权数据集、固定镜像、批准模型/策略、会话所有者、两校且最多五个连续年份、出站抓取关闭、无提权标记）由服务端确定性策略自动授权，审计决策 `AUTO_AUTHORIZED`、审批者 `auto_policy:v1`；其余请求保持 `PENDING_APPROVAL`，由独立运营人员审批（maker-checker 不变）。LLM 不授予权限。进程内 Supervisor 只消费已批准任务，运营 CLI/调度器仍保留用于显式受控运行。
+
+可在无外部模型调用的前提下复现路由分类、能力门、授权审计、会话隔离、幂等和私有报告契约：
 
 ```bash
 # 先按开发模式安装 `.[dev]` 测试依赖
-python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini addopts=''
+python -m pytest tests/test_research_default_governance.py tests/test_chat_research_runs.py -q --no-cov --override-ini addopts=''
 ```
 
-该测试用隔离数据库和注入的确定性 Worker 回执覆盖从 Chat 请求、独立审批到校验报告及跨会话拒绝；它**不是**真实 Deep Agents 模型表现、真实招生数据质量或生产 UAT 证据。已有真实回执（审批 → Worker → 私有报告）的复用说明见[复现证据](docs/validation/demo-closeout-20261202.md#approval--worker--private-report-reused-receipts-not-re-run)。仓库没有伪造 UI 截图；现有合成演示界面图见 [`docs/images`](docs/images/)。
+这些测试用隔离数据库和确定性回执覆盖服务端策略与生命周期；它们**不是**真实 Deep Agents 模型表现、真实招生数据质量或生产 UAT 证据。本地工作树没有研究模型密钥、固定 Sandbox 镜像或授权真实招生数据，因此真实验收在此环境为 `BLOCKED`，不是通过。已有真实回执（审批 → Worker → 私有报告）的复用说明见[复现证据](docs/validation/demo-closeout-20261202.md#approval--worker--private-report-reused-receipts-not-re-run)。仓库没有伪造 UI 截图；现有合成演示界面图见 [`docs/images`](docs/images/)。
 
 ## 工程能力与验证边界
 
@@ -254,7 +277,7 @@ python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini add
 | 能力 | 实现 / 集成 | 已验证范围 | 未验证边界 |
 |---|---|---|---|
 | 普通咨询与来源治理 | IMPLEMENTED / INTEGRATED / MERGED | 合成 SQL/RAG、证据与拒答回归 | 真实招生结论与用户效果 `NOT_MEASURED` |
-| Chat 复杂研究入口 | IMPLEMENTED / INTEGRATED / MERGED | 会话归属、请求幂等、审批、Worker、私有报告的合成 HTTP 测试 | 真实数据/模型/生产 UAT 尚未完成 |
+| Chat 复杂研究入口 | IMPLEMENTED / INTEGRATED（本轮默认开启变更在工作树，未合并） | 路由七路径、能力门、自动授权审计、会话归属、幂等、Supervisor、私有报告的确定性契约测试（26 项通过） | 真实数据/模型/生产 UAT 未完成；本环境缺模型密钥、固定镜像与授权数据，真实验收 `BLOCKED` |
 | Deep Agents Harness | IMPLEMENTED / INTEGRATED / VERIFIED（MiniMax 真实调用） | 显式授权研究 Worker、受限工具和报告校验；MiniMax-M3.1-Flash 3/3 代表性研究任务经独立 SQL 回执与沙箱校验，真实 Token/延迟见 [`docs/validation/minimax-real-acceptance-20261201.md`](docs/validation/minimax-real-acceptance-20261201.md) | 更大规模成功率/稳定性、独立账单对账与生产 UAT 未完成 |
 | Context / Session Snapshot | IMPLEMENTED / INTEGRATED | 标准本地合成全栈快照与隐私负例 | 用户真实记忆收益、生产隐私验收未完成 |
 | Skills 与长期偏好记忆 | IMPLEMENTED；记忆为 opt-in 实验 | 合成与隔离测试 | 真实用户偏好安全与效果未测 |
@@ -274,7 +297,7 @@ python -m pytest tests/test_chat_research_runs.py -q --no-cov --override-ini add
 |---|---|
 | 前端 | Vue 3、Vite、Pinia、Vue Router、TypeScript（运营界面） |
 | API 与业务编排 | FastAPI、Pydantic、SSE；LangGraph 确定性咨询图 |
-| 复杂研究 Harness | 可选 Deep Agents SDK，由独立、审批后 Worker 调用 |
+| 复杂研究 Harness | 配置完成后默认可用的 Deep Agents SDK，由已批准任务对应的 Worker / 进程内 Supervisor 调用 |
 | Context 与 Skills | 受限会话上下文/加密快照；显式 Skills；可选、默认关闭的独立偏好记忆 |
 | 数据与检索 | MySQL 8.4、SQLAlchemy、Alembic、Redis、BM25；可选 Dense embedding |
 | Sandbox | Docker 隔离分析执行，固定输入与独立结果校验；不是通用 Shell Agent |

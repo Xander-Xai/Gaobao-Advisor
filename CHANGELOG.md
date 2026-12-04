@@ -4,6 +4,48 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## Unreleased
+
+Research-default governance (2026-12-04, branch
+`governance/research-default-20261204`; not released, not merged):
+
+- The Chat complex-research capability is now **default-on when configured**.
+  `ADMISSIONS_RESEARCH_ENABLED` and `ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED`
+  default to `true`; `ADMISSIONS_RESEARCH_EMERGENCY_STOP` defaults to `false`
+  and stops new requests and execution when enabled. Missing configuration is
+  reported as explicit reasons instead of a fabricated research result. The
+  industrial profile still requires `ADMISSIONS_RESEARCH_ENABLED=false` at
+  startup.
+- Added an explicit seven-path request classifier
+  (`SQL_FACT` / `POLICY_RAG` / `PERSONALIZED_GRAPH` / `DETERMINISTIC_STAT` /
+  `DYNAMIC_RESEARCH` / `CLARIFY` / `REFUSE`); RAG failure routes to `REFUSE`,
+  never to dynamic research, and public chat uses this classifier.
+- Added deterministic server-side low-risk auto-authorization with a
+  same-transaction `research_authorization_audit` journal
+  (`AUTO_AUTHORIZED`, `approved_by == "auto_policy:v1"`); higher-risk scopes
+  remain `PENDING_APPROVAL` for independent human maker-checker approval. No
+  LLM grants permission.
+- Added a bounded in-process supervisor that consumes only approved TaskRuns
+  through the existing `execute_approved` path, gated by
+  `ADMISSIONS_RESEARCH_WORKER_ENABLED` and full execution readiness including
+  model credentials; lease, fencing, timeout, expiry and container cleanup are
+  unchanged. Operator CLI and dispatcher remain available for controlled runs.
+- Added the authorization-audit read endpoint; capability state is available via
+  `/options.capability`, SSE and the verified `/capability` endpoint. Aggregate
+  reports now state `数据来源: 已授权数据集 <dataset_ref>`. Documented the Web
+  entry, switches, prerequisites and honest evidence boundary.
+- Deterministic contract tests pass in the local worktree (26 tests across
+  `tests/test_research_default_governance.py` and
+  `tests/test_chat_research_runs.py`). Real-model/real-data acceptance was NOT
+  re-run: this environment has no research model key, pinned sandbox image or
+  authorized real admissions data (`BLOCKED`).
+
+**Production HOLD unchanged.** No authorized real admissions dataset, no
+independently verified production UAT, and no provider billing reconciliation
+is claimed; prior real-provider runs used synthetic data and are engineering
+evidence only. Long-term user memory remains default-off and
+production-forbidden.
+
 ## 3.1.5 — 2026-12-03 (released)
 
 This candidate continues the v3.1.4 synthetic/demo baseline. Production remains

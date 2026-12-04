@@ -71,13 +71,14 @@ def _headers(session_id="session-owner-1234"):
     return {"Authorization": f"Bearer {create_session_token(session_id)}"}
 
 
-def test_chat_research_request_is_session_owned_idempotent_and_waits_for_approval(admin_client, research_env):
+def test_chat_research_request_is_session_owned_idempotent_and_auto_authorized(admin_client, research_env):
     response = admin_client.post("/api/v1/chat/research-runs", json=_request(), headers=_headers())
 
     assert response.status_code == 201, response.text
     assert response.headers["cache-control"] == "private, no-store"
     created = response.json()
-    assert created["status"] == "PENDING_APPROVAL"
+    assert created["status"] == "APPROVED"
+    assert created["approved_by"] == "auto_policy:v1"
     assert created["spec"]["dataset_ref"] == "approved-catalog-v1"
     assert created["spec"]["model_id"] == "openai:approved-model"
     assert created["spec"]["approval_ref"] is None
@@ -99,7 +100,7 @@ def test_chat_research_request_is_session_owned_idempotent_and_waits_for_approva
         headers=_headers(),
     )
     assert status.status_code == 200
-    assert status.json()["status"] == "PENDING_APPROVAL"
+    assert status.json()["status"] == "APPROVED"
 
 
 def test_chat_research_request_requires_session_proof_and_hides_other_sessions(admin_client, research_env):
@@ -117,13 +118,14 @@ def test_chat_research_request_requires_session_proof_and_hides_other_sessions(a
     assert hidden.status_code == 404
 
 
-def test_chat_research_request_is_disabled_by_default_gate(admin_client, research_env, monkeypatch):
+def test_chat_research_request_is_disabled_by_user_entry_switch(admin_client, research_env, monkeypatch):
     monkeypatch.setenv("ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED", "false")
     response = admin_client.post("/api/v1/chat/research-runs", json=_request(), headers=_headers())
     assert response.status_code == 404
 
 
-def test_operator_can_review_session_submissions_without_session_credentials(admin_client, research_env):
+def test_operator_can_review_session_submissions_without_session_credentials(admin_client, research_env, monkeypatch):
+    monkeypatch.setenv("ADMISSIONS_RESEARCH_AUTO_AUTHORIZE", "false")
     created = admin_client.post("/api/v1/chat/research-runs", json=_request(), headers=_headers())
     assert created.status_code == 201, created.text
 
@@ -138,7 +140,8 @@ def test_operator_can_review_session_submissions_without_session_credentials(adm
     assert denied.status_code == 403
 
 
-def test_chat_research_sse_emits_real_terminal_state(admin_client, research_env):
+def test_chat_research_sse_emits_real_terminal_state(admin_client, research_env, monkeypatch):
+    monkeypatch.setenv("ADMISSIONS_RESEARCH_AUTO_AUTHORIZE", "false")
     created = admin_client.post("/api/v1/chat/research-runs", json=_request(), headers=_headers()).json()
     journal = open_configured_journal()
     journal.approve(created["run_id"], "independent-operator", created["spec_sha256"])
@@ -182,6 +185,7 @@ def test_chat_research_options_expose_searchable_authorized_catalog_ids(admin_cl
 
 
 def test_chat_request_approval_worker_and_private_report_use_one_journal(admin_client, research_env, monkeypatch):
+    monkeypatch.setenv("ADMISSIONS_RESEARCH_AUTO_AUTHORIZE", "false")
     monkeypatch.setenv("RESEARCH_LLM_PROVIDER", "openai")
     monkeypatch.setenv("RESEARCH_LLM_API_KEY", "fictional-test-key")
     monkeypatch.setenv("RESEARCH_LLM_BASE_URL", "https://example.invalid/v1")

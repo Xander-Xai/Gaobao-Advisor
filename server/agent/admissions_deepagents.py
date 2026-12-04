@@ -666,8 +666,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--report-out", type=Path, help="Optional private verified research text report")
     args = parser.parse_args(argv)
-    if os.getenv("ADMISSIONS_RESEARCH_ENABLED", "").lower() == "true":
-        parser.error("Managed research requires an approved journal run; use admissions_research_taskrun or dispatch")
+    if os.getenv("ADMISSIONS_RESEARCH_ENABLED", "true").strip().lower() == "true":
+        parser.error(
+            "Managed research is enabled by default; use an approved journal run via "
+            "admissions_research_taskrun or dispatch, or set ADMISSIONS_RESEARCH_ENABLED=false for the direct engine"
+        )
     if args.report_out is not None and (args.report_out.exists() or args.report_out.resolve() == args.out.resolve()):
         parser.error("Report output must be a new, separate path")
     if not os.getenv("DATABASE_URL"):

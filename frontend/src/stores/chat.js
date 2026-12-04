@@ -150,7 +150,9 @@ export const useChatStore = defineStore('chat', () => {
         pending.degraded = true
         applyPendingMeta(findAssistant())
       } else if (event.type === 'research_intent') {
-        pending.researchIntent = { enabled: event.enabled === true }
+        pending.researchIntent = event.enabled === true
+          ? { enabled: true }
+          : { enabled: false, reasons: Array.isArray(event.reasons) ? event.reasons : [] }
         applyPendingMeta(findAssistant())
       } else if (event.type === 'error') {
         serverError = true
