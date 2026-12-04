@@ -195,7 +195,7 @@ def build_deep_agent(model_id: str, tools: list, subagents: list, *, lease_guard
     from deepagents.backends import StateBackend
     from deepagents.middleware import FilesystemMiddleware
     from langchain.agents.middleware import AgentMiddleware, ModelCallLimitMiddleware, TodoListMiddleware
-    from langchain_openai import ChatOpenAI
+    from server.agent.governed_chat_model import GovernedChatOpenAI as ChatOpenAI
     from langgraph.checkpoint.memory import InMemorySaver
 
     register_harness_profile(

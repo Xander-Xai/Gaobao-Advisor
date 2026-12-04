@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from config.loader import load_llm_config
 from db.database import get_session
 from db.models import Highlight
+from server.agent.task_budget import TaskBudget, use_task_budget
 from server.auth import create_session_token, require_session_auth, verify_session_token
 from server.graph.graph import get_chat_preparation_graph as get_advisor_graph
 from server.graph.nodes.feedback_node import feedback_node
@@ -22,9 +23,9 @@ from server.graph.nodes.memory import memory_node
 from server.graph.nodes.post_check import quality_post_check_node
 from server.graph.nodes.render import _DISCLAIMER
 from server.graph.nodes.source_attribution import source_attribution_node
+from server.metrics import record_chat_route
 from server.quality.chat_repair import chat_rewrite_enabled, generate_chat_rewrite
 from server.quality.school_score_gate import has_unbound_school_score
-from server.metrics import record_chat_route
 from slots.persistence import extract_query_state, flatten_slots
 
 logger = logging.getLogger(__name__)
@@ -522,6 +523,7 @@ async def _sse_generator(
     llm_configured = not industrial_enabled() and bool(str(load_llm_config().get("api_key", "")).strip())
     degraded = False
     degraded_message = ""
+    turn_budget = TaskBudget(profile="consultation")
 
     if is_template and llm_configured:
         if result.get("route_path") == "REFUSE" or (
@@ -532,7 +534,8 @@ async def _sse_generator(
             degraded_message = "缺少可验证的知识依据，已停止模型生成"
         else:
             try:
-                reply, degraded = await generate_chat_candidate(result)
+                with use_task_budget(turn_budget):
+                    reply, degraded = await generate_chat_candidate(result)
             except asyncio.CancelledError:
                 raise
             except Exception:
@@ -563,15 +566,16 @@ async def _sse_generator(
                 logger.exception("Chat rewrite orchestration failed")
 
     try:
-        final, quality_degraded = await asyncio.to_thread(
-            _finalize_chat_answer,
-            result,
-            reply,
-            model_generated=is_template and llm_configured and not degraded,
-            rewrite_attempts=rewrite_attempts,
-            turn_version=turn_version,
-            turn_key=turn_key,
-        )
+        with use_task_budget(turn_budget):
+            final, quality_degraded = await asyncio.to_thread(
+                _finalize_chat_answer,
+                result,
+                reply,
+                model_generated=is_template and llm_configured and not degraded,
+                rewrite_attempts=rewrite_attempts,
+                turn_version=turn_version,
+                turn_key=turn_key,
+            )
     except asyncio.CancelledError:
         raise
     except Exception:

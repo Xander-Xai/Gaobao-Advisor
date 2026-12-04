@@ -311,7 +311,7 @@ def run_deepagents_research(
         from deepagents.backends.utils import create_file_data
         from deepagents.middleware import FilesystemMiddleware
         from langchain.agents.middleware import ModelCallLimitMiddleware
-        from langchain_openai import ChatOpenAI
+        from server.agent.governed_chat_model import GovernedChatOpenAI as ChatOpenAI
         from langgraph.checkpoint.memory import InMemorySaver
 
         # The default Deep Agents tool list includes filesystem mutation and

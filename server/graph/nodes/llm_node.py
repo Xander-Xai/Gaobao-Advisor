@@ -32,6 +32,7 @@ from server.agent.llm_reliability import (
     retry_after_seconds,
 )
 from server.llm_usage import observe_llm_usage, provider_label
+from server.services.llm_call_guard import amodel_call, model_call
 from server.user_memory import prompt_context
 
 MODEL = "gpt-4o"  # Default model if config fails
@@ -128,6 +129,26 @@ def _load_system_prompt() -> str:
 # ── Sync retry (for thread-pool / synchronous graph) ──────────────
 
 
+def _sync_governed_create(client, cfg: dict, messages: list[dict], **extra):
+    """Admit one provider call through the shared governor, then settle usage."""
+    provider = provider_label(cfg.get("base_url"))
+    with model_call(
+        provider,
+        cfg.get("model", "unknown"),
+        operation="chat",
+        estimated_input_tokens=estimate_messages_tokens(messages),
+    ) as call:
+        response = client.chat.completions.create(
+            model=cfg["model"],
+            messages=messages,
+            temperature=cfg.get("temperature", 0.7),
+            max_tokens=cfg.get("max_tokens") or 2000,
+            **extra,
+        )
+        call.settle(getattr(response, "usage", None))
+        return response
+
+
 def _sync_retry(coro_factory, max_retries=MAX_RETRIES, base_delay=BASE_DELAY, *, model="unknown", provider="unknown"):
     """Sync retry wrapper using time.sleep (for use in thread pool).
 
@@ -210,12 +231,7 @@ def llm_node(state: dict[str, Any]) -> dict[str, Any]:
 
         call_started = time.monotonic()
         response = _sync_retry(
-            lambda: client.chat.completions.create(
-                model=cfg["model"],
-                messages=messages,
-                temperature=cfg.get("temperature", 0.7),
-                max_tokens=cfg.get("max_tokens") or 2000,
-            ),
+            lambda: _sync_governed_create(client, cfg, messages),
             model=cfg["model"],
             provider=provider_label(cfg.get("base_url")),
         )
@@ -416,13 +432,8 @@ def llm_node_stream(state: dict[str, Any]) -> Generator[tuple[str, bool], None, 
 
         call_started = time.monotonic()
         stream = _sync_retry(
-            lambda: client.chat.completions.create(
-                model=cfg["model"],
-                messages=messages,
-                temperature=cfg.get("temperature", 0.7),
-                max_tokens=cfg.get("max_tokens") or 2000,
-                stream=True,
-                **_stream_usage_options(),
+            lambda: _sync_governed_create(
+                client, cfg, messages, stream=True, **_stream_usage_options()
             ),
             model=cfg["model"],
             provider=provider_label(cfg.get("base_url")),
@@ -490,14 +501,21 @@ async def generate_chat_candidate(state: dict[str, Any]) -> tuple[str, bool]:
         for attempt in range(MAX_RETRIES + 1):
             try:
                 call_started = time.monotonic()
-                stream = await client.chat.completions.create(
-                    model=cfg["model"],
-                    messages=messages,
-                    temperature=cfg.get("temperature", 0.7),
-                    max_tokens=cfg.get("max_tokens") or 2000,
-                    stream=True,
-                    **_stream_usage_options(),
-                )
+                async with amodel_call(
+                    provider_label(cfg.get("base_url")),
+                    cfg.get("model", "unknown"),
+                    operation="chat",
+                    estimated_input_tokens=estimate_messages_tokens(messages),
+                ) as call:
+                    stream = await client.chat.completions.create(
+                        model=cfg["model"],
+                        messages=messages,
+                        temperature=cfg.get("temperature", 0.7),
+                        max_tokens=cfg.get("max_tokens") or 2000,
+                        stream=True,
+                        **_stream_usage_options(),
+                    )
+                    call.settle(getattr(stream, "usage", None))
                 chunks: list[str] = []
                 total_chars = 0
                 usage = None

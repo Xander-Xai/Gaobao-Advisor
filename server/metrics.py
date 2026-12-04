@@ -53,6 +53,32 @@ HTTP_REQUEST_DURATION = Histogram(
 # LLM API metrics
 LLM_API_CALLS = Counter("llm_api_calls_total", "Total LLM API calls", ["model", "provider"])
 
+# Shared LLM resource governor metrics
+LLM_GOVERNOR_REQUESTS = Counter(
+    "llm_governor_requests_total",
+    "LLM admission decisions by provider/decision/detail",
+    ["provider", "decision", "detail"],
+)
+LLM_GOVERNOR_REJECTED = Counter(
+    "llm_governor_rejected_total",
+    "LLM admission refusals by provider/reason",
+    ["provider", "reason"],
+)
+LLM_GOVERNOR_CONCURRENCY = Gauge(
+    "llm_governor_concurrency",
+    "Observed in-flight LLM leases by provider",
+    ["provider"],
+)
+LLM_GOVERNOR_QUOTA_VIOLATIONS = Counter(
+    "llm_governor_quota_violations_total",
+    "Observed admissions that broke the configured quota (should stay 0)",
+    ["provider"],
+)
+LLM_GOVERNOR_BACKEND_ERRORS = Counter(
+    "llm_governor_backend_errors_total",
+    "Governor backend failures (e.g. Redis unavailable) by backend",
+    ["backend"],
+)
 LLM_API_ERRORS = Counter("llm_api_errors_total", "Total LLM API errors", ["model", "provider", "error_type"])
 
 LLM_PROVIDER_429 = Counter(
@@ -262,6 +288,17 @@ async def metrics():
 def record_chat_route(path: str) -> None:
     """Record the effective chat routing path for one turn."""
     CHAT_ROUTE.labels(path=path or "UNKNOWN").inc()
+
+
+def record_governor_decision(provider: str, decision: str, detail: str = "") -> None:
+    """Record one LLM admission decision without conflating it with usage."""
+    provider = provider or "unknown"
+    detail = detail or "unknown"
+    LLM_GOVERNOR_REQUESTS.labels(provider=provider, decision=decision, detail=detail).inc()
+    if decision == "rejected":
+        LLM_GOVERNOR_REJECTED.labels(provider=provider, reason=detail).inc()
+    elif decision == "backend_error":
+        LLM_GOVERNOR_BACKEND_ERRORS.labels(backend=detail).inc()
 
 
 def record_llm_call(model: str, provider: str, success: bool = True, error_type: str | None = None):
