@@ -277,15 +277,20 @@ python -m pytest tests/test_research_default_governance.py tests/test_chat_resea
 | 能力 | 实现 / 集成 | 已验证范围 | 未验证边界 |
 |---|---|---|---|
 | 普通咨询与来源治理 | IMPLEMENTED / INTEGRATED / MERGED | 合成 SQL/RAG、证据与拒答回归 | 真实招生结论与用户效果 `NOT_MEASURED` |
-| Chat 复杂研究入口 | IMPLEMENTED / INTEGRATED（本轮默认开启变更在工作树，未合并） | 路由七路径、能力门、自动授权审计、会话归属、幂等、Supervisor、私有报告的确定性契约测试（26 项通过） | 真实数据/模型/生产 UAT 未完成；本环境缺模型密钥、固定镜像与授权数据，真实验收 `BLOCKED` |
+| Chat 复杂研究入口 | IMPLEMENTED / INTEGRATED / MERGED（PR #250） | 路由七路径、能力门、自动授权审计、会话归属、幂等、Supervisor、私有报告的确定性契约测试 | 真实数据/生产 UAT 未完成；本环境已验证研究入口表单与授权契约，但未重跑受控 Sandbox 执行 |
+| Seven-path 路由与 Prompt | IMPLEMENTED / INTEGRATED / VERIFIED | 每轮记录有效路径（state/trace/指标/SSE）；仅 `DYNAMIC_RESEARCH` 改变调度，其余为可观测标签；版本化 `system_prompt.md` 实际加载 | 七路径不是七套独立工作流；缺少真实用户分布下的路由标注准确率 |
+| LLM 资源治理 | IMPLEMENTED / INTEGRATED / VERIFIED（本地测试配额） | Redis Lua 共享 RPM/TPM/并发 + TTL 租约 + 任务预算；chat/judge/Deep Agents 接入；两进程共享配额 5 准入/15 拒绝/0 违规 | 真实供应商配额契约、真实 429、部署 Redis 故障演练与账单对账 `NOT_MEASURED` |
+| 语义长期记忆 | IMPLEMENTED，默认 OFF | 共享偏好库身份、显式写入、筛查、去重/TTL/删除、Embedding 检索、受限注入 | 真实身份绑定/保留策略外部；真实 MiniMax A/B/C 无稳定增益且 +37% 输入 token，故不默认启用 |
 | Deep Agents Harness | IMPLEMENTED / INTEGRATED / VERIFIED（MiniMax 真实调用） | 显式授权研究 Worker、受限工具和报告校验；MiniMax-M3.1-Flash 3/3 代表性研究任务经独立 SQL 回执与沙箱校验，真实 Token/延迟见 [`docs/validation/minimax-real-acceptance-20261201.md`](docs/validation/minimax-real-acceptance-20261201.md) | 更大规模成功率/稳定性、独立账单对账与生产 UAT 未完成 |
 | Context / Session Snapshot | IMPLEMENTED / INTEGRATED | 标准本地合成全栈快照与隐私负例 | 用户真实记忆收益、生产隐私验收未完成 |
-| Skills 与长期偏好记忆 | IMPLEMENTED；记忆为 opt-in 实验 | 合成与隔离测试 | 真实用户偏好安全与效果未测 |
+| Skills 与长期偏好记忆 | IMPLEMENTED；结构化偏好 opt-in，语义记忆默认 OFF | 合成与隔离测试；上下文/技能历史 A/B 负向结果保留 | 真实用户偏好安全与效果未测 |
 | Sandbox | IMPLEMENTED / INTEGRATED（研究分析范围） | CI Docker 安全负例与合成描述性分析 | 多租户生产隔离未验证 |
-| Agent Eval / 优化门禁 | IMPLEMENTED；合成 Eval 已集成 CI | 确定性/脚本化 Oracle、预算和回执完整性 | 真实模型配对实验、独立人工 Gold 未完成 |
-| Java / FastAPI / Vue 全栈 | IMPLEMENTED / INTEGRATED / MERGED | 主线 CI 含 Python、Vue、MySQL、Redis、Compose smoke；Java 招生历史查询在真实 MySQL 8.4 + Redis + Gateway 本地联调通过，`EXPLAIN` 命中覆盖索引 | 真实业务部署、容量/SLO 未验证 |
+| Agent Eval / 优化门禁 | IMPLEMENTED；合成 Eval 已集成 CI | 确定性/脚本化 Oracle、预算和回执完整性；真实 `/api/v1/chat` MiniMax 验收 13/13、Provider 故障降级 13/13 | 真实模型配对实验、独立人工 Gold 未完成 |
+| Java / FastAPI / Vue 全栈 | IMPLEMENTED / INTEGRATED / MERGED | 主线 CI 含 Python、Vue、MySQL、Redis、Compose smoke；Java 招生历史与多条件筛选 `/catalog/screen` 在真实 MySQL 8.4 本地联调通过（`total=3048`，provenance 1.1.0） | 真实业务部署、容量/SLO 未验证；只读单机，非 Java 平台宣称 |
 
 唯一动态状态入口为 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)，其中记录当前边界、证据链接及实时 GitHub 查询方式。当前分支、Issue、PR、CI、Release 等可能变化的信息请以 GitHub 为准。
+
+2026-12-05 B+ 治理轮（v3.2.0）实测：完整 Python 回归 **2152 passed / 48 skipped / 3 xfailed**；真实 MiniMax-M3.1-Flash 经正式 `/api/v1/chat` 入口完成 **13/13** 业务结果（路由、研究表单、拒答、安全拦截、跨会话隔离），不可达 Provider 场景 **13/13** 确定性降级且失败保留；共享 LLM Governor 两进程共享测试配额 **5 准入 / 15 拒绝 / 0 配额违规**；Java `catalog` 测试 **27/27**，真实 MySQL `screen` 返回 `total=3048` 与数据快照 provenance；语义记忆真实 A/B/C **无稳定增益且输入 token +37%**，因此保持默认关闭。这些均为合成数据/本地工程验证，不是生产 SLA、真实招生准确率或供应商账单。
 
 2026-12-02 最终治理记录：在冻结的咨询/RAG/Judge 代码路径上，真实硅基流动 `Qwen/Qwen3-8B` 对 39 条 owner-attested 业务用例完成 **39/39** 的确定性内容/引用检查，0 个 critical failure；SQL 15/15、拒答 10/10、多轮 4/4、政策 RAG 10/10；development 26/26、holdout 13/13。该数字不是模型准确率或真实招生正确率；holdout 中的 `GAOBAO-REAL-RAG-018` 已参与政策兜底定向修复，因此 holdout 不再构成独立泛化测试。最终冻结轮在候选代码上完整重跑的延迟为 p50 33.4s、p95 50.0s、max 114.1s（v3.1.0 基线 p50 34.3s、p95 63.1s、max 324.1s；单次观测，不是 SLA）。政策答案在模型草稿为空或被确定性门拒绝时，改为引用检索语料的抽取式回答；新增“答案需与检索证据共享 4-gram”和“不得把合成示例院校当作真实例子”两条确定性门。`JUDGE_UNAVAILABLE` 的真实根因是 Qwen3 隐藏思考耗尽 8s 诊断预算；v3.1.2 对结构化 Judge 调用关闭思考，并用 3 条代表性真实用例验证（2.8–5.4s，全部维度评分）；最终冻结轮已在候选代码上完整重跑 39 条并保留可复核回执。普通咨询、Judge 与 Deep Agents 的 Provider 用量、缓存命中、调用次数和耗时已接入现有 Prometheus 指标；费用仅为可选本地估算，供应商账单仍未对账。完整边界见 [`docs/validation/real-model-eval-20261202.md`](docs/validation/real-model-eval-20261202.md)。
 
@@ -298,6 +303,8 @@ python -m pytest tests/test_research_default_governance.py tests/test_chat_resea
 | 前端 | Vue 3、Vite、Pinia、Vue Router、TypeScript（运营界面） |
 | API 与业务编排 | FastAPI、Pydantic、SSE；LangGraph 确定性咨询图 |
 | 复杂研究 Harness | 配置完成后默认可用的 Deep Agents SDK，由已批准任务对应的 Worker / 进程内 Supervisor 调用 |
+| 模型资源治理 | Redis Lua 共享 RPM/TPM/并发、TTL 租约、任务级调用/Token 预算；本地降级或 fail-closed |
+| 长期记忆 | 结构化偏好库（opt-in）+ 语义记忆表（默认关闭，可检索/删除，不作为招生证据） |
 | Context 与 Skills | 受限会话上下文/加密快照；显式 Skills；可选、默认关闭的独立偏好记忆 |
 | 数据与检索 | MySQL 8.4、SQLAlchemy、Alembic、Redis、BM25；可选 Dense embedding |
 | Sandbox | Docker 隔离分析执行，固定输入与独立结果校验；不是通用 Shell Agent |

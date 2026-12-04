@@ -32,6 +32,7 @@ from server.agent.llm_reliability import (
     retry_after_seconds,
 )
 from server.llm_usage import observe_llm_usage, provider_label
+from server.services.llm_call_guard import amodel_call, model_call
 from server.user_memory import prompt_context
 
 MODEL = "gpt-4o"  # Default model if config fails
@@ -83,21 +84,88 @@ def _get_llm_client() -> OpenAI:
                     api_key=api_key,
                     base_url=cfg["base_url"],
                     timeout=cfg.get("timeout", 120.0),
-                    max_retries=2,
+                    # Retries are owned by _sync_retry below. Leaving the SDK's
+                    # own retries on would compound them (3x3 attempts) and make
+                    # the observed call count unbounded relative to config.
+                    max_retries=0,
                 )
     return _client
 
 
+SYSTEM_PROMPT_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "..", "system_prompt.md")
+SYSTEM_PROMPT_FALLBACK = "你是一个资深高考志愿规划师。"
+SYSTEM_PROMPT_VERSION = "unknown"
+
+
+def _prompt_version(text: str) -> str:
+    for line in text.splitlines()[:5]:
+        marker = "prompt_version:"
+        if marker in line:
+            return line.split(marker, 1)[1].split(".", 1)[0].strip()
+    return "unversioned"
+
+
 def _load_system_prompt() -> str:
-    path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "system_prompt.md")
+    """Load the versioned repo-root system prompt; log explicitly on fallback.
+
+    The fallback keeps the service available but is intentionally minimal. It is
+    logged at WARNING so a missing prompt file is observable instead of silently
+    degrading every chat turn to a one-line persona.
+    """
+    global SYSTEM_PROMPT_VERSION
     try:
-        with open(path, encoding="utf-8") as f:
-            return f.read()
+        with open(SYSTEM_PROMPT_PATH, encoding="utf-8") as f:
+            prompt = f.read().strip()
+        if prompt:
+            SYSTEM_PROMPT_VERSION = _prompt_version(prompt)
+            return prompt
+        logger.warning("system prompt is empty; using fallback")
     except FileNotFoundError:
-        return "你是一个资深高考志愿规划师。"
+        logger.warning("system prompt file missing (%s); using fallback", SYSTEM_PROMPT_PATH)
+    SYSTEM_PROMPT_VERSION = "fallback"
+    return SYSTEM_PROMPT_FALLBACK
 
 
 # ── Sync retry (for thread-pool / synchronous graph) ──────────────
+
+
+def _chat_extra_body(cfg: dict) -> dict[str, Any] | None:
+    """Provider-specific request options.
+
+    MiniMax-M3.x is a hybrid-reasoning model: without an explicit effort it can
+    spend the entire ``max_tokens`` budget on hidden reasoning and return an
+    empty final answer. ``GAOBAO_CHAT_REASONING_EFFORT`` (default ``low``) keeps
+    enough budget for the visible reply.
+    """
+    base = str(cfg.get("base_url", "")).lower()
+    model = str(cfg.get("model", "")).lower()
+    if "minimax" in base or "minimax" in model:
+        effort = os.getenv("GAOBAO_CHAT_REASONING_EFFORT", "low").strip() or "low"
+        return {"reasoning_effort": effort}
+    return None
+
+
+def _sync_governed_create(client, cfg: dict, messages: list[dict], **extra):
+    """Admit one provider call through the shared governor, then settle usage."""
+    provider = provider_label(cfg.get("base_url"))
+    extra_body = _chat_extra_body(cfg)
+    if extra_body is not None and "extra_body" not in extra:
+        extra["extra_body"] = extra_body
+    with model_call(
+        provider,
+        cfg.get("model", "unknown"),
+        operation="chat",
+        estimated_input_tokens=estimate_messages_tokens(messages),
+    ) as call:
+        response = client.chat.completions.create(
+            model=cfg["model"],
+            messages=messages,
+            temperature=cfg.get("temperature", 0.7),
+            max_tokens=cfg.get("max_tokens") or 2000,
+            **extra,
+        )
+        call.settle(getattr(response, "usage", None))
+        return response
 
 
 def _sync_retry(coro_factory, max_retries=MAX_RETRIES, base_delay=BASE_DELAY, *, model="unknown", provider="unknown"):
@@ -182,12 +250,7 @@ def llm_node(state: dict[str, Any]) -> dict[str, Any]:
 
         call_started = time.monotonic()
         response = _sync_retry(
-            lambda: client.chat.completions.create(
-                model=cfg["model"],
-                messages=messages,
-                temperature=cfg.get("temperature", 0.7),
-                max_tokens=cfg.get("max_tokens") or 2000,
-            ),
+            lambda: _sync_governed_create(client, cfg, messages),
             model=cfg["model"],
             provider=provider_label(cfg.get("base_url")),
         )
@@ -255,7 +318,14 @@ def _chat_context_options(*, compaction_enabled: bool = False) -> dict[str, int]
 def _current_prompt_with_preferences(state: dict[str, Any]) -> str:
     current = build_llm_context(state)
     preferences = prompt_context(state.get("user_memory", []))
-    return preferences + "\n\n当前任务：\n" + current if preferences else current
+    try:
+        from server.semantic_memory import prompt_context as semantic_prompt_context
+
+        semantic = semantic_prompt_context(state.get("semantic_memory", []))
+    except Exception:
+        semantic = ""
+    block = "\n\n".join(part for part in (preferences, semantic) if part)
+    return block + "\n\n当前任务：\n" + current if block else current
 
 
 def _system_prompt_with_skill(state: dict[str, Any], system_prompt: str) -> str:
@@ -388,14 +458,7 @@ def llm_node_stream(state: dict[str, Any]) -> Generator[tuple[str, bool], None, 
 
         call_started = time.monotonic()
         stream = _sync_retry(
-            lambda: client.chat.completions.create(
-                model=cfg["model"],
-                messages=messages,
-                temperature=cfg.get("temperature", 0.7),
-                max_tokens=cfg.get("max_tokens") or 2000,
-                stream=True,
-                **_stream_usage_options(),
-            ),
+            lambda: _sync_governed_create(client, cfg, messages, stream=True, **_stream_usage_options()),
             model=cfg["model"],
             provider=provider_label(cfg.get("base_url")),
         )
@@ -462,14 +525,23 @@ async def generate_chat_candidate(state: dict[str, Any]) -> tuple[str, bool]:
         for attempt in range(MAX_RETRIES + 1):
             try:
                 call_started = time.monotonic()
-                stream = await client.chat.completions.create(
-                    model=cfg["model"],
-                    messages=messages,
-                    temperature=cfg.get("temperature", 0.7),
-                    max_tokens=cfg.get("max_tokens") or 2000,
-                    stream=True,
-                    **_stream_usage_options(),
-                )
+                async with amodel_call(
+                    provider_label(cfg.get("base_url")),
+                    cfg.get("model", "unknown"),
+                    operation="chat",
+                    estimated_input_tokens=estimate_messages_tokens(messages),
+                ) as call:
+                    _extra = _chat_extra_body(cfg)
+                    stream = await client.chat.completions.create(
+                        model=cfg["model"],
+                        messages=messages,
+                        temperature=cfg.get("temperature", 0.7),
+                        max_tokens=cfg.get("max_tokens") or 2000,
+                        stream=True,
+                        **_stream_usage_options(),
+                        **({"extra_body": _extra} if _extra else {}),
+                    )
+                    call.settle(getattr(stream, "usage", None))
                 chunks: list[str] = []
                 total_chars = 0
                 usage = None

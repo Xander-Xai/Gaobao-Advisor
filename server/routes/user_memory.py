@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 
+from server import semantic_memory as semantic
 from server import user_memory as memory
 
 logger = logging.getLogger(__name__)
@@ -125,3 +126,57 @@ def rotate_memory_credential(response: Response, x_user_memory_token: str | None
 def erase_memory_vault(response: Response, x_user_memory_token: str | None = Header(None)):
     _no_store(response)
     return _call(memory.erase_vault, _require_token(x_user_memory_token))
+
+
+# ── Opt-in semantic memory (same vault identity, separate entries) ──
+
+
+class SemanticWrite(BaseModel):
+    kind: str = Field(..., pattern=r"^(preference|fact|goal)$")
+    text: str = Field(..., strict=True, min_length=2, max_length=500)
+    slot_key: str | None = Field(default=None, max_length=32)
+    ttl_days: int | None = Field(default=None, strict=True, ge=1, le=365)
+
+
+@router.post("/semantic", status_code=201)
+def write_semantic_entry(body: SemanticWrite, response: Response, x_user_memory_token: str | None = Header(None)):
+    _no_store(response)
+    return _call(
+        semantic.write_memory,
+        _require_token(x_user_memory_token),
+        kind=body.kind,
+        text=body.text,
+        slot_key=body.slot_key,
+        ttl_days=body.ttl_days,
+    )
+
+
+@router.get("/semantic")
+def read_semantic_entries(
+    response: Response,
+    query: str | None = Query(default=None, max_length=500),
+    kind: str | None = Query(default=None, pattern=r"^(preference|fact|goal)$"),
+    x_user_memory_token: str | None = Header(None),
+):
+    _no_store(response)
+    token = _require_token(x_user_memory_token)
+    if query:
+        items = _call(semantic.retrieve, token, query, kinds=(kind,) if kind else None)
+        return {"mode": "semantic_search", "items": items, "count": len(items)}
+    items = _call(semantic.list_memories, token, kind=kind)
+    return {"mode": "list", "items": items, "count": len(items)}
+
+
+@router.delete("/semantic/{entry_id}")
+def delete_semantic_entry(entry_id: int, response: Response, x_user_memory_token: str | None = Header(None)):
+    _no_store(response)
+    deleted = _call(semantic.delete_memory, _require_token(x_user_memory_token), entry_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Memory entry not found")
+    return {"deleted": True, "id": entry_id}
+
+
+@router.delete("/semantic")
+def erase_semantic_entries(response: Response, x_user_memory_token: str | None = Header(None)):
+    _no_store(response)
+    return {"deleted_count": _call(semantic.erase_vault, _require_token(x_user_memory_token))}

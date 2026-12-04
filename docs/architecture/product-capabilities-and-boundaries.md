@@ -9,8 +9,8 @@ and CI evidence below is pinned to the named implementation snapshot and its
 exact Actions runs.
 
 **Current worktree note (2026-12-04):** the research-default governance change
-described below is implemented in a local worktree and is not merged or
-released; it does not change the production verdict. See
+described below was merged as PR #250 (squash `1aa7b17`) into `master`; it was
+not published as a release tag and does not change the production verdict. See
 [PROJECT_STATUS.md](../PROJECT_STATUS.md) for the live ledger.
 
 ## Product purpose

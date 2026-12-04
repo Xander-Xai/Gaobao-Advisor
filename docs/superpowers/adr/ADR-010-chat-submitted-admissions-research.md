@@ -4,8 +4,9 @@
 - **Date:** 2026-11-25
 - **Amended:** 2026-12-04 — the request route is default-on when configured; a
   deterministic low-risk auto-authorization policy and a bounded in-process
-  supervisor were added. This amendment is in a local worktree, is not merged or
-  released, and does not change the production or real-data verdict.
+  supervisor were added. The amendment was merged as PR #250 (squash `1aa7b17`)
+  and was not published as a release tag; it does not change the production or
+  real-data verdict.
 - **Context:** Issue #204 asked for Deep Agents research to be reachable from the
   formal consultation experience. The architecture freeze keeps ordinary chat
   deterministic and prevents a user turn from silently triggering model spend,

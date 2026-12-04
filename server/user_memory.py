@@ -95,6 +95,20 @@ def _owner(db, token: str, *, write: bool = False) -> UserMemoryVault:
     return vault
 
 
+def vault_id_for_token(token: str) -> str:
+    """Resolve an opt-in vault id from a bearer token (read-only lookup).
+
+    Used by the semantic memory layer so both memory systems share one identity
+    instead of introducing a second token scheme.
+    """
+    _require_enabled()
+    db = get_session()
+    try:
+        return _owner(db, token).id
+    finally:
+        db.close()
+
+
 def create_vault() -> dict[str, str]:
     _require_enabled()
     token = _new_token()

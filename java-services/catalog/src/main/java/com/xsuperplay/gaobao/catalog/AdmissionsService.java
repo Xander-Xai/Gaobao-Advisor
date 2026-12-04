@@ -36,6 +36,18 @@ public class AdmissionsService {
                 missing, query.comparability());
     }
 
+    public ScreeningPage screen(ScreeningQuery query) {
+        long total = repository.screenCount(query);
+        long missing = repository.screenMissingRank(query);
+        List<AdmissionRecord> fetched = repository.screenPage(query);
+        boolean hasMore = fetched.size() > query.limit();
+        List<AdmissionRecord> items = hasMore ? fetched.subList(0, query.limit()) : fetched;
+        Long nextCursor = hasMore && !items.isEmpty() ? items.get(items.size() - 1).id() : null;
+        return new ScreeningPage(
+                List.copyOf(items), items.size(), total, nextCursor, hasMore, query,
+                missing, repository.meta());
+    }
+
     public CatalogMeta meta() {
         return repository.meta();
     }

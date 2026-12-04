@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from config.loader import load_llm_config
 from db.database import get_session
 from db.models import Highlight
+from server.agent.task_budget import TaskBudget, use_task_budget
 from server.auth import create_session_token, require_session_auth, verify_session_token
 from server.graph.graph import get_chat_preparation_graph as get_advisor_graph
 from server.graph.nodes.feedback_node import feedback_node
@@ -22,6 +23,7 @@ from server.graph.nodes.memory import memory_node
 from server.graph.nodes.post_check import quality_post_check_node
 from server.graph.nodes.render import _DISCLAIMER
 from server.graph.nodes.source_attribution import source_attribution_node
+from server.metrics import record_chat_route
 from server.quality.chat_repair import chat_rewrite_enabled, generate_chat_rewrite
 from server.quality.school_score_gate import has_unbound_school_score
 from slots.persistence import extract_query_state, flatten_slots
@@ -86,20 +88,7 @@ def _load_chat_state(session_id: str, provided_slots: dict | None) -> tuple[dict
 # real fact. Score and rank claims remain gated.
 _ASSERTED_NUMBER = re.compile(r"(?<![0-9])(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d{4,7})\s*(?:分|位次|名)")
 _EVIDENCE_NUMBER = re.compile(r"(?<![0-9])\d+(?:\.\d+)?(?![0-9])")
-_MANAGED_RESEARCH_PATTERNS = tuple(
-    re.compile(pattern, re.IGNORECASE)
-    for pattern in (
-        r"(?:比较|对比).{0,36}(?:院校|学校|大学|专业|志愿|选校)",
-        # A selection verb needs an institution-selection noun. "大学生活规划" is
-        # a personal-planning question, not a multi-school research request, so
-        # the generic "大学" prefix plus "规划" must not trigger the route.
-        r"(?:院校|学校|专业|志愿).{0,24}(?:比较|对比|筛选|排序)",
-        r"(?:院校|选校).{0,24}(?:规划|方案)",
-        r"(?:多校|多院校|多专业).{0,30}(?:研究|分析|比较|筛选|规划)",
-        r"(?:志愿|选校|选专业).{0,16}(?:方案|规划|组合|约束|冲稳保)",
-        r"\bcompare\b.{0,36}\b(?:schools?|universities|colleges|majors)\b",
-    )
-)
+_MANAGED_RESEARCH_PATTERNS = None  # retained for backward-compatible imports
 
 
 def requires_managed_admissions_research(message: str) -> bool:
@@ -107,8 +96,14 @@ def requires_managed_admissions_research(message: str) -> bool:
 
     This is a routing hint only: it does not infer a task scope or authorize a
     provider call. False positives are preferable to an unverified model answer.
+
+    The pattern source of truth is ``research_routing.classify_request``; this
+    helper exists so callers/tests share the same decision instead of keeping a
+    second regex that could drift from the seven-path classifier.
     """
-    return any(pattern.search(message) for pattern in _MANAGED_RESEARCH_PATTERNS)
+    from server.agent.research_routing import DYNAMIC_RESEARCH, classify_request
+
+    return classify_request(message, is_research_request=None).path == DYNAMIC_RESEARCH
 
 
 def _managed_research_request_enabled() -> bool:
@@ -256,7 +251,9 @@ def _finalize_chat_answer(
     if not candidate.strip():
         candidate, model_generated = fallback, False
 
-    if model_generated and final.get("knowledge_query") and not final.get("rag_evidence"):
+    if model_generated and (
+        final.get("route_path") == "REFUSE" or (final.get("knowledge_query") and not final.get("rag_evidence"))
+    ):
         # A SQL score row does not establish the text of an admissions policy.
         candidate = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
         model_generated = False
@@ -388,6 +385,7 @@ async def _sse_generator(
     message: str,
     existing_slots: dict | None,
     user_memory: list[dict] | None = None,
+    semantic_memory: list[dict] | None = None,
     *,
     fresh: bool = False,
     turn_key=None,
@@ -435,6 +433,7 @@ async def _sse_generator(
         "scene": scene,
         "slots": persisted_slots,
         "user_memory": user_memory or [],
+        "semantic_memory": semantic_memory or [],
         "messages": [],
         "trace": [],
     }
@@ -443,9 +442,16 @@ async def _sse_generator(
 
     from server.agent.research_routing import DYNAMIC_RESEARCH, classify_request
 
-    research_intent = classify_request(message).path == DYNAMIC_RESEARCH
+    # One authoritative routing decision per turn. The path is carried into
+    # state/trace, counted as a metric, and echoed on the final event so the
+    # seven-path policy is observable rather than computed and discarded.
+    route = classify_request(message)
+    initial_state["route_path"] = route.path
+    initial_state["route_reason"] = route.reason
+    research_intent = route.path == DYNAMIC_RESEARCH
     try:
         if research_intent:
+            record_chat_route(route.path)
             # Reuse the existing security gate, then go directly to the
             # approval-form prompt. Do not run SQL/RAG preparation, a provider
             # model, or the paid quality judge on this routing turn.
@@ -456,6 +462,18 @@ async def _sse_generator(
         else:
             graph = get_advisor_graph()
             result = await asyncio.to_thread(graph.invoke, initial_state)
+            # Re-classify once evidence is known so REFUSE/POLICY_RAG/etc. reflect
+            # the actual turn outcome, not just the surface phrasing. A confirmed
+            # policy question with no retrieved evidence is a REFUSE, and the
+            # deterministic answer gate below enforces it without a model call.
+            effective = classify_request(
+                message,
+                knowledge_query=bool(result.get("knowledge_query")),
+                rag_evidence=result.get("rag_evidence"),
+            )
+            result["route_path"] = effective.path
+            result["route_reason"] = effective.reason
+            record_chat_route(effective.path)
     except Exception:
         logger.exception("Chat preparation failed")
         yield f"data: {json.dumps({'type': 'error', 'code': 'GRAPH_FAILED', 'message': '服务暂时不可用，请稍后重试'})}\n\n"
@@ -506,15 +524,17 @@ async def _sse_generator(
     llm_configured = not industrial_enabled() and bool(str(load_llm_config().get("api_key", "")).strip())
     degraded = False
     degraded_message = ""
+    turn_budget = TaskBudget(profile="consultation")
 
     if is_template and llm_configured:
-        if result.get("knowledge_query") and not result.get("rag_evidence"):
+        if result.get("route_path") == "REFUSE" or (result.get("knowledge_query") and not result.get("rag_evidence")):
             reply = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
             degraded = True
             degraded_message = "缺少可验证的知识依据，已停止模型生成"
         else:
             try:
-                reply, degraded = await generate_chat_candidate(result)
+                with use_task_budget(turn_budget):
+                    reply, degraded = await generate_chat_candidate(result)
             except asyncio.CancelledError:
                 raise
             except Exception:
@@ -545,15 +565,16 @@ async def _sse_generator(
                 logger.exception("Chat rewrite orchestration failed")
 
     try:
-        final, quality_degraded = await asyncio.to_thread(
-            _finalize_chat_answer,
-            result,
-            reply,
-            model_generated=is_template and llm_configured and not degraded,
-            rewrite_attempts=rewrite_attempts,
-            turn_version=turn_version,
-            turn_key=turn_key,
-        )
+        with use_task_budget(turn_budget):
+            final, quality_degraded = await asyncio.to_thread(
+                _finalize_chat_answer,
+                result,
+                reply,
+                model_generated=is_template and llm_configured and not degraded,
+                rewrite_attempts=rewrite_attempts,
+                turn_version=turn_version,
+                turn_key=turn_key,
+            )
     except asyncio.CancelledError:
         raise
     except Exception:
@@ -611,6 +632,8 @@ async def _sse_generator(
         "session_id": session_id,
         "message_id": f"{session_id}-response",
         "session_token": create_session_token(session_id),
+        "route": final.get("route_path"),
+        "route_reason": final.get("route_reason"),
     }
     if industrial_enabled():
         done["idempotency_supported"] = True
@@ -659,6 +682,7 @@ async def chat(
 
     # Validate the independent vault credential before any SSE response.
     memory_items: list[dict] = []
+    semantic_items: list[dict] = []
     if x_user_memory_token is not None:
         from server.user_memory import MemoryDisabled, MemoryUnauthorized, list_memories
 
@@ -671,6 +695,15 @@ async def chat(
         except Exception as exc:
             logger.error("Memory read failed (error type: %s)", type(exc).__name__)
             raise HTTPException(status_code=503, detail="User memory storage unavailable") from exc
+        # Semantic memory is optional, untrusted context; a retrieval failure is
+        # logged and the turn continues without it (it is never evidence).
+        try:
+            from server import semantic_memory
+
+            if semantic_memory.enabled():
+                semantic_items = await asyncio.to_thread(semantic_memory.retrieve, x_user_memory_token, request.message)
+        except Exception as exc:
+            logger.warning("Semantic memory retrieval skipped (error type: %s)", type(exc).__name__)
 
     return StreamingResponse(
         _sse_generator(
@@ -679,6 +712,7 @@ async def chat(
             request.message,
             request.slots,
             memory_items,
+            semantic_items,
             fresh=authorization is None,
             turn_key=turn_key,
         ),

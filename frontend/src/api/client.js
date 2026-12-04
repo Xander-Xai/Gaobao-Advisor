@@ -364,6 +364,48 @@ export const dataAPI = {
     })
     return _request(`/catalog/admissions${qs}`)
   },
+
+  /**
+   * Deterministic multi-condition screening served by the Java catalog.
+   * Filters region/subject/year range/school/major/score/rank/school attributes
+   * and returns provenance; no probability is inferred.
+   */
+  async screenAdmissions({
+    province,
+    subjectType,
+    fromYear,
+    toYear,
+    schoolId,
+    majorId,
+    batch,
+    minScoreGte,
+    minScoreLte,
+    minRankGte,
+    minRankLte,
+    level,
+    schoolType,
+    limit = 20,
+    cursor,
+  } = {}) {
+    const qs = _toQuery({
+      province,
+      subject_type: subjectType,
+      from_year: fromYear,
+      to_year: toYear,
+      school_id: schoolId,
+      major_id: majorId,
+      batch,
+      min_score_gte: minScoreGte,
+      min_score_lte: minScoreLte,
+      min_rank_gte: minRankGte,
+      min_rank_lte: minRankLte,
+      level,
+      school_type: schoolType,
+      limit,
+      cursor,
+    })
+    return _request(`/catalog/screen${qs}`)
+  },
 }
 
 // ── knowledge — RAG search + quotes ─────────────────────────────────

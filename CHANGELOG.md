@@ -4,10 +4,43 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## 3.2.0 — B+ governance round (2026-12-05)
+
+All items below are engineering evidence on synthetic data; production remains
+**HOLD** and `PRODUCTION_VALIDATED` is not claimed.
+
+- **Routing/prompt correctness.** The seven-path classifier now drives an
+  observable routing outcome (state/trace, `chat_route_total`, final SSE event)
+  with `DYNAMIC_RESEARCH` dispatch and evidence-gated `REFUSE`; the duplicate
+  research regex was collapsed onto `research_routing`. A versioned repo-root
+  `system_prompt.md` is now actually loaded (was silently a one-line fallback).
+- **Shared LLM governor.** `server/services/llm_governor.py` admits every real
+  provider attempt through one Redis Lua script (RPM/TPM/concurrency, TTL
+  leases) with a task budget (`server/agent/task_budget.py`). Chat, judge and
+  Deep Agents calls are wrapped; retries are fresh admissions and the sync SDK
+  no longer compounds retries. Two OS processes share a test quota exactly
+  (5 admitted / 15 rejected / 0 violations).
+- **Opt-in semantic memory.** New `semantic_memory_entries` table + migration,
+  write screening, dedupe/TTL/delete, embedding retrieval and bounded inert
+  prompt injection, sharing the existing user-memory vault identity. A real
+  MiniMax A/B/C study showed **no stable incremental benefit** while adding
+  ~37% input tokens, so it stays **default OFF**.
+- **Java business depth.** Read-only `GET /api/v1/catalog/screen` adds
+  multi-condition screening with cursor pagination, missing-rank accounting and
+  provenance; Java catalog tests 27/27 and a real MySQL smoke call returned
+  `total=3048` with `provenance 1.1.0`. Python adapter + Vue client wired.
+- **Formal harness acceptance.** `benchmarks/harness_e2e_acceptance.py` exercises
+  the real `/api/v1/chat` entry with MiniMax-M3.1-Flash: **13/13** business
+  outcomes; an unreachable-provider run degrades **13/13** deterministically
+  with failures retained. A MiniMax hidden-reasoning empty-draft defect was
+  fixed via `reasoning_effort`.
+- **Regression.** Full Python suite: 2152 passed, 48 skipped, 3 xfailed.
+
 ## Unreleased
 
 Research-default governance (2026-12-04, branch
-`governance/research-default-20261204`; not released, not merged):
+`governance/research-default-20261204`; **merged as PR #250 / squash `1aa7b17`;
+not released as a tag**):
 
 - The Chat complex-research capability is now **default-on when configured**.
   `ADMISSIONS_RESEARCH_ENABLED` and `ADMISSIONS_RESEARCH_USER_REQUESTS_ENABLED`
@@ -18,8 +51,13 @@ Research-default governance (2026-12-04, branch
   startup.
 - Added an explicit seven-path request classifier
   (`SQL_FACT` / `POLICY_RAG` / `PERSONALIZED_GRAPH` / `DETERMINISTIC_STAT` /
-  `DYNAMIC_RESEARCH` / `CLARIFY` / `REFUSE`); RAG failure routes to `REFUSE`,
-  never to dynamic research, and public chat uses this classifier.
+  `DYNAMIC_RESEARCH` / `CLARIFY` / `REFUSE`). Only `DYNAMIC_RESEARCH` changes
+  dispatch (to the approval form); the other six are the turn's labelled,
+  observable routing outcome and do **not** each start a separate workflow. A
+  confirmed policy question without retrieved evidence resolves to `REFUSE` and
+  is enforced by the deterministic evidence gate, never promoted to dynamic
+  research. Public chat records the effective path in state/trace, a metric and
+  the final SSE event.
 - Added deterministic server-side low-risk auto-authorization with a
   same-transaction `research_authorization_audit` journal
   (`AUTO_AUTHORIZED`, `approved_by == "auto_policy:v1"`); higher-risk scopes

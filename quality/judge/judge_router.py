@@ -19,6 +19,7 @@ from config.loader import load_llm_config
 from quality.judge.dimensions import build_dimension_messages
 from quality.judge.scorecard import DIMENSION_WEIGHTS, DimensionScore
 from server.llm_usage import observe_llm_usage, provider_label
+from server.services.llm_call_guard import amodel_call
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,10 @@ def _judge_extra_body(model_name: str) -> dict[str, Any]:
     hybrid_reasoning = "qwen3" in model or "qwen-3" in model or "qwq" in model
     if raw in {"1", "true", "yes", "on"} or (raw == "auto" and hybrid_reasoning):
         return {"enable_thinking": False}
+    if "minimax" in model:
+        # MiniMax hybrid reasoning otherwise spends the whole judge budget on
+        # hidden tokens and times out / returns empty structured output.
+        return {"reasoning_effort": os.getenv("GAOBAO_JUDGE_REASONING_EFFORT", "low").strip() or "low"}
     return {}
 
 
@@ -165,8 +170,21 @@ class JudgeRouter:
         model = self.model_name
         extra_body = _judge_extra_body(model)
         started = time.monotonic()
+        provider = provider_label(str(getattr(client, "base_url", "")))
+
+        async def _create(**kwargs):
+            async with amodel_call(
+                provider,
+                model,
+                operation="judge",
+                estimated_input_tokens=sum(len(m.get("content", "")) for m in messages) // 2,
+            ) as call:
+                response = await client.chat.completions.create(**kwargs)
+                call.settle(getattr(response, "usage", None))
+                return response
+
         try:
-            response = await client.chat.completions.create(
+            response = await _create(
                 model=model,
                 messages=messages,
                 temperature=0.1,  # 评分需要确定性输出
@@ -179,7 +197,7 @@ class JudgeRouter:
             # rather than losing grading for the whole deployment.
             if extra_body and getattr(exc, "status_code", None) == 400:
                 logger.warning("Judge provider rejected enable_thinking; retrying without it")
-                response = await client.chat.completions.create(
+                response = await _create(
                     model=model,
                     messages=messages,
                     temperature=0.1,
@@ -190,7 +208,7 @@ class JudgeRouter:
         latency = time.monotonic() - started
         observe_llm_usage(
             model=model,
-            provider=provider_label(str(getattr(client, "base_url", ""))),
+            provider=provider,
             kind="judge",
             usage=getattr(response, "usage", None),
             latency_seconds=latency,

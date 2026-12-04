@@ -4,7 +4,19 @@ ORM 模型 — 13 张表（院校/专业/分数线/招生计划/学科排名/对
 
 import datetime
 
-from sqlalchemy import JSON, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import relationship
 
 from db.database import Base
@@ -602,4 +614,37 @@ class UserMemoryEntry(Base):
     __table_args__ = (
         UniqueConstraint("vault_id", "memory_key", name="uq_user_mem_vault_key"),
         Index("ix_user_mem_expiry", "expires_at"),
+    )
+
+
+class SemanticMemoryEntry(Base):
+    """Opt-in semantic long-term memory (fact / goal / free preference text).
+
+    This is not admissions evidence and never authorizes a fact. It shares the
+    ``user_memory_vaults`` identity so there is exactly one user memory system.
+    """
+
+    __tablename__ = "semantic_memory_entries"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    vault_id = Column(String(32), ForeignKey("user_memory_vaults.id"), nullable=False)
+    kind = Column(String(16), nullable=False)
+    slot_key = Column(String(32), nullable=True)
+    text = Column(Text, nullable=False)
+    text_sha256 = Column(String(64), nullable=False)
+    embedding = Column(LargeBinary, nullable=False)
+    embedding_dim = Column(Integer, nullable=False)
+    embedding_model = Column(String(64), nullable=False)
+    source = Column(String(24), nullable=False, default="EXPLICIT_USER")
+    trust = Column(String(16), nullable=False, default="USER_CONFIRMED")
+    version = Column(Integer, nullable=False, default=1)
+    created_at = Column(DateTime, nullable=False, default=_utcnow)
+    updated_at = Column(DateTime, nullable=False, default=_utcnow)
+    expires_at = Column(DateTime, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("vault_id", "text_sha256", name="uq_sem_mem_vault_text"),
+        UniqueConstraint("vault_id", "kind", "slot_key", name="uq_sem_mem_vault_slot"),
+        Index("ix_sem_mem_vault_expiry", "vault_id", "expires_at"),
+        Index("ix_sem_mem_vault_kind", "vault_id", "kind"),
     )
