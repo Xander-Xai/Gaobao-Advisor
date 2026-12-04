@@ -442,12 +442,13 @@ class TestExcludedAssetsAbsent:
         # Reviewed baseline: 749 tracked blobs, 8,941,225 bytes.
         # Allow limited growth for source and tests, not a bulk corpus import.
         # The path, corpus, attribution and binary-data gates above remain intact.
-        # The ceiling moves only with reviewed source capabilities. This round
-        # adds the deterministic Java admissions read API, the independent
-        # structured-fact Oracle probe, an isolated reproducible Research
-        # Worker image/lock, the Java wire-contract test and focused regression
-        # tests. It is bounded source and test growth, not a corpus import; the
-        # byte ceiling below is unchanged.
+        # The ceiling moves only with reviewed source capabilities. The
+        # 2026-12-05 governance round adds the shared LLM governor + call guard
+        # + task budget, opt-in semantic memory (+ migration), the deterministic
+        # Java screening endpoint + adapter/Vue wiring, the versioned system
+        # prompt, the routing contract and the formal harness acceptance script.
+        # It is bounded source and test growth, not a corpus import; the byte
+        # ceiling below is unchanged.
         result = subprocess.run(
             ["git", "ls-tree", "-r", "-l", "-z", "HEAD"],
             cwd=REPO_ROOT,
@@ -455,7 +456,7 @@ class TestExcludedAssetsAbsent:
             check=True,
         )
         entries = [entry for entry in result.stdout.split(b"\x00") if entry]
-        assert 50 < len(entries) <= 860
+        assert 50 < len(entries) <= 900
         sizes = []
         for entry in entries:
             metadata, _ = entry.split(b"\t", 1)
