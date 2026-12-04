@@ -107,6 +107,29 @@ describe('dataAPI', () => {
     expect(url).toContain('limit=10')
   })
 
+  it('screenAdmissions targets the Java catalog screening endpoint', async () => {
+    const fetchMock = mockFetchResponse({ body: { items: [], total: 0, has_more: false } })
+    global.fetch = fetchMock
+    await dataAPI.screenAdmissions({
+      province: '示例省',
+      subjectType: '物理',
+      fromYear: 2024,
+      toYear: 2025,
+      minScoreGte: 600,
+      level: '双一流',
+      limit: 10,
+    })
+    const url = fetchMock.mock.calls[0][0]
+    expect(url).toContain('/api/v1/catalog/screen')
+    expect(url).toContain('province=')
+    expect(url).toContain('subject_type=')
+    expect(url).toContain('from_year=2024')
+    expect(url).toContain('to_year=2025')
+    expect(url).toContain('min_score_gte=600')
+    expect(url).toContain('level=')
+    expect(url).toContain('limit=10')
+  })
+
   it('overview and filters use read-only catalog endpoints', async () => {
     const fetchMock = mockFetchResponse({ body: { data_profile: 'SYNTHETIC_DEMO' } })
     global.fetch = fetchMock

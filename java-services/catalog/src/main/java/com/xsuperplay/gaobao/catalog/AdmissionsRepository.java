@@ -106,6 +106,92 @@ public class AdmissionsRepository {
         return where;
     }
 
+    public long screenCount(ScreeningQuery query) {
+        var where = buildScreenWhere(query, false);
+        Long total = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM admission_scores a"
+                        + " JOIN schools s ON s.id = a.school_id"
+                        + where.sql(), where.args(), Long.class);
+        return total == null ? 0L : total;
+    }
+
+    public long screenMissingRank(ScreeningQuery query) {
+        var where = buildScreenWhere(query, false);
+        where.sql().append(" AND a.min_rank IS NULL");
+        Long total = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM admission_scores a"
+                        + " JOIN schools s ON s.id = a.school_id"
+                        + where.sql(), where.args(), Long.class);
+        return total == null ? 0L : total;
+    }
+
+    public List<AdmissionRecord> screenPage(ScreeningQuery query) {
+        var where = buildScreenWhere(query, true);
+        where.args().addValue("pageSize", query.limit() + 1);
+        return jdbc.query(
+                SELECT + where.sql() + " ORDER BY a.id ASC LIMIT :pageSize",
+                where.args(),
+                (rs, rowNum) -> map(rs));
+    }
+
+    private Where buildScreenWhere(ScreeningQuery query, boolean includeCursor) {
+        var where = new Where();
+        where.sql()
+                .append(" WHERE a.province = :province")
+                .append(" AND a.subject_type = :subjectType");
+        where.args().addValue("province", query.province());
+        where.args().addValue("subjectType", query.subjectType());
+        if (query.fromYear() != null) {
+            where.sql().append(" AND a.year >= :fromYear");
+            where.args().addValue("fromYear", query.fromYear());
+        }
+        if (query.toYear() != null) {
+            where.sql().append(" AND a.year <= :toYear");
+            where.args().addValue("toYear", query.toYear());
+        }
+        if (query.schoolId() != null) {
+            where.sql().append(" AND a.school_id = :schoolId");
+            where.args().addValue("schoolId", query.schoolId());
+        }
+        if (query.majorId() != null) {
+            where.sql().append(" AND a.major_id = :majorId");
+            where.args().addValue("majorId", query.majorId());
+        }
+        if (query.batch() != null) {
+            where.sql().append(" AND a.batch = :batch");
+            where.args().addValue("batch", query.batch());
+        }
+        if (query.minScoreGte() != null) {
+            where.sql().append(" AND a.min_score >= :minScoreGte");
+            where.args().addValue("minScoreGte", query.minScoreGte());
+        }
+        if (query.minScoreLte() != null) {
+            where.sql().append(" AND a.min_score <= :minScoreLte");
+            where.args().addValue("minScoreLte", query.minScoreLte());
+        }
+        if (query.minRankGte() != null) {
+            where.sql().append(" AND a.min_rank >= :minRankGte");
+            where.args().addValue("minRankGte", query.minRankGte());
+        }
+        if (query.minRankLte() != null) {
+            where.sql().append(" AND a.min_rank <= :minRankLte");
+            where.args().addValue("minRankLte", query.minRankLte());
+        }
+        if (query.level() != null) {
+            where.sql().append(" AND s.level = :level");
+            where.args().addValue("level", query.level());
+        }
+        if (query.schoolType() != null) {
+            where.sql().append(" AND s.school_type = :schoolType");
+            where.args().addValue("schoolType", query.schoolType());
+        }
+        if (includeCursor && query.cursor() != null) {
+            where.sql().append(" AND a.id > :cursor");
+            where.args().addValue("cursor", query.cursor());
+        }
+        return where;
+    }
+
     public CatalogMeta meta() {
         var snapshot = latestSnapshot();
         List<Integer> years = jdbc.queryForList(

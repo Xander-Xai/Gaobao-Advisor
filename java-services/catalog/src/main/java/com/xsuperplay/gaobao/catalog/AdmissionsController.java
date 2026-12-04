@@ -42,6 +42,28 @@ public class AdmissionsController {
                 minScoreGte, minScoreLte, minRankGte, minRankLte, batch, limit, cursor));
     }
 
+    @GetMapping("/screen")
+    public ScreeningPage screen(
+            @RequestParam(required = false) String province,
+            @RequestParam(name = "subject_type", required = false) String subjectType,
+            @RequestParam(name = "from_year", required = false) Integer fromYear,
+            @RequestParam(name = "to_year", required = false) Integer toYear,
+            @RequestParam(name = "school_id", required = false) Long schoolId,
+            @RequestParam(name = "major_id", required = false) Long majorId,
+            @RequestParam(required = false) String batch,
+            @RequestParam(name = "min_score_gte", required = false) Integer minScoreGte,
+            @RequestParam(name = "min_score_lte", required = false) Integer minScoreLte,
+            @RequestParam(name = "min_rank_gte", required = false) Integer minRankGte,
+            @RequestParam(name = "min_rank_lte", required = false) Integer minRankLte,
+            @RequestParam(required = false) String level,
+            @RequestParam(name = "school_type", required = false) String schoolType,
+            @RequestParam(required = false, defaultValue = "20") Integer limit,
+            @RequestParam(required = false) Long cursor) {
+        return service.screen(new ScreeningQuery(
+                province, subjectType, fromYear, toYear, schoolId, majorId, batch,
+                minScoreGte, minScoreLte, minRankGte, minRankLte, level, schoolType, limit, cursor));
+    }
+
     @GetMapping("/rank-comparison")
     public RankComparisonPage rankComparison(
             @RequestParam(required = false) String province,

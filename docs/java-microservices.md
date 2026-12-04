@@ -169,6 +169,40 @@ WHERE a.province = '示例省·甲' AND a.subject_type = '物理类' AND a.batch
 ORDER BY a.id ASC LIMIT 21;
 ~~~
 
+## 多条件院校筛选接口（2026-12-05 新增）
+
+在同一个只读 Catalog 内新增确定性筛选端点，服务普通咨询与 Agent 工具，不新建服务：
+
+~~~text
+GET /api/v1/catalog/screen
+    province, subject_type (必填)
+    from_year, to_year (可选，2000–2100，跨度≤10)
+    school_id, major_id, batch
+    min_score_gte/lte, min_rank_gte/lte
+    level, school_type (院校属性)
+    limit (1-100, default 20), cursor
+~~~
+
+- 返回 `items / count / total / next_cursor / has_more / query / missing_rank_count / provenance`；
+  `min_rank` 为空的行仍返回但单独计数，绝不填 0 或推断；`provenance` 为数据集快照
+  （版本、profile、是否合成、年份与省份词汇），不是录取结论。
+- 校验集中在 `ScreeningQuery` 紧凑构造器，稳定错误码：`SCOPE_REQUIRED` /
+  `INVALID_YEAR` / `INVALID_RANGE` / `INVALID_LIMIT` / `INVALID_SCORE` /
+  `INVALID_RANK` / `INVALID_CURSOR`。
+- 只读边界：复用 Hikari 只读连接与 `gaobao_reader` SELECT 账号；
+  需要 `schools`、`admission_scores`、`majors`、`dataset_snapshots` 的 **只读**授权
+  （见 `deploy/java/provision-reader.sh`）。无新表、无写语句、无模型调用。
+- 回归：`AdmissionsRepositoryTest` 新增筛选/游标/校验三项，Maven `catalog` 共 **27/27** 通过。
+- 真实 MySQL 联调（2026-12-05，`gaobao-java-smoke-mysql-1`，合成 1.1.0）：
+  `GET /screen?province=示例省·甲&subject_type=物理类&from_year=2023&to_year=2025&limit=3`
+  → HTTP 200，`count=3,total=3048,has_more=true,missing_rank_count=0`，
+  `provenance.dataset_version=1.1.0`、`synthetic=true`。Python 只读适配器
+  `server/agent/catalog_research_adapter.py::read_catalog_screen` 读取同一端点并过滤合成行
+  （`synthetic_rows_filtered=50,total_reported=3048`）。
+- 前端：`frontend/src/api/client.js::dataAPI.screenAdmissions` 调用该端点。
+- 注意：若历史 smoke 库的 `gaobao_reader` 只被授予三张表，`meta`/`screen` 会因
+  权限不足返回受控错误；应按 `provision-reader.sh` 的只读授权补齐，而不是给高权限账号。
+
 ## 分布式机制及边界
 
 启用 Java 叠加时，Nginx >=1.27.3 的共享 upstream zone 与 `resolve` 使用 Docker DNS 动态发现 java-gateway 副本。

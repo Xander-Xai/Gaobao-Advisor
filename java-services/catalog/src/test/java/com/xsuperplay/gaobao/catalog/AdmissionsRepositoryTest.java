@@ -166,4 +166,48 @@ class AdmissionsRepositoryTest {
     void searchTextIsNotInterpretedAsSql() {
         assertEquals(0, service.majors("' OR 1=1 --", null, 20, null).count());
     }
+
+    @Test
+    void screeningFiltersByScopeScoreAndProvenance() {
+        var query = new ScreeningQuery(
+                "示例省", "物理", 2024, 2025, null, null, null,
+                null, null, null, null, null, null, 20, null);
+        var page = service.screen(query);
+        assertEquals(2, page.total());
+        assertEquals(2, page.count());
+        assertFalse(page.hasMore());
+        assertEquals(0, page.missingRankCount());
+        assertTrue(page.provenance().synthetic());
+
+        var scored = service.screen(new ScreeningQuery(
+                "示例省", "物理", 2024, 2025, null, null, null,
+                645, null, null, null, null, null, 20, null));
+        assertEquals(1, scored.count());
+        assertEquals(Integer.valueOf(650), scored.items().get(0).minScore());
+    }
+
+    @Test
+    void screeningCursorPaginationIsStable() {
+        var first = service.screen(new ScreeningQuery(
+                "示例省", "物理", 2024, 2025, null, null, null,
+                null, null, null, null, null, null, 1, null));
+        assertEquals(2, first.total());
+        assertEquals(1, first.count());
+        assertTrue(first.hasMore());
+        assertEquals(1L, first.nextCursor());
+
+        var second = service.screen(new ScreeningQuery(
+                "示例省", "物理", 2024, 2025, null, null, null,
+                null, null, null, null, null, null, 1, first.nextCursor()));
+        assertEquals(1, second.count());
+        assertFalse(second.hasMore());
+        assertEquals(2L, second.items().get(0).id());
+    }
+
+    @Test
+    void screeningRejectsMissingScope() {
+        assertThrows(CatalogException.class, () -> new ScreeningQuery(
+                null, "物理", 2024, 2025, null, null, null,
+                null, null, null, null, null, null, 20, null));
+    }
 }
