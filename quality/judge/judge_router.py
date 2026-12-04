@@ -60,6 +60,10 @@ def _judge_extra_body(model_name: str) -> dict[str, Any]:
     hybrid_reasoning = "qwen3" in model or "qwen-3" in model or "qwq" in model
     if raw in {"1", "true", "yes", "on"} or (raw == "auto" and hybrid_reasoning):
         return {"enable_thinking": False}
+    if "minimax" in model:
+        # MiniMax hybrid reasoning otherwise spends the whole judge budget on
+        # hidden tokens and times out / returns empty structured output.
+        return {"reasoning_effort": os.getenv("GAOBAO_JUDGE_REASONING_EFFORT", "low").strip() or "low"}
     return {}
 
 

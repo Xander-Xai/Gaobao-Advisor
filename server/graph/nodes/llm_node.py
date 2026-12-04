@@ -129,9 +129,28 @@ def _load_system_prompt() -> str:
 # ── Sync retry (for thread-pool / synchronous graph) ──────────────
 
 
+def _chat_extra_body(cfg: dict) -> dict[str, Any] | None:
+    """Provider-specific request options.
+
+    MiniMax-M3.x is a hybrid-reasoning model: without an explicit effort it can
+    spend the entire ``max_tokens`` budget on hidden reasoning and return an
+    empty final answer. ``GAOBAO_CHAT_REASONING_EFFORT`` (default ``low``) keeps
+    enough budget for the visible reply.
+    """
+    base = str(cfg.get("base_url", "")).lower()
+    model = str(cfg.get("model", "")).lower()
+    if "minimax" in base or "minimax" in model:
+        effort = os.getenv("GAOBAO_CHAT_REASONING_EFFORT", "low").strip() or "low"
+        return {"reasoning_effort": effort}
+    return None
+
+
 def _sync_governed_create(client, cfg: dict, messages: list[dict], **extra):
     """Admit one provider call through the shared governor, then settle usage."""
     provider = provider_label(cfg.get("base_url"))
+    extra_body = _chat_extra_body(cfg)
+    if extra_body is not None and "extra_body" not in extra:
+        extra["extra_body"] = extra_body
     with model_call(
         provider,
         cfg.get("model", "unknown"),
@@ -514,6 +533,7 @@ async def generate_chat_candidate(state: dict[str, Any]) -> tuple[str, bool]:
                     operation="chat",
                     estimated_input_tokens=estimate_messages_tokens(messages),
                 ) as call:
+                    _extra = _chat_extra_body(cfg)
                     stream = await client.chat.completions.create(
                         model=cfg["model"],
                         messages=messages,
@@ -521,6 +541,7 @@ async def generate_chat_candidate(state: dict[str, Any]) -> tuple[str, bool]:
                         max_tokens=cfg.get("max_tokens") or 2000,
                         stream=True,
                         **_stream_usage_options(),
+                        **({"extra_body": _extra} if _extra else {}),
                     )
                     call.settle(getattr(stream, "usage", None))
                 chunks: list[str] = []
