@@ -1,6 +1,6 @@
 # Product Capabilities and Architecture Boundaries
 
-**Snapshot:** public `master` at `b63e9dc5c029b01b25d3c4916aceb965bd42bf15`, checked 2026-11-26.
+**Snapshot:** public `master` at `402deb444abdbdc1dfeaa820b6bcf676103f05eb` (v3.2.1) plus the 2026-12-05 v3.2.2 closeout patch; checked 2026-12-05. Historical evidence quotes below keep their original SHA/version.
 
 **Purpose:** describe the shipped product architecture and distinguish code,
 synthetic validation, external acceptance, and production readiness. The current

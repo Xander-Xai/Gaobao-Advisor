@@ -4,6 +4,31 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## 3.2.2 — Closeout patch (2026-12-05)
+
+Engineering-only patch on synthetic data; production remains **HOLD** and no
+`PRODUCTION_VALIDATED` or business-accuracy claim is made.
+
+- **Quality Worker idle false-fault fixed.** `RedisQueue` now sizes the Redis
+  client `socket_timeout` strictly above the `BRPOP` blocking window (floor 5s,
+  +2s margin) instead of both being 2s. An idle queue returns `None`; genuine
+  read timeouts and transport failures still raise `QueueUnavailable`. A
+  deterministic unit test plus a real-Redis idle regression were added; a
+  10-minute continuous idle run (602s, 299 blocking reads) recorded 0 faults.
+- **CodeQL #30 (clear-text logging of the generated admin password) fixed.**
+  `scripts/setup_full_env.py` writes the one-time admin password to a `0600`
+  sibling file (`.env.full.admin-password`) and never prints it to stdout,
+  stderr or CI logs. A regression test asserts the password is absent from
+  stdout/stderr and present only in the `0600` file.
+- **Research eval Governor metric fixed.** `benchmarks/research_redis_governor_e2e.py`
+  now counts only `llm_governor_*_total` counters; the `_created` gauge is a
+  Unix timestamp and must not be summed as a call count.
+- **Docs/status reconciled.** Version, migration head (`20261205_0011`), Java
+  `/screen`-has-no-UI boundary, single-node TaskRun lease/CAS scope, default-off
+  memory and production HOLD are stated consistently. See
+  `docs/validation/closeout-20261205.md` and `docs/bad-cases.md`.
+- **Version** bumped to `3.2.2`; no Agent/Java/RAG/Memory functionality added.
+
 ## 3.2.1 — Shared Redis governor closeout (2026-12-05)
 
 All items below are engineering evidence on synthetic data; production remains
