@@ -4,10 +4,56 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## 3.2.1 — Shared Redis governor closeout (2026-12-05)
+
+All items below are engineering evidence on synthetic data; production remains
+**HOLD** and `PRODUCTION_VALIDATED` is not claimed.
+
+- **Research Worker now uses the shared governor.** Added `redis>=5.0.0` to
+  `requirements-research-worker.in` and `redis==8.1.0` with wheel/sdist hashes to
+  the pinned worker lock; `Dockerfile.research-worker` verifies `import redis` at
+  build time. API and Worker share one `REDIS_URL` and the unchanged
+  `gaobao:llm:v1:<provider>:{rpm,tpm,conc}` namespace.
+- **fail_closed cannot silently degrade.** Initialization now distinguishes a
+  missing driver, missing/invalid URL and failed connection. When Redis is
+  required or `GAOBAO_LLM_GOVERNOR_FAILURE_MODE=fail_closed`, the governor selects
+  a rejecting `fail_closed` backend; runtime Redis errors are also rejected.
+  Explicit dev `local_fallback` still degrades with a warning and a
+  `decision=fallback` metric. Redis settlement pins the acquire window so usage
+  reconciles against the same TPM key.
+- **Targeted verification only.** Rebuilt worker image imports `redis 8.1.0` and
+  pings the shared test Redis. Two OS processes (`api`, `worker`) on a low quota:
+  20 attempts → 5 admitted / 15 rejected / 0 violations, both on RedisBackend,
+  both with leases released. Fail-closed checks 5/5, settlement probe
+  TPM `100 → 130`. One real formal-entry MiniMax + Deep Agents + Sandbox task
+  reached `SUCCEEDED` / `VERIFIED_RESEARCH` (6 groups, report `200`, 8 calls,
+  36,006 / 1,313 tokens) with 8 `admitted` decisions `detail=redis`, 0 rejected,
+  0 settle errors. The 13/13 consultation run, historical LocalBackend 2/2
+  research cases and 19/24 frozen suite were **not** re-run.
+- **Evidence.** `docs/validation/harness-e2e-20261205.md` now separates the
+  historical LocalBackend run from the latest RedisBackend run. Sanitized
+  reproduction assets: `benchmarks/research_redis_governor_e2e.py`,
+  `scripts/validate_governor_fail_closed.py` and the updated
+  `scripts/validate_llm_governor_two_process.py`. No keys, private data or
+  sensitive logs are committed. Production remains **HOLD**.
+
 ## 3.2.0 — B+ governance round (2026-12-05)
 
 All items below are engineering evidence on synthetic data; production remains
 **HOLD** and `PRODUCTION_VALIDATED` is not claimed.
+
+- **Final targeted harness acceptance (2026-12-05, evidence only, no code
+  change).** The formal-entry managed research execution path was exercised with
+  the real MiniMax-M3.1-Flash model and a rebuilt, digest-pinned Docker sandbox:
+  low-risk auto-approval and independent human approval each reached
+  `SUCCEEDED` / `VERIFIED_RESEARCH`, a partial-data scope reached `NEEDS_REVIEW`
+  with an explicit coverage gap, and a no-history scope was refused with 0 model
+  calls. Complete research 2/2, partial 1/1, refusal 1/1 — separate from the
+  13/13 ordinary-consultation result and the historical 19/24 direct-engine
+  suite. All 23 model calls were governor-admitted with 0 rejections and 0 quota
+  violations; 14/14 targeted constraint tests passed. No product code, security
+  gate, Oracle standard or approval requirement was changed. Details:
+  `docs/validation/harness-e2e-20261205.md`.
 
 - **Routing/prompt correctness.** The seven-path classifier now drives an
   observable routing outcome (state/trace, `chat_route_total`, final SSE event)
