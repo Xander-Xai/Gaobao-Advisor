@@ -29,15 +29,22 @@ class _FakeClient:
 
 
 def _patch_from_url(monkeypatch, client):
-    import redis
+    import sys
+    import types
 
     captured: dict = {}
+    fake_module = types.ModuleType("redis")
 
-    def fake_from_url(url, **kwargs):
-        captured.update(kwargs)
-        return client
+    class _Redis:
+        @staticmethod
+        def from_url(url, **kwargs):
+            captured.update(kwargs)
+            return client
 
-    monkeypatch.setattr(redis.Redis, "from_url", staticmethod(fake_from_url))
+    fake_module.Redis = _Redis
+    # Inject a stub so this unit test does not require the optional redis
+    # package (which is not installed in the core test environment).
+    monkeypatch.setitem(sys.modules, "redis", fake_module)
     return captured
 
 

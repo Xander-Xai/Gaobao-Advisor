@@ -52,13 +52,15 @@ cleanup() {
 trap cleanup EXIT
 
 # The helper creates random database, session and admin credentials (file mode 0600).
-# Its password is captured in a private temporary file, never printed to CI logs.
-python3 scripts/setup_full_env.py --out .env.full --role admin --username ci-admin >"$TMP/setup-output"
-ADMIN_PASSWORD="$(sed -n 's/^admin password: //p' "$TMP/setup-output")"
+# The admin password is generated in-memory, passed via the environment, and only
+# its hash is stored; it is never printed to CI logs or written in clear text.
+ADMIN_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
 if [ -z "$ADMIN_PASSWORD" ]; then
   echo "Failed to generate temporary admin credentials" >&2
   exit 1
 fi
+GAOBAO_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+  python3 scripts/setup_full_env.py --out .env.full --role admin --username ci-admin >"$TMP/setup-output"
 export CI_ADMIN_PASSWORD="$ADMIN_PASSWORD"
 unset ADMIN_PASSWORD
 

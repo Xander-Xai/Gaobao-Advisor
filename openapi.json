@@ -3,7 +3,7 @@
   "info": {
     "title": "gaobao-advisor",
     "description": "AI 高考志愿顾问 — 考研规划 — 职业方向",
-    "version": "3.2.1"
+    "version": "3.2.2"
   },
   "paths": {
     "/api/v1/health/live": {

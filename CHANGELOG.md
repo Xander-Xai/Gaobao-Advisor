@@ -16,10 +16,11 @@ Engineering-only patch on synthetic data; production remains **HOLD** and no
   deterministic unit test plus a real-Redis idle regression were added; a
   10-minute continuous idle run (602s, 299 blocking reads) recorded 0 faults.
 - **CodeQL #30 (clear-text logging of the generated admin password) fixed.**
-  `scripts/setup_full_env.py` writes the one-time admin password to a `0600`
-  sibling file (`.env.full.admin-password`) and never prints it to stdout,
-  stderr or CI logs. A regression test asserts the password is absent from
-  stdout/stderr and present only in the `0600` file.
+  `scripts/setup_full_env.py` now requires the operator to supply the admin
+  password (`--admin-password` / `GAOBAO_ADMIN_PASSWORD`) and stores only its
+  PBKDF2 hash; the plaintext is never written to disk, stdout, stderr or CI
+  logs. A regression test asserts the plaintext is absent from stdout/stderr and
+  from `.env.full`, and that the stored hash verifies.
 - **Research eval Governor metric fixed.** `benchmarks/research_redis_governor_e2e.py`
   now counts only `llm_governor_*_total` counters; the `_created` gauge is a
   Unix timestamp and must not be summed as a call count.

@@ -14,7 +14,7 @@ Gaobao Advisor（高报）是一个面向中国高考志愿咨询场景的全栈
 
 ```bash
 python -m pip install -e .
-python scripts/setup_full_env.py
+GAOBAO_ADMIN_PASSWORD='choose-a-strong-password' python scripts/setup_full_env.py
 GAOBAO_HTTP_PORT=18080 python scripts/compose_standard.py --project-name gaobao-demo up --build -d
 ```
 
@@ -152,11 +152,11 @@ sequenceDiagram
 git clone https://github.com/Xander-Xai/Gaobao-Advisor.git
 cd Gaobao-Advisor
 python -m pip install -e .
-python scripts/setup_full_env.py
+GAOBAO_ADMIN_PASSWORD='choose-a-strong-password' python scripts/setup_full_env.py
 python scripts/compose_standard.py --project-name gaobao-demo up --build -d
 ```
 
-`setup_full_env.py` 会生成权限为 `0600` 的 `.env.full`，并把一次性本地管理员密码写入同级 `0600` 文件 `.env.full.admin-password`（不打印到 stdout/CI 日志）；请自行安全保存，不要提交这两个文件。访问：
+`setup_full_env.py` 会生成权限为 `0600` 的 `.env.full`；管理员密码由你通过 `GAOBAO_ADMIN_PASSWORD`（或 `--admin-password`）提供，脚本只写入 PBKDF2 哈希，明文不会写入磁盘、stdout 或 CI 日志。请妥善保管该密码，不要提交 `.env.full`。访问：
 
 | 服务 | 地址 |
 |---|---|

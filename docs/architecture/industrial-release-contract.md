@@ -44,7 +44,7 @@ flowchart LR
 标准本地合成环境：
 
 ```bash
-python scripts/setup_full_env.py
+GAOBAO_ADMIN_PASSWORD="choose-a-strong-password" python scripts/setup_full_env.py
 # Existing env: python scripts/setup_full_env.py --add-java-reader
 python scripts/compose_standard.py up --build -d
 ```

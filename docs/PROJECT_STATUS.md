@@ -36,9 +36,10 @@ Agent/Java/RAG/Memory capability.
   / 0 faults)**, and the running Compose worker with no idle `queue unavailable`
   logs.
 - **CodeQL #30 (`scripts/setup_full_env.py`).** The generated admin password was
-  printed to stdout. It is now written to a `0600` sibling file
-  (`.env.full.admin-password`) and never printed. Regression test asserts the
-  password is absent from stdout/stderr.
+  printed to stdout. The script now requires an operator-supplied password and
+  stores only its PBKDF2 hash; the plaintext is never written to disk, stdout,
+  stderr or CI logs. Regression test asserts the plaintext is absent from
+  stdout/stderr and from `.env.full`.
 - **Research eval metric.** `benchmarks/research_redis_governor_e2e.py` summed the
   `llm_governor_*_created` timestamp gauge as a call count; it now counts only
   `*_total` counters.

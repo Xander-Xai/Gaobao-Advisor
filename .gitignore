@@ -13,7 +13,6 @@ logs/
 .env.staging
 .env.*.local
 .env.full
-.env.full.admin-password
 .env.industrial
 .env.industrial-api
 .streamlit/secrets.toml
