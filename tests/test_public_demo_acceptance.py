@@ -447,6 +447,9 @@ class TestExcludedAssetsAbsent:
         # + task budget, opt-in semantic memory (+ migration), the deterministic
         # Java screening endpoint + adapter/Vue wiring, the versioned system
         # prompt, the routing contract and the formal harness acceptance script.
+        # 2026-12-06 B-Lite round adds the Java admissions write domain
+        # (import/validate/review/publish + migration + tests), the real-model
+        # eval harness/dataset/receipts, and deterministic gate/precision tests.
         # It is bounded source and test growth, not a corpus import; the byte
         # ceiling below is unchanged.
         result = subprocess.run(
@@ -456,7 +459,7 @@ class TestExcludedAssetsAbsent:
             check=True,
         )
         entries = [entry for entry in result.stdout.split(b"\x00") if entry]
-        assert 50 < len(entries) <= 900
+        assert 50 < len(entries) <= 1000
         sizes = []
         for entry in entries:
             metadata, _ = entry.split(b"\t", 1)
