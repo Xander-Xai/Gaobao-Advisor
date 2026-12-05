@@ -32,8 +32,9 @@ def _database_name(url: str) -> str:
 
 def project_tables() -> frozenset[str]:
     from db.models import Base
+    from db.schema_contract import ALL_TABLES
 
-    return frozenset(Base.metadata.tables) | EXTRA_OWNED_TABLES
+    return frozenset(Base.metadata.tables) | frozenset(ALL_TABLES) | EXTRA_OWNED_TABLES
 
 
 def assert_engine_target(engine: Engine, url: str) -> None:
