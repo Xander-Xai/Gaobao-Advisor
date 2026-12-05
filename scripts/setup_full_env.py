@@ -10,8 +10,9 @@ profiles. The equivalent explicit command is:
       -f docker-compose.yml -f docker-compose.full.yml -f docker-compose.java.yml \
       --profile full --profile java up --build -d
 
-The file is local-only (gitignored), mode 0600, and prints the generated admin
-password once. It never writes the real password into the repository.
+The file is local-only (gitignored), mode 0600, and writes the generated admin
+password to a sibling 0600 credential file instead of printing it. The password
+never reaches stdout, stderr or CI logs.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from server.admin.auth import hash_password
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate .env.full for the full docker profile")
     parser.add_argument("--out", default=".env.full")
+    parser.add_argument("--credentials-out", default=None, help="0600 file for the generated admin password")
     parser.add_argument("--username", default="operator")
     parser.add_argument("--role", default="operator", choices=["viewer", "operator", "admin"])
     parser.add_argument("--force", action="store_true")
@@ -89,9 +91,18 @@ def main(argv: list[str] | None = None) -> int:
     ]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     os.chmod(out, stat.S_IRUSR | stat.S_IWUSR)
+
+    # Deliver the one-time plaintext credential through a 0600 local file so it
+    # is never written to stdout/stderr/CI logs (CodeQL py/clear-text-logging).
+    credentials = Path(args.credentials_out) if args.credentials_out else out.with_name(out.name + ".admin-password")
+    credentials.write_text(
+        f"username={args.username}\npassword={admin_password}\n",
+        encoding="utf-8",
+    )
+    os.chmod(credentials, stat.S_IRUSR | stat.S_IWUSR)
     print(f"wrote {out} (mode 0600)")
+    print(f"admin credentials: {credentials} (mode 0600)")
     print(f"admin username: {args.username}")
-    print(f"admin password: {admin_password}")
     print("start: python scripts/compose_standard.py up --build -d")
     return 0
 

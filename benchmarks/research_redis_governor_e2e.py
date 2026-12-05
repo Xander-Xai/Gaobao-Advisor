@@ -222,11 +222,23 @@ def main() -> int:
         }
 
     metrics = governor_metrics()
-    admitted_redis = sum(value for key, value in metrics.items() if 'decision="admitted",detail="redis"' in key)
+
+    def _total(decision: str, *, detail: str | None = None) -> float:
+        # Only ``*_total`` counters are counts. ``*_created`` is a creation
+        # timestamp gauge (Unix seconds) and must never be summed as a count.
+        return sum(
+            value
+            for key, value in metrics.items()
+            if key.startswith("llm_governor_requests_total{")
+            and f'decision="{decision}"' in key
+            and (detail is None or f'detail="{detail}"' in key)
+        )
+
+    admitted_redis = _total("admitted", detail="redis")
     evidence["governor"] = {
         "admitted_redis": admitted_redis,
-        "rejected": sum(value for key, value in metrics.items() if 'decision="rejected"' in key),
-        "settle_errors": sum(value for key, value in metrics.items() if 'decision="settle_error"' in key),
+        "rejected": _total("rejected"),
+        "settle_errors": _total("settle_error"),
         "concurrency_after": governor.concurrency(PROVIDER),
     }
     evidence["passed"] = (
