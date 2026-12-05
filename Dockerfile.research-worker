@@ -17,7 +17,7 @@ RUN apt-get update \
 
 COPY requirements-research-worker.lock /app/requirements-research-worker.lock
 RUN pip install --require-hashes -r /app/requirements-research-worker.lock \
-    && python -c "import deepagents, langchain_openai, sqlalchemy, pymysql, httpx" \
+    && python -c "import deepagents, langchain_openai, sqlalchemy, pymysql, httpx, redis" \
     && pip check
 
 COPY . /app
