@@ -17,7 +17,7 @@ provider contract / UAT-HA-SLO). This is a candidate branch, not a release.
 |---|---|
 | Audited master / release | `8e91f74` = v3.2.2 |
 | Candidate branch | `governance/final-b-lite-java` |
-| Candidate baseline | `8e91f74` + governance working tree (commit added on branch) |
+| Candidate commit | `dbd43a8552453a16e70e23844eda0c88b8a5f06a` (branch `governance/final-b-lite-java`, based on `8e91f74`) |
 | Eval code provenance | candidate worktree; dataset sha256 `dce109f4…63de` |
 | Release | none proposed beyond candidate; do not tag before human merge |
 | PR | to be opened from `governance/final-b-lite-java` (human merge required) |

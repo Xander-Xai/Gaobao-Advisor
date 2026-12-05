@@ -9,7 +9,7 @@ files below; do not merge them with historical receipts.
 
 | Item | Value |
 |---|---|
-| Candidate baseline | `8e91f74` (v3.2.2) + governance working tree |
+| Candidate commit | `dbd43a8552453a16e70e23844eda0c88b8a5f06a` (branch `governance/final-b-lite-java`, based on `8e91f74`) |
 | Model | `MiniMax-M3.1-Flash` |
 | Provider base | `https://api.minimax.cn/v1` |
 | Sampling | config/loader defaults (temperature default 0.7; max_tokens preset/default); no per-eval override |
