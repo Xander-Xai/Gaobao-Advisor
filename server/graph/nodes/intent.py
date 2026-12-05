@@ -78,6 +78,21 @@ _KNOWLEDGE_KEYWORDS: list[str] = [
     "课程要求",
     "核心课程",
     "课程",
+    # Knowledge-seeking phrasings that previously fell through to a profile
+    # clarification: "临床医学要读几年", "师范生怎么当老师", "考公务员哪些专业
+    # 合适", "怎么选择大学所在的城市". These are answerable from the corpus, not
+    # from the applicant's score/province.
+    "读几年",
+    "学制",
+    "临床医学",
+    "师范生",
+    "当老师",
+    "教师资格",
+    "公务员",
+    "哪些专业",
+    "所在城市",
+    "选择城市",
+    "怎么选择大学",
 ]
 
 

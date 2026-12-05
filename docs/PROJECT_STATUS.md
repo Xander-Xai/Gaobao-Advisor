@@ -18,6 +18,64 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
+## B-Lite + Java round (2026-12-06, candidate)
+
+`IMPLEMENTED / INTEGRATED / VERIFIED` on synthetic data; production **HOLD**.
+Candidate branch `governance/final-b-lite-java` on baseline `8e91f74` (v3.2.2).
+Awaiting human PR acceptance; not a release.
+
+### What changed
+
+- **Formal CLARIFY**: profile completeness is computed from the graph's actual
+  `missing_fields`; a follow-up turn is labelled `CLARIFY`; gaokao requires only
+  province/score/subject for a fact query; policy questions are not forced to
+  clarify. **VERIFIED** by `tests/test_chat_clarify_contract.py`.
+- **Evidence gate precision**: DB-bound numbers, SQL-backed entities, and
+  用户 slots are accepted as evidence; invented numbers/schools and prose
+  fragments are still rejected. **VERIFIED** by
+  `tests/test_source_attribution_evidence.py`,
+  `tests/test_hallucination_entity_precision.py`.
+- **Routing**: REFUSE only for policy/knowledge without RAG evidence; common
+  knowledge phrasings route to the corpus. **VERIFIED** by routing contract
+  tests + real-model eval.
+- **Research reliability**: bounded retry/backoff for connection/timeout/504,
+  wall-clock cap, Deep Agents provider path retries through the governor,
+  interrupted TaskRuns finish FAILED (lease released). **VERIFIED** by
+  `tests/test_research_reliability_20261206.py`.
+- **Java admissions write domain**: import -> validate -> review -> atomic
+  publish into `admission_scores`; idempotency key+hash, optimistic
+  `(id,state,version)` concurrency, server-side token→role auth, audit,
+  forced-failure rollback. **VERIFIED** by 48 Java unit tests + 15 real-MySQL
+  integration tests (`AdmissionImportMySqlIT`). See
+  `docs/business/admissions-import-governance.md`.
+- **Architecture**: `server/routes/answer_gate.py` extracted; formal-vs-labs
+  boundary test; experiment API operator+feature gated. **VERIFIED** by
+  `tests/test_formal_labs_boundary.py`.
+- **CodeQL #33**: atomic 0600-from-creation credentials write; FP assessment in
+  `docs/security/codeql-33-assessment.md`. Alert **not auto-dismissed** (token
+  lacks `security_events` scope); dismissal rationale documented.
+
+### Real-model evaluation (candidate, synthetic)
+
+- Model `MiniMax-M3.1-Flash`; N=32 chat turns; deterministic oracle;
+  candidate-generated gold (not human blind).
+- **Delivered task success 32/32 (100%)**; **first-pass 16/32 (50%)**;
+  **degraded 16/32 (50%), all completed via deterministic fallback**.
+- Paired structured comparison (12 tasks): deterministic no-model workflow
+  **12/12 @0.11s / 0 model calls** vs real-model graph **12/12 final (4/12
+  first-pass) @24.6s / ≥1 call**.
+- Receipt: `artifacts/b_lite_20261206/chat_eval_20261205T193522Z.json`;
+  comparison `artifacts/b_lite_20261206/workflow_vs_agent_20261205T193911Z.json`;
+  write-up `docs/evaluation/b-lite-real-model-eval-20261206.md`.
+- Do **not** read this as model accuracy, blind generalization, or production
+  readiness.
+
+### Still external (unchanged)
+
+Authorized real admissions data + independent human gold; provider billing/real
+429 contract; production UAT/HA/SLO/multi-tenant; RAG retrieval gold (owned by
+the Beauty project). Production is **HOLD**.
+
 ## Closeout round (2026-12-05, v3.2.2)
 
 `IMPLEMENTED / INTEGRATED / VERIFIED` on synthetic data; production **HOLD**.

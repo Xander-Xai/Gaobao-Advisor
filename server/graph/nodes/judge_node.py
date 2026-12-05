@@ -23,9 +23,22 @@ def quality_judge_node(state: dict) -> dict:
     # The hallucination detector performs substring containment against the
     # evidence text. Pass one joined evidence string; a list would be compared
     # by element identity, flagging every real entity/number as fabricated.
-    knowledge_text = "\n".join(
+    #
+    # SQL rows (``data_query_results``) and the structured card are first-class
+    # deterministic evidence for a structured query, exactly like RAG chunks
+    # are for a policy answer. Validating entities only against RAG text made a
+    # legitimate, DB-grounded school answer look "unverified" whenever the turn
+    # had no RAG chunks, which rejected valid drafts (false JUDGE_REJECTED).
+    evidence_parts = [
         str(c.get("text", "")) for c in state.get("rag_chunks", []) if isinstance(c, dict) and c.get("text")
-    )
+    ]
+    # User-provided slots are legitimate facts for this turn (their score,
+    # province, subject); echoing them is not a hallucination.
+    for key in ("data_query_results", "structured_result", "slots"):
+        value = state.get(key)
+        if value:
+            evidence_parts.append(json.dumps(value, ensure_ascii=False, default=str))
+    knowledge_text = "\n".join(evidence_parts)
     context = {
         "knowledge_chunks": knowledge_text,
         "conversation_history": state.get("messages", []),

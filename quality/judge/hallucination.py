@@ -26,16 +26,13 @@ class HallucinationDetector:
     ]
 
     # ── 学校名称模式 ────────────────────────────────────────────────
+    # Require an explicit school suffix. A bare category token (e.g. "理工",
+    # "师范") matched ordinary prose such as "覆盖多数理工和医药类" and then
+    # treated that phrase as a fabricated school, rejecting valid answers.
     _SCHOOL_PATTERNS: list[re.Pattern[str]] = [
         re.compile(r"([一-鿿]{2,6}大学)"),
         re.compile(r"([一-鿿]{2,6}学院)"),
-        re.compile(r"([一-鿿]{2,4}师范[一-鿿]{0,4})"),
-        re.compile(r"([一-鿿]{2,4}理工[一-鿿]{0,4})"),
-        re.compile(r"([一-鿿]{2,4}工业[一-鿿]{0,2}大学)"),
-        re.compile(r"([一-鿿]{2,4}农业[一-鿿]{0,2}大学)"),
-        re.compile(r"([一-鿿]{2,4}医科[一-鿿]{0,2}大学)"),
-        re.compile(r"([一-鿿]{2,4}财经[一-鿿]{0,2}大学)"),
-        re.compile(r"([一-鿿]{2,4}政法[一-鿿]{0,2}大学)"),
+        re.compile(r"([一-鿿]{2,4}(?:师范|理工|医科|财经|政法|工业|农业)(?:大学|学院))"),
     ]
 
     # ── 学校名中不应出现的动词/修饰词/连词 ─────────────────────────
@@ -69,8 +66,12 @@ class HallucinationDetector:
     )
 
     # ── 专业名称模式 ────────────────────────────────────────────────
+    # Require an explicit "专业" marker or a strong major suffix with a token
+    # boundary. The previous generic ``…学`` alternative matched ordinary prose
+    # ("家庭对学") and flagged it as a fabricated major.
     _MAJOR_PATTERNS: list[re.Pattern[str]] = [
-        re.compile(r"(?<![一-鿿])([一-鿿]{2,6}(?:工程|科学|技术|管理|经济|教育|医学|法学|文学|艺术|学))"),
+        re.compile(r"([一-鿿]{2,10}专业)"),
+        re.compile(r"(?<![一-鿿])([一-鿿]{2,6}(?:科学与技术|工程|医学|法学|经济学|管理学))"),
     ]
 
     # ── 通用措辞片段（不是具体专业名，不应触发实体幻觉） ─────────────
@@ -157,6 +158,20 @@ class HallucinationDetector:
         "以及",
         "相对",
         "相对而言",
+        # Quantifier / summary prose that the broad "…专业" alternative glues
+        # together, e.g. "覆盖较多理工类专业" is a sentence fragment, not a
+        # major entity.
+        "覆盖",
+        "包括",
+        "涉及",
+        "较多",
+        "多数",
+        "主要",
+        "常见",
+        "通常",
+        "一般",
+        "门类",
+        "类",
     )
 
     # ── 来源引用模式 ────────────────────────────────────────────────

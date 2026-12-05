@@ -28,6 +28,28 @@ from pathlib import Path
 from server.admin.auth import hash_password
 
 
+def _atomic_private_write(path: Path, content: str) -> None:
+    """Create ``path`` atomically with mode 0600 from creation.
+
+    Writing the credentials file and calling ``chmod`` afterwards leaves a
+    window where the file exists with default (possibly group/world-readable)
+    permissions. A same-directory temp file created with ``O_EXCL``/0600 and an
+    atomic ``os.replace`` closes that window and avoids following a pre-existing
+    symlink at the destination.
+    """
+    tmp = path.with_name(f".{path.name}.tmp.{secrets.token_hex(6)}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate .env.full for the full docker profile")
     parser.add_argument("--out", default=".env.full")
@@ -100,8 +122,9 @@ def main(argv: list[str] | None = None) -> int:
         f"SESSION_SECRET={session_secret}",
         "APP_ENV=development",
     ]
-    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    os.chmod(out, stat.S_IRUSR | stat.S_IWUSR)
+    # Atomic create-with-0600: never expose the KDF hash or generated secrets
+    # through a default-permission file or a follow-up chmod window.
+    _atomic_private_write(out, "\n".join(lines) + "\n")
 
     # Only the PBKDF2 hash is persisted. The plaintext password is supplied by
     # the operator and is never written to disk or stdout/stderr/CI logs.

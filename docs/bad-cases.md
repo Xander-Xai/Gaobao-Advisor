@@ -88,3 +88,46 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **遗留限制**: Worker healthcheck 仍只探 DB/Redis，未加队列新鲜度指标（本轮未扩大范围）。
 - **面试口述**: “这不是 Redis 挂了，是客户端读超时和服务端阻塞时间相等；我把读超时抬到阻塞窗口之上，并且只把真正的超时当故障。”
 - **可能追问**: 为什么 margin 是 2 秒？怎么区分空队列和真超时？为什么旧测试没发现？
+
+---
+
+## Case 6 — Evidence-bound numbers falsely degraded by source attribution (2026-12-06)
+
+- **业务背景**: SQL 招生事实答案里的分数/位次来自确定性数据库，已在 `data_query_results` 中。
+- **故障现象**: `source_attribution` 只看文本来源标记，不看本轮证据；DB 已返回的院校/分数被追加“（数据来源待补全）”，随后触发 `UNATTRIBUTED_NUMBER`，把本来正确的答案降级。
+- **根因**: `server/graph/nodes/source_attribution.py` 的 `validate_source_attribution` 无 `state`，未做证据数字绑定。
+- **修复**: 传入 `_evidence_number_set(state)`；句中数字若全部出现在 SQL/slots/RAG 证据中则豁免；发明数字仍标记。单测 `tests/test_source_attribution_evidence.py`。
+- **取舍**: 仍拒绝未被证据支持的数字，只消除“有来源但未内联标注”的误杀。
+- **面试口述**: “不是所有数字都需要同一句里写来源；数据库行本身就是来源，我把门禁从‘文本标记’改成‘证据绑定’，但没有放宽到允许未验证数字。”
+
+## Case 7 — Judge entity regex matched prose as fabricated school/major (2026-12-06)
+
+- **业务背景**: 硬幻觉门禁用正则抽取院校/专业实体，再与证据比对。
+- **故障现象**: “覆盖多数理工和医药类”“覆盖较多理工类专业”被抽成实体，判为未验证院校/专业，`JUDGE_REJECTED`，正确草稿被替换。
+- **根因**: `_SCHOOL_PATTERNS`/`_MAJOR_PATTERNS` 只匹配“理工/师范/专业”等词，缺少学校/专业后缀约束；major 的 `…学` 分支匹配“家庭对学”。
+- **修复**: 学校模式要求 `大学/学院` 后缀；专业模式要求 `…专业` 或强后缀（工程/科学与技术/医学/法学/经济学/管理学），并扩展通用措辞片段过滤；保留真实伪造实体（如“火星大学”“量子计算工程”）的检出。
+- **证据**: `tests/test_hallucination_entity_precision.py` + 既有 `tests/server/quality/` 全绿。
+
+## Case 8 — Judge validated entities only against RAG, not SQL rows (2026-12-06)
+
+- **业务背景**: 结构化答案的院校/分数来自 SQL，不来自 RAG。
+- **故障现象**: 没有 RAG chunk 的 turn，SQL 返回的合成院校被 `entity_school_unverified` 标记；正确草稿被拒。
+- **根因**: `judge_node` 只把 `rag_chunks` 作为 `knowledge_text`。
+- **修复**: 将 `data_query_results`、`structured_result`、用户 `slots` 一并作为本轮确定性证据传入；真实伪造实体仍不在证据中，仍会被标记。
+- **取舍**: 证据范围扩大但仍是“证据包含即绑定”，未放弃硬实体检查。
+
+## Case 9 — RAG 空结果误杀 SQL 事实问题（2026-12-06）
+
+- **业务背景**: 普通事实问题可由招生库回答，RAG 只补充政策知识。
+- **故障现象**: 多轮补充信息后问“能上哪些大学”，RAG 无 chunk 时 `classify_request` 直接 `REFUSE`，答案被抑制。
+- **根因**: `research_routing.classify_request` 在判定是否 policy 之前就 `if rag_evidence is False: REFUSE`。
+- **修复**: 仅当问题被判定为 policy/knowledge 且无证据时 REFUSE；SQL 事实问题不再受 RAG 空结果影响。政策问题无证据仍 REFUSE。
+- **证据**: `tests/test_chat_routing_contract.py::test_missing_rag_does_not_refuse_structured_fact_query`；真实模型多轮回归由 REFUSE 变为 PERSONALIZED_GRAPH 成功。
+
+## Case 10 — 知识问句被过窄关键词判成需要澄清（2026-12-06）
+
+- **业务背景**: 政策/职业类问题不依赖考生省份/分数，不应强制补齐画像。
+- **故障现象**: “临床医学要读几年”“师范生怎么当老师”“考公务员哪些专业合适”“怎么选择大学所在的城市”被路由为 `CLARIFY`。
+- **根因**: `server/graph/nodes/intent.py::_KNOWLEDGE_KEYWORDS` 未覆盖这些表述。
+- **修复**: 补充知识问句关键词；这些问题走 `POLICY_RAG`，不再要求画像。单测覆盖四条真实表述。
+- **取舍**: 关键词是廉价路由启发式，仍可能漏；漏判的代价是多余澄清而非编造答案，可接受。

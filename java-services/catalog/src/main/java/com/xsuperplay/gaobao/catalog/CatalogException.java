@@ -27,6 +27,18 @@ public class CatalogException extends RuntimeException {
         return new CatalogException(HttpStatus.NOT_FOUND, code, message);
     }
 
+    public static CatalogException conflict(String code, String message) {
+        return new CatalogException(HttpStatus.CONFLICT, code, message);
+    }
+
+    public static CatalogException unauthorized(String code, String message) {
+        return new CatalogException(HttpStatus.UNAUTHORIZED, code, message);
+    }
+
+    public static CatalogException forbidden(String code, String message) {
+        return new CatalogException(HttpStatus.FORBIDDEN, code, message);
+    }
+
     public HttpStatus status() {
         return status;
     }

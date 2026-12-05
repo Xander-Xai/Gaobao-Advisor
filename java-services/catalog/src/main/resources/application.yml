@@ -7,6 +7,7 @@ spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
   datasource:
+    # Reader pool: least-privilege, never used for writes.
     url: ${CATALOG_JDBC_URL:jdbc:mysql://localhost:3306/gaobao?useUnicode=true&characterEncoding=utf8}
     username: ${CATALOG_DB_USER:gaobao_reader}
     password: ${CATALOG_DB_PASSWORD:}
@@ -14,6 +15,10 @@ spring:
       read-only: true
       maximum-pool-size: 5
       connection-timeout: 3000
+# Dedicated admin write pool (admissions import only). Falls back to the reader
+# connection when CATALOG_WRITE_JDBC_URL is unset, so local tests need no extra config.
+#   CATALOG_WRITE_JDBC_URL / CATALOG_WRITE_USER / CATALOG_WRITE_PASSWORD / CATALOG_WRITE_POOL_SIZE
+
 management:
   endpoint:
     health:

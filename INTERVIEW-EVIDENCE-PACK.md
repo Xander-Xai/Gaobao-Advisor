@@ -1,0 +1,144 @@
+# INTERVIEW EVIDENCE PACK — Gaobao-Advisor (B-Lite + Java)
+
+Synthetic-data engineering sample. Production **HOLD**. Every number below is
+tied to a receipt in the repo. Do not claim real admissions accuracy, real
+users, revenue, or production validation.
+
+## 1. 30-second project intro
+
+"Gaobao-Advisor is a full-stack 高考志愿 consultation sample: Vue/Nginx +
+Java (Gateway + Spring JDBC catalog) + FastAPI/LangGraph + MySQL/Redis + a
+Worker, plus a gated Deep Agents research harness with a Docker sandbox and a
+host-side Oracle. My design principle is deterministic facts and model
+expression: admissions numbers come from SQL, policy answers from cited RAG,
+and when a model draft fails hard evidence gates the deterministic answer still
+completes the task. In the last round I added a Java admissions
+import→QA→review→atomic-publish closed loop and ran a real MiniMax evaluation
+that separates delivered success from first-pass success."
+
+## 2. Resume bullets (choose 3–5; keep the boundary)
+
+1. **Java business closed loop** — Implemented admissions import → validation →
+   review → transactional publish in Spring Boot/JDBC on MySQL, with
+   idempotency key+hash, optimistic `(id,state,version)` concurrency,
+   server-side role auth, audit, and all-or-nothing publish. Verified by 48 unit
+   + 15 real-MySQL integration tests including forced-failure rollback.
+2. **Deterministic vs dynamic** — On 12 structured admissions tasks, a
+   deterministic no-model SQL workflow achieved 12/12 success at ~0.11s with 0
+   model calls, while the real-model graph reached 12/12 final (4/12 first-pass)
+   at ~24.6s. Used this to justify *not* escalating structured queries into the
+   research harness.
+3. **Real-model Agent eval** — Built a deterministic-oracle chat eval on
+   synthetic data with MiniMax-M3.1-Flash (N=32): 32/32 delivered task success,
+   16/32 first-pass, 16 degraded-but-completed via safe fallback; reported both
+   denominators instead of a single "success rate".
+4. **Evidence-gate correctness** — Reduced false degradations by binding
+   numbers/entities to the turn's actual SQL/RAG evidence and tightening
+   hallucination entity extraction, while still rejecting invented
+   schools/scores.
+5. **Reliability** — Bounded retries/backoff/timeout caps for provider
+   connection/timeout/504, routed the Deep Agents provider path through the
+   governor, and made interrupted TaskRuns finish FAILED with lease release.
+
+## 3. Core metrics ledger (from receipts)
+
+| Metric | Value | Boundary |
+|---|---|---|
+| Java unit tests | 48 pass | `mvn -pl catalog -am test` |
+| Java MySQL integration | 15 pass | MySQL 8.4, real transactions/idempotency/concurrency |
+| Chat delivered task success | 32/32 (100%) | synthetic, candidate gold, N=32, single run |
+| Chat first-pass (not degraded) | 16/32 (50%) | model draft not rejected |
+| Degraded-but-completed | 16/32 | deterministic fallback still correct |
+| Workflow vs model (structured) | 12/12 @0.11s/0 calls vs 12/12 final (4/12 first-pass) @24.6s | structured subset only |
+| Historical 39/39 gate | not re-run | gate pass, 30/39 degraded, owner-attested |
+| Research 19/24 | historical | 5 provider transport failures retained |
+
+Never present 32/32 as model accuracy or blind generalization.
+
+## 4. Three technical highlights
+
+1. **Deterministic facts vs model expression.** SQL/RAG evidence + number/
+   entity/source gates; no-evidence policy → refuse; rejected draft → DB-grounded
+   template; invented numbers/entities still fail.
+2. **Controlled research + trust boundary.** Research is a separate, gated path
+   (authorization → journal/lease/CAS → Deep Agents → sandbox → host Oracle);
+   the model cannot self-certify completion.
+3. **Java write domain with real transactional guarantees.** Staging separated
+   from published truth; publish is one transaction with idempotency and
+   optimistic concurrency; the read side only ever sees published rows.
+
+## 5. Bad cases to tell (details in `docs/bad-cases.md`)
+
+- Source attribution flagged DB-bound numbers (evidence-blind) → evidence-bound
+  exemption; invented numbers still rejected.
+- Judge regex extracted prose as schools/majors → suffix-required patterns.
+- Judge only saw RAG, not SQL rows → SQL rows are evidence.
+- REFUSE killed SQL fact queries on empty RAG → scope REFUSE to policy.
+- Narrow knowledge keywords forced CLARIFY → broadened routing.
+- Plus prior: worker no-Redis governor fallback, unverified_finish host
+  finalization, subject mismatch 10/15→0/15, policy RAG over-kill, worker idle
+  false fault.
+
+Separate in speech: real historical defect / historical-fixed / this-round
+fixed / limitation. Do not present fault injection as a production incident.
+
+## 6. Likely interview questions
+
+1. *Why not use Deep Agents for every query?* Structured facts need a
+   deterministic path; the paired result shows a fixed SQL workflow is faster,
+   cheaper and equally correct there. Research is for multi-step, adaptive,
+   cross-source tasks.
+2. *What does LangGraph actually buy you?* Deterministic state/edges around
+   profile check, SQL, RAG, gates and rendering — controllable orchestration,
+   not an autonomous agent.
+3. *How do you keep admissions facts correct?* SQL as source of truth, number/
+   entity/source gates, no-evidence refusal, safe template fallback, host Oracle
+   for research.
+4. *Why is Java responsible for data governance?* Import/review/publish is a
+   transactional, auditable write domain; Python owns AI and evidence. One
+   owner per business write, published rows are the only shared truth.
+5. *How is publish atomic?* One `@Transactional`: status/version claim → upsert
+   → publish log + audit → state; any failure rolls back (proved by forced FK
+   failure).
+6. *How is idempotency enforced?* Unique `idempotency_key` + `request_hash`;
+   replay returns the original, different content → 409; DB constraint is the
+   final arbiter.
+7. *How do you prevent double publish?* Optimistic conditional update on
+   `(id,state,version)`; concurrent publish → one winner.
+8. *Does the agent read unreviewed data?* No; reads hit `admission_scores`
+   (published); staging tables are never in the read path.
+9. *Why is Memory default-off?* Earlier A/B showed no stable gain and +37% input
+   tokens; default-off is the honest engineering choice.
+10. *How do you avoid eval inflation?* Freeze dataset + oracle, keep full
+    denominators, report first-pass vs delivered, keep degraded/failed samples,
+    never let the judge override hard rules.
+11. *What are the real limits?* Synthetic data only, candidate gold, no human
+    blind review, no production UAT/HA/SLO, RAG retrieval gold lives in the
+    Beauty project, research harness comparison not run.
+
+## 7. Source reading route
+
+`server/agent/research_routing.py` → `server/routes/chat.py` →
+`server/routes/answer_gate.py` → `server/graph/nodes/{source_attribution,
+judge_node,intent}.py` → `quality/judge/hallucination.py` →
+`server/agent/{llm_reliability,governed_chat_model,
+admissions_research_taskrun}.py` → `java-services/catalog/**` →
+`migrations/versions/20261206_0012_*.py` → `benchmarks/b_lite_20261206/`.
+
+## 8. Do NOT say
+
+- "七路径 = 七套工作流" / "seven independent agents".
+- "39/39 是准确率" / "32/32 是模型准确率" / "human-blind benchmark".
+- "Harness 已被证明更优" (the structured comparison favors deterministic).
+- "Hybrid RAG" / Recall/MRR/NDCG on Gaobao (no retrieval gold here).
+- "Memory/Context/Skills 提升效果" (negative/not significant historically).
+- "已上线/生产验证/真实招生数据/推荐准确率".
+- Any employment/company attribution beyond `NEEDS_USER_CONFIRMATION`.
+
+## 9. Career-repo sync suggestion (needs user confirmation)
+
+Proposed files to add to `AI-Career-Interview-OS` (do not overwrite prior
+achievements): `projects/gaobao-advisor/b-lite-java-evidence.md` (this pack +
+receipt paths), and a claims-ledger entry with the boundaries above. Keep
+employment attribution as `NEEDS_USER_CONFIRMATION`. Sync only after the user
+confirms.

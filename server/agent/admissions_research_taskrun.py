@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
@@ -37,6 +38,8 @@ DATASET = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
 TERMINAL = {"SUCCEEDED", "NEEDS_REVIEW", "FAILED", "CANCELLED", "EXPIRED"}
 PROVIDER = re.compile(r"[a-z0-9][a-z0-9_.-]{0,79}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
+
+logger = logging.getLogger(__name__)
 
 
 class ResearchConflict(RuntimeError):
@@ -709,6 +712,15 @@ def _execute_approved_under_lock(journal, run_id, dataset_ref, session_factory, 
         raise
     except Exception:
         return journal.finish(run_id, lease, None, "research_execution_failed")
+    except BaseException:
+        # A process interrupt (KeyboardInterrupt/CancelledError/SystemExit) must
+        # not leave the paid task RUNNING until lease expiry. Release it, then
+        # let the interrupt propagate to the caller.
+        try:
+            journal.finish(run_id, lease, None, "research_execution_failed")
+        except Exception:
+            logger.warning("Research run %s could not release lease on interrupt", run_id, exc_info=True)
+        raise
 
 
 def render_aggregate_report(item: dict) -> str:

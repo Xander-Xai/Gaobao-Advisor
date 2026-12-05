@@ -140,3 +140,27 @@ async def test_consultation_turn_reports_route_and_metric(monkeypatch):
     done = [e for e in events if e.get("type") == "done"]
     assert done and done[-1]["route"] == PERSONALIZED_GRAPH
     assert CHAT_ROUTE.labels(path=PERSONALIZED_GRAPH)._value.get() == before + 1
+
+
+def test_missing_rag_does_not_refuse_structured_fact_query():
+    """An empty RAG result must not kill a SQL-backed fact query."""
+    from server.agent.research_routing import REFUSE, classify_request
+
+    route = classify_request("示例省·甲 物理类 580分 能上哪些大学", rag_evidence=False)
+    assert route.path != REFUSE
+    # A policy question with no evidence still refuses.
+    assert classify_request("平行志愿有哪些规定", rag_evidence=False).path == REFUSE
+
+
+def test_knowledge_phrasings_route_to_corpus_not_clarify():
+    """Common policy/career phrasings must be answerable without profile slots."""
+    from server.graph.nodes.intent import intent_detect_node
+
+    for message in (
+        "临床医学要读几年",
+        "师范生怎么当老师",
+        "考公务员哪些专业合适",
+        "怎么选择大学所在的城市",
+    ):
+        out = intent_detect_node({"input_text": message, "scene": "general"})
+        assert out["knowledge_query"] is True, message

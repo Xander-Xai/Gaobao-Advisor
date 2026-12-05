@@ -4,6 +4,43 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## Unreleased — B-Lite + Java governance (2026-12-06)
+
+Candidate round; synthetic data; production remains **HOLD**. No new model
+capability, no RAG-gold expansion, no Memory/Skills/Context re-tuning.
+
+- **CLARIFY now fires on the formal chat path.** `classify_request` is called
+  with real profile completeness after `profile_check`; gaokao fact-critical
+  slots are `province/score_rank/subject` (interest no longer blocks a fact
+  query); policy/knowledge questions are not forced into clarification. README
+  updated.
+- **Evidence Gate over-kill fixed.** `source_attribution` exempts numbers bound
+  to `data_query_results`/slots/RAG while still flagging invented numbers; the
+  judge uses SQL rows/structured card/slots as evidence; entity regexes require
+  real school/major shapes. False `UNATTRIBUTED_NUMBER`/`JUDGE_REJECTED`
+  degradations reduced.
+- **Routing fixes.** `REFUSE` now applies only to policy/knowledge questions
+  without RAG evidence (not to SQL fact queries); common knowledge phrasings
+  route to the corpus instead of CLARIFY.
+- **Research reliability.** Bounded retry for connection/timeout/504,
+  wall-clock cap, Deep Agents provider path now retries through the governor,
+  and interrupted TaskRuns finish `FAILED` (lease released) instead of
+  `RUNNING`.
+- **Java admissions write domain.** Import -> validation -> review -> atomic
+  publish into `admission_scores`, with idempotency, optimistic concurrency,
+  server-side role auth, audit, and real-MySQL integration tests (see
+  `docs/business/admissions-import-governance.md`).
+- **Architecture.** Deterministic answer gates extracted to
+  `server/routes/answer_gate.py`; formal-vs-labs boundary enforced by
+  `tests/test_formal_labs_boundary.py`; experiment API remains operator-gated.
+- **CodeQL #33 hardened.** Atomic 0600-from-creation credentials write; FP
+  assessment in `docs/security/codeql-33-assessment.md`.
+- **Evaluation.** Real `MiniMax-M3.1-Flash` chat eval (N=32, synthetic,
+  candidate gold): 32/32 delivered task success, 16/32 first-pass, 16 degraded
+  but completed; deterministic workflow vs model graph paired comparison (12
+  structured tasks): 12/12 @0.11s/0 model calls vs 12/12 final (4/12 first-pass)
+  @24.6s. See `docs/evaluation/b-lite-real-model-eval-20261206.md`.
+
 ## 3.2.2 — Closeout patch (2026-12-05)
 
 Engineering-only patch on synthetic data; production remains **HOLD** and no
