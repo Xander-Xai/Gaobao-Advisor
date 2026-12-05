@@ -55,7 +55,11 @@ async def _arm_a(cases: list[dict], db: str) -> dict[str, dict]:
                 if prior and case.get("multi_turn_turn") == 2
                 else f"wf-{case['case_id'].lower()}"
             )
-            headers = {"Authorization": f"Bearer {prior['token']}"} if prior and prior.get("token") and case.get("multi_turn_turn") == 2 else {}
+            headers = (
+                {"Authorization": f"Bearer {prior['token']}"}
+                if prior and prior.get("token") and case.get("multi_turn_turn") == 2
+                else {}
+            )
             t0 = time.time()
             resp = await client.post(
                 "/api/v1/chat",
@@ -156,7 +160,9 @@ def main(argv: list[str] | None = None) -> int:
     out = ROOT / "artifacts/b_lite_20261206"
     out.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    (out / f"workflow_vs_agent_{stamp}.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / f"workflow_vs_agent_{stamp}.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     lines = [
         "# Workflow vs dynamic LLM graph (structured-query subset)",
         "",

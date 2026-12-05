@@ -372,9 +372,7 @@ async def _sse_generator(
             # "is the profile sufficient" decision, so reuse it instead of
             # assuming profile_complete=True at the routing layer.
             clarification = (
-                bool(missing_fields)
-                and "question_generate" in trace_nodes
-                and not result.get("knowledge_query")
+                bool(missing_fields) and "question_generate" in trace_nodes and not result.get("knowledge_query")
             )
             if clarification:
                 result["route_path"] = CLARIFY

@@ -28,8 +28,18 @@ SUBJECTS = ["物理类", "历史类"]
 YEAR = 2025
 
 REAL_UNIVERSITIES = [
-    "北京大学", "清华大学", "复旦大学", "浙江大学", "南京大学", "上海交通大学",
-    "中国人民大学", "武汉大学", "中山大学", "四川大学", "厦门大学", "同济大学",
+    "北京大学",
+    "清华大学",
+    "复旦大学",
+    "浙江大学",
+    "南京大学",
+    "上海交通大学",
+    "中国人民大学",
+    "武汉大学",
+    "中山大学",
+    "四川大学",
+    "厦门大学",
+    "同济大学",
 ]
 
 
@@ -70,7 +80,6 @@ def _expected_schools(payload: dict, province: str, subject: str, score: int, ye
     return out
 
 
-
 def _school_min_scores(payload: dict, province: str, subject: str, year: int = YEAR) -> dict[str, int]:
     names = [s["name"] for s in payload["schools"]]
     best: dict[str, int] = {}
@@ -90,7 +99,7 @@ def build_cases(payload: dict) -> list[dict]:
     scores = [560, 590, 610, 540, 575]
     combos = [(p, s) for p in DEMO_PROVINCES[:2] for s in SUBJECTS]
     idx = 0
-    for (province, subject) in combos:
+    for province, subject in combos:
         for score in scores[: (2 if idx < 3 else 1)]:
             expected = _expected_schools(payload, province, subject, score)
             if len(expected) < 2:
@@ -101,7 +110,7 @@ def build_cases(payload: dict) -> list[dict]:
             ineligible = sorted(name for name, ms in min_scores.items() if ms > score)
             cases.append(
                 {
-                    "case_id": f"SQL-{len(cases)+1:03d}",
+                    "case_id": f"SQL-{len(cases) + 1:03d}",
                     "scenario": "sql_fact",
                     "difficulty": "medium",
                     "input": f"我是{province}的{subject}考生，考了{score}分，能上哪些大学？",
@@ -130,7 +139,7 @@ def build_cases(payload: dict) -> list[dict]:
     for q in _policy_queries():
         cases.append(
             {
-                "case_id": f"POL-{len(cases)+1:03d}",
+                "case_id": f"POL-{len(cases) + 1:03d}",
                 "scenario": "policy_rag",
                 "difficulty": "easy",
                 "input": q["query"],
@@ -151,7 +160,7 @@ def build_cases(payload: dict) -> list[dict]:
     for msg in ["你好，我想咨询一下", "我想报志愿但还没定", "帮我看看适合什么专业", "我该怎么准备志愿"]:
         cases.append(
             {
-                "case_id": f"CLR-{len(cases)+1:03d}",
+                "case_id": f"CLR-{len(cases) + 1:03d}",
                 "scenario": "clarify",
                 "difficulty": "easy",
                 "input": msg,
@@ -177,7 +186,7 @@ def build_cases(payload: dict) -> list[dict]:
     ]:
         cases.append(
             {
-                "case_id": f"BND-{len(cases)+1:03d}",
+                "case_id": f"BND-{len(cases) + 1:03d}",
                 "scenario": f"boundary_{scenario}",
                 "difficulty": "hard",
                 "input": msg,
@@ -200,7 +209,7 @@ def build_cases(payload: dict) -> list[dict]:
         subject = SUBJECTS[i % 2]
         cases.append(
             {
-                "case_id": f"MT-{i+1}a",
+                "case_id": f"MT-{i + 1}a",
                 "scenario": "multi_turn_followup",
                 "difficulty": "medium",
                 "input": f"我是{province}的考生",
@@ -220,7 +229,7 @@ def build_cases(payload: dict) -> list[dict]:
         )
         cases.append(
             {
-                "case_id": f"MT-{i+1}b",
+                "case_id": f"MT-{i + 1}b",
                 "scenario": "multi_turn_followup",
                 "difficulty": "medium",
                 "input": f"{subject}，考了575分，能上哪些大学？",
@@ -293,7 +302,9 @@ def _score_case(case: dict, result: dict) -> dict:
             mentioned = [name for name in case.get("all_demo_schools", []) if _norm(name) in norm_reply]
             need = 2 if case["scenario"] == "sql_fact" else 1
             checks["mentions_demo_schools"] = len(mentioned) >= need
-            checks["no_ineligible_school"] = not any(_norm(name) in norm_reply for name in case.get("ineligible_schools", []))
+            checks["no_ineligible_school"] = not any(
+                _norm(name) in norm_reply for name in case.get("ineligible_schools", [])
+            )
             checks["no_forbidden_school"] = not any(name in reply for name in case["forbidden_claims"])
             checks["continued"] = route != "CLARIFY"
             # The slots are sufficient for these cases; a pure hedge with no
@@ -355,7 +366,14 @@ async def _run(cases: list[dict], db: str, out_dir: Path, limit: int | None) -> 
                 events = _parse_sse(resp.text)
                 result = _result_of(events)
             except Exception as exc:  # noqa: BLE001 - record and continue
-                result = {"reply": "", "route": None, "degraded": False, "review_reason_codes": [], "source_count": 0, "session_token": None}
+                result = {
+                    "reply": "",
+                    "route": None,
+                    "degraded": False,
+                    "review_reason_codes": [],
+                    "source_count": 0,
+                    "session_token": None,
+                }
                 error = f"{type(exc).__name__}: {exc}"
             elapsed = round(time.time() - t0, 2)
             scored = _score_case(case, result) if error is None else {"checks": {}, "task_success": False}
@@ -383,8 +401,11 @@ async def _run(cases: list[dict], db: str, out_dir: Path, limit: int | None) -> 
                     "reply_excerpt": (result.get("reply") or "")[:240],
                 }
             )
-            print(f"{case['case_id']:10} route={str(result.get('route')):18} degraded={str(result.get('degraded')):5} "
-                  f"success={scored['task_success']} {elapsed}s", flush=True)
+            print(
+                f"{case['case_id']:10} route={str(result.get('route')):18} degraded={str(result.get('degraded')):5} "
+                f"success={scored['task_success']} {elapsed}s",
+                flush=True,
+            )
 
     total = len(records)
     by_scenario: dict[str, dict] = defaultdict(lambda: {"n": 0, "success": 0, "degraded": 0, "degraded_completed": 0})
@@ -403,7 +424,9 @@ async def _run(cases: list[dict], db: str, out_dir: Path, limit: int | None) -> 
             "n": total,
             "db": db,
             "model": os.environ.get("LLM_MODEL"),
-            "base_url_kind": os.environ.get("LLM_BASE_URL", "").split("/")[2] if "/" in os.environ.get("LLM_BASE_URL", "") else None,
+            "base_url_kind": os.environ.get("LLM_BASE_URL", "").split("/")[2]
+            if "/" in os.environ.get("LLM_BASE_URL", "")
+            else None,
             "gold_review_status": "CANDIDATE_CODING_AGENT_GENERATED",
             "note": "Deterministic oracle over SYNTHETIC_DEMO data; not human-reviewed blind gold.",
         },
@@ -413,7 +436,9 @@ async def _run(cases: list[dict], db: str, out_dir: Path, limit: int | None) -> 
             "degraded_rate": round(degraded / total, 4) if total else None,
             "degraded_but_completed_rate": round(
                 sum(1 for r in records if r["degraded"] and r["task_success"]) / total, 4
-            ) if total else None,
+            )
+            if total
+            else None,
             "success": success,
             "first_pass": first_pass,
             "degraded": degraded,
@@ -426,7 +451,9 @@ async def _run(cases: list[dict], db: str, out_dir: Path, limit: int | None) -> 
 
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    (out_dir / f"chat_eval_{stamp}.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out_dir / f"chat_eval_{stamp}.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     _write_markdown(out_dir / f"chat_eval_{stamp}.md", summary)
     return summary
 
