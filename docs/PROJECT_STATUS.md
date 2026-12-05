@@ -18,7 +18,69 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
-## B+ governance round (2026-12-05, v3.2.0, historical LocalBackend)
+## Closeout round (2026-12-05, v3.2.2)
+
+`IMPLEMENTED / INTEGRATED / VERIFIED` on synthetic data; production **HOLD**.
+This round only fixed engineering defects and reconciled facts; it did not add
+Agent/Java/RAG/Memory capability.
+
+### Fixed in this round
+
+- **Quality Worker idle false-fault (`server/admin/queue.py`).** The Redis client
+  `socket_timeout` was equal to the default `BRPOP` timeout (2s), so an idle
+  queue raised `TimeoutError` and was logged as `QueueUnavailable` every cycle.
+  The client read timeout is now strictly above the blocking window (floor 5s,
+  +2s margin); empty queue returns `None`, real read timeouts and transport
+  failures still fail loudly. Evidence: deterministic unit tests, a real-Redis
+  idle regression, a **10-minute continuous idle run (602s / 299 blocking reads
+  / 0 faults)**, and the running Compose worker with no idle `queue unavailable`
+  logs.
+- **CodeQL #30 (`scripts/setup_full_env.py`).** The generated admin password was
+  printed to stdout. The script now requires an operator-supplied password and
+  stores only its PBKDF2 hash; the plaintext is never written to disk, stdout,
+  stderr or CI logs. Regression test asserts the plaintext is absent from
+  stdout/stderr and from `.env.full`.
+- **Research eval metric.** `benchmarks/research_redis_governor_e2e.py` summed the
+  `llm_governor_*_created` timestamp gauge as a call count; it now counts only
+  `*_total` counters.
+
+### This-round evidence (current product code)
+
+- **3 formal Chat real-model smoke** (`/api/v1/chat`, MiniMax-M3.1-Flash,
+  synthetic DB): **3/3** per the frozen harness rubric — F01 SQL fact (routed
+  `SQL_FACT`, deterministic no-model path), F02 policy RAG (grounded with
+  source), F08 missing-evidence policy (loose rubric pass, but the answer was
+  off-topic and the Judge flagged `JUDGE_LOW_QUALITY`; recorded as a limitation,
+  not a success story).
+- **1 formal research E2E** (chat → research form → auto-authorization →
+  in-process supervisor → Deep Agents → fixed SQL → pinned Docker sandbox →
+  host Oracle → private report): **SUCCEEDED / VERIFIED_RESEARCH**, 8 model
+  calls, 36,359 input / 1,333 output tokens, 6 analysis groups, report HTTP 200,
+  governor admitted 8 (Redis), 0 rejected, 0 settle errors, concurrency 0.
+  Sandbox image `sha256:625ed858…`; synthetic cohort preserved from v3.2.1.
+- **Demo stack** `gaobao-current-20261205` (v3.2.2 code): health `3.2.1`→`3.2.2`
+  version field, MySQL connected, RAG enabled; `/` and `/data` HTTP 200; Java
+  `/catalog/admissions` and `/catalog/screen` work through the Gateway; worker
+  idle with no false outage. The standard Compose intentionally has no Docker
+  socket / research env, so it does not execute research — that is evidenced by
+  the formal-entry in-process run above, preserving the security boundary.
+
+### Version-bound metric ledger (do not pool across SHAs)
+
+| Claim | Value | SHA / version | Data / model | Limit |
+|---|---|---|---|---|
+| 39/39 deterministic content/citation | 39/39 | v3.1.4-era pre-routing (`8ff3b4a` code basis) | 39 owner-attested, Qwen3-8B | not accuracy; 30/39 degraded; not v3.2.x |
+| 13/13 formal harness / 13/13 fallback | 13/13 | v3.2.0 `de9fa13` | synthetic, MiniMax-M3.1-Flash | not re-run on v3.2.1/v3.2.2 |
+| 2152 tests | 2152 passed | v3.2.0 | pytest | not a v3.2.1/v3.2.2 full-suite claim |
+| 19/24 direct-engine complete | 19/24 | v3.1.5 historical | synthetic, MiniMax | 5 transport failures; direct engine |
+| 2/2 + 1/1 + 1/1 research | 2+1+1 | v3.2.0 LocalBackend + v3.2.1 Redis 1/1 | synthetic | not pooled |
+| Redis governor two-process | 5/15/0 | v3.2.1 `34c9fac` | local test quota | not provider contract |
+| **This round research** | **1/1 VERIFIED_RESEARCH** | **v3.2.2 candidate `ecf93f8` tree** | synthetic, MiniMax-M3.1-Flash | single approved cohort |
+| **This round chat smoke** | **3/3 rubric** | **v3.2.2 candidate `ecf93f8` tree** | synthetic, MiniMax-M3.1-Flash | smoke only; F08 caveat |
+
+Full receipts live outside Git under `/home/dev/private/closeout-20261205/`.
+
+
 
 `IMPLEMENTED / INTEGRATED / VERIFIED` on synthetic data; production **HOLD**.
 The complex-research execution evidence in this section used `LocalBackend`

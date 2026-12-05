@@ -91,5 +91,8 @@ data/reports/
 gaobao-security-quarantine/
 security-quarantine/
 
+# Local-only secret material must never be committed from any checkout.
+monitoring/secrets/
+
 # Benchmark result CSV/JSON files are CI artifacts, not source data.
 benchmarks/load/results/

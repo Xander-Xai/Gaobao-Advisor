@@ -21,7 +21,7 @@
 需要 Docker Compose v2（`!reset []` 需要 v2.24+）；首先运行以下命令生成本地密码：
 
 ~~~bash
-python scripts/setup_full_env.py
+GAOBAO_ADMIN_PASSWORD="choose-a-strong-password" python scripts/setup_full_env.py
 # If .env.full was created by an earlier revision, extend it in place:
 python scripts/setup_full_env.py --add-java-reader
 docker compose --env-file .env.full -f docker-compose.yml -f docker-compose.full.yml -f docker-compose.java.yml --profile full --profile java config

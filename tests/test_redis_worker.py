@@ -49,6 +49,14 @@ def test_redis_queue_enqueue_dequeue(redis_queue):
     assert redis_queue.dequeue(timeout=1) is None
 
 
+def test_idle_queue_default_timeout_returns_none(redis_queue):
+    # Regression for the v3.2.1 idle-loop: with the default BRPOP timeout (2s)
+    # the client read timeout must be larger, so an empty queue returns None
+    # instead of raising QueueUnavailable on every idle cycle.
+    assert redis_queue.dequeue() is None
+    assert redis_queue.dequeue() is None
+
+
 def test_outbox_redis_worker_end_to_end(admin_factory, redis_queue, monkeypatch):
     session = admin_factory()
     try:

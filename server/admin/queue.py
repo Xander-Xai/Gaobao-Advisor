@@ -21,9 +21,25 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_QUEUE_KEY = "gaobao:quality:jobs"
 
+# A blocking ``BRPOP`` keeps the socket busy for the whole server-side wait.
+# The client read timeout must be strictly larger than that wait, otherwise an
+# idle queue is misreported as an outage. Keep a floor and a margin so the two
+# values can never be equal (the v3.2.1 idle-loop defect).
+DEFAULT_SOCKET_TIMEOUT_SECONDS = 5.0
+SOCKET_TIMEOUT_MARGIN_SECONDS = 2.0
+
 
 class QueueUnavailable(RuntimeError):
     """Redis is configured but unreachable, or the client is not installed."""
+
+
+def _dequeue_failure_message(exc: Exception) -> str:
+    """Distinguish a socket read timeout from a generic transport failure."""
+    # redis-py's TimeoutError is a RedisError subclass rather than the builtin
+    # TimeoutError, so match on the class name to avoid importing redis here.
+    if any(cls.__name__ == "TimeoutError" for cls in type(exc).__mro__):
+        return "Redis read timed out while blocking for a quality job"
+    return "failed to read quality job"
 
 
 class RedisQueue:
@@ -32,10 +48,16 @@ class RedisQueue:
         self.key = key or os.getenv("QUALITY_QUEUE_KEY", DEFAULT_QUEUE_KEY).strip() or DEFAULT_QUEUE_KEY
         self._client = client
         self._connected = client is not None
+        self._socket_timeout: float | None = None
 
-    def _connect(self) -> Any:
+    def _connect(self, *, socket_timeout: float | None = None) -> Any:
+        required = float(socket_timeout) if socket_timeout is not None else DEFAULT_SOCKET_TIMEOUT_SECONDS
         if self._client is not None:
-            return self._client
+            # An injected/custom client owns its own timeout policy; only a
+            # client we built is re-created when a call needs a longer read.
+            if self._socket_timeout is None or self._socket_timeout >= required:
+                return self._client
+            self.close()
         if not self.url:
             raise QueueUnavailable("REDIS_URL is not configured")
         try:
@@ -47,12 +69,13 @@ class RedisQueue:
                 self.url,
                 decode_responses=True,
                 socket_connect_timeout=1,
-                socket_timeout=2,
+                socket_timeout=required,
             )
             client.ping()
         except Exception as exc:
             raise QueueUnavailable("Redis is unreachable") from exc
         self._client = client
+        self._socket_timeout = required
         self._connected = True
         return client
 
@@ -77,14 +100,21 @@ class RedisQueue:
             raise QueueUnavailable("failed to enqueue quality job") from exc
 
     def dequeue(self, timeout: int = 2) -> int | None:
-        client = self._connect()
+        # ``socket_timeout`` must exceed the server-side blocking window with a
+        # margin. Otherwise an empty queue raises redis TimeoutError instead of
+        # returning ``None`` and the worker logs a false outage every cycle.
+        read_timeout = max(DEFAULT_SOCKET_TIMEOUT_SECONDS, float(timeout) + SOCKET_TIMEOUT_MARGIN_SECONDS)
+        client = self._connect(socket_timeout=read_timeout)
         try:
             item = client.brpop(self.key, timeout=timeout)
         except Exception as exc:
             self._connected = False
             self._client = None
-            raise QueueUnavailable("failed to read quality job") from exc
+            self._socket_timeout = None
+            raise QueueUnavailable(_dequeue_failure_message(exc)) from exc
         if not item:
+            # Normal idle: the server replied nil after the blocking window.
+            logger.debug("quality queue empty after %ss blocking read", timeout)
             return None
         try:
             return int(item[1])
@@ -98,6 +128,7 @@ class RedisQueue:
     def close(self) -> None:
         client = self._client
         self._client = None
+        self._socket_timeout = None
         self._connected = False
         if client is not None:
             try:

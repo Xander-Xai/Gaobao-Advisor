@@ -14,7 +14,7 @@ Gaobao Advisor（高报）是一个面向中国高考志愿咨询场景的全栈
 
 ```bash
 python -m pip install -e .
-python scripts/setup_full_env.py
+GAOBAO_ADMIN_PASSWORD='choose-a-strong-password' python scripts/setup_full_env.py
 GAOBAO_HTTP_PORT=18080 python scripts/compose_standard.py --project-name gaobao-demo up --build -d
 ```
 
@@ -29,7 +29,7 @@ GAOBAO_HTTP_PORT=18080 python scripts/compose_standard.py --project-name gaobao-
 
 - 进行多轮志愿咨询，查询院校、专业、历史录取数据与招生计划。
 - 在知识检索有依据时查看来源；缺证据、数据或检索资产异常时明确降级或拒答。
-- 通过 Vue 数据浏览器查看演示数据，并用 Java Catalog 的只读接口按省份、年份、科类和分数/位次筛选招生历史；通过运营工作台管理质检任务和审核。
+- 通过 Vue 数据浏览器（当前 UI 仅支持省份、年份、科类）查看演示数据；Java Catalog 只读接口额外支持分数/位次筛选（`/api/v1/catalog/screen`），但当前 Vue UI 未接入对应控件。通过运营工作台管理质检任务和审核。
 - 在完成授权数据、模型、Sandbox 与审批策略配置的标准运行时中提交结构化复杂研究请求；请求属于会话所有者，低风险范围由服务端确定性策略自动授权，高风险仍需独立运营审批，完成后仅返回经过校验的汇总报告。
 - 用合成基准、独立数据 Oracle 和集成测试检查执行边界，而不把合成结果当作真实模型质量或招生效果。
 - 当前没有面向用户的真实志愿清单审核入口；管理端合成决策卡仅用于规则回归与评测，不构成个人方案审核或录取建议。
@@ -76,7 +76,7 @@ flowchart LR
     Worker --> MySQL
 ```
 
-普通咨询由现有确定性 LangGraph 工作流处理。`classify_request` 给出七条互斥路径（SQL_FACT / POLICY_RAG / PERSONALIZED_GRAPH / DETERMINISTIC_STAT / DYNAMIC_RESEARCH / CLARIFY / REFUSE）；只有 DYNAMIC_RESEARCH 进入研究流程，RAG 无证据时走 REFUSE，不会升级为研究。命中研究意图时，Chat 只执行安全扫描并显示结构化请求入口，不在该轮运行 SQL/RAG、模型或付费 Judge；提交请求仍不会启动模型。标准运行时在完成授权数据、模型、固定 Sandbox 镜像与审批策略配置后默认开放该能力：`research_gate()` 缺配置时返回显式原因而非伪造成果；`research_authorization.py` 对满足全部低风险条件的请求自动授权，并在同一事务写入审计，否则保留独立运营审批；进程内 Supervisor 只领取已批准任务，通过既有 `execute_approved` 路径执行，保留租约/隔离与超时契约。原生只读 Harness 与 Coding Sandbox 基准是回归/评测资产，不是第二个默认聊天引擎。
+普通咨询由现有确定性 LangGraph 工作流处理。`classify_request` 给出七条互斥路径（SQL_FACT / POLICY_RAG / PERSONALIZED_GRAPH / DETERMINISTIC_STAT / DYNAMIC_RESEARCH / CLARIFY / REFUSE）；只有 `DYNAMIC_RESEARCH` 真正改变调度，`REFUSE` 抑制模型草稿，其余路径主要是可观测标签；`CLARIFY` 由分类器支持，但当前 `/api/v1/chat` 调用传入的 `profile_complete` 恒为真，正式 Chat 路径不会产出该标签。RAG 无证据时走 REFUSE，不会升级为研究。命中研究意图时，Chat 只执行安全扫描并显示结构化请求入口，不在该轮运行 SQL/RAG、模型或付费 Judge；提交请求仍不会启动模型。标准运行时在完成授权数据、模型、固定 Sandbox 镜像与审批策略配置后默认开放该能力：`research_gate()` 缺配置时返回显式原因而非伪造成果；`research_authorization.py` 对满足全部低风险条件的请求自动授权，并在同一事务写入审计，否则保留独立运营审批；进程内 Supervisor 只领取已批准任务，通过既有 `execute_approved` 路径执行，保留租约/隔离与超时契约。原生只读 Harness 与 Coding Sandbox 基准是回归/评测资产，不是第二个默认聊天引擎。
 
 ## 业务流程
 
@@ -152,11 +152,11 @@ sequenceDiagram
 git clone https://github.com/Xander-Xai/Gaobao-Advisor.git
 cd Gaobao-Advisor
 python -m pip install -e .
-python scripts/setup_full_env.py
+GAOBAO_ADMIN_PASSWORD='choose-a-strong-password' python scripts/setup_full_env.py
 python scripts/compose_standard.py --project-name gaobao-demo up --build -d
 ```
 
-`setup_full_env.py` 会生成权限为 `0600` 的 `.env.full`，并只显示一次本地管理员密码；请自行保存，不要提交该文件。访问：
+`setup_full_env.py` 会生成权限为 `0600` 的 `.env.full`；管理员密码由你通过 `GAOBAO_ADMIN_PASSWORD`（或 `--admin-password`）提供，脚本只写入 PBKDF2 哈希，明文不会写入磁盘、stdout 或 CI 日志。请妥善保管该密码，不要提交 `.env.full`。访问：
 
 | 服务 | 地址 |
 |---|---|
@@ -329,4 +329,4 @@ python -m pytest tests/test_research_default_governance.py tests/test_chat_resea
 
 ## 版本、许可与归属
 
-应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.1.4`）；[`v3.1.4`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.1.4) 是最终工程冻结版本，包含 Java Catalog 跨年位次对比、脚本收敛、39 条真实模型回归重跑与文档/Issue 事实修正，生产验收仍为 HOLD。`v3.1.3` 是针对 #204/#216/#219 的聚焦能力缺口补丁（研究沙箱契约与诊断、Retry-After 治理、记忆能力定向复核）。GitHub 发布 [`v3.1.0`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.1.0) 仍是最初的工程收尾版本，源码目标为对应的默认分支提交。该版本仅分发源码与合成演示数据，不表示真实招生服务、业务效果验证或生产部署；生产验收仍为 HOLD。前端包版本 `0.0.0` 是私有构建配置，不代表发布版本；仓库另有一个归档用途的非语义化 Tag，不作为产品版本。代码采用 [MIT License](LICENSE)；演示数据与合成语料的授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方及上游代码归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。
+应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.2.2`）；[`v3.2.2`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.2.2) 是本轮收尾补丁，修复质检 Worker 空闲假故障（Redis `socket_timeout` 必须大于 `BRPOP` 阻塞窗口）、CodeQL #30 明文密码输出，以及研究评测的 Governor 指标聚合；不改变 Agent/Java/RAG/Memory 的功能边界。[`v3.2.1`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.2.1) 收尾共享 Redis governor，[`v3.2.0`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.2.0) 加入研究默认开启、语义记忆（默认关闭）、Java `/screen` 与版本化 `system_prompt.md`；[`v3.1.4`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.1.4) 是 39 条真实模型回归重跑时的版本。所有版本均为合成数据/本地工程验证，生产验收仍为 HOLD。前端包版本 `0.0.0` 是私有构建配置，不代表发布版本；仓库另有一个归档用途的非语义化 Tag，不作为产品版本。代码采用 [MIT License](LICENSE)；演示数据与合成语料的授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方及上游代码归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。

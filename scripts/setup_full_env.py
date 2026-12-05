@@ -10,8 +10,9 @@ profiles. The equivalent explicit command is:
       -f docker-compose.yml -f docker-compose.full.yml -f docker-compose.java.yml \
       --profile full --profile java up --build -d
 
-The file is local-only (gitignored), mode 0600, and prints the generated admin
-password once. It never writes the real password into the repository.
+The file is local-only (gitignored), mode 0600. The admin password is supplied by
+the operator (`--admin-password` or `GAOBAO_ADMIN_PASSWORD`) and only its PBKDF2
+hash is written; the plaintext never reaches disk, stdout, stderr or CI logs.
 """
 
 from __future__ import annotations
@@ -30,6 +31,11 @@ from server.admin.auth import hash_password
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate .env.full for the full docker profile")
     parser.add_argument("--out", default=".env.full")
+    parser.add_argument(
+        "--admin-password",
+        default=os.getenv("GAOBAO_ADMIN_PASSWORD", ""),
+        help="Admin password (or set GAOBAO_ADMIN_PASSWORD). Only its hash is written; it is never logged or stored in clear text.",
+    )
     parser.add_argument("--username", default="operator")
     parser.add_argument("--role", default="operator", choices=["viewer", "operator", "admin"])
     parser.add_argument("--force", action="store_true")
@@ -59,7 +65,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{out} already exists; use --force to overwrite", file=sys.stderr)
         return 2
 
-    admin_password = secrets.token_urlsafe(18)
+    admin_password = args.admin_password.strip()
+    if not admin_password:
+        print(
+            "provide an admin password via --admin-password or GAOBAO_ADMIN_PASSWORD "
+            "(only its hash is stored; the plaintext is never written or logged)",
+            file=sys.stderr,
+        )
+        return 2
     admin_hash = hash_password(admin_password)
     token_secret = secrets.token_hex(32)
     session_secret = secrets.token_hex(32)
@@ -89,9 +102,11 @@ def main(argv: list[str] | None = None) -> int:
     ]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     os.chmod(out, stat.S_IRUSR | stat.S_IWUSR)
+
+    # Only the PBKDF2 hash is persisted. The plaintext password is supplied by
+    # the operator and is never written to disk or stdout/stderr/CI logs.
     print(f"wrote {out} (mode 0600)")
-    print(f"admin username: {args.username}")
-    print(f"admin password: {admin_password}")
+    print(f"admin username: {args.username} (password supplied by operator; not logged)")
     print("start: python scripts/compose_standard.py up --build -d")
     return 0
 

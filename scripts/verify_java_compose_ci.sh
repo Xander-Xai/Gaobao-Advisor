@@ -7,7 +7,7 @@ if ! docker compose version >/dev/null 2>&1; then
   exit 2
 fi
 
-python scripts/setup_full_env.py --force >/dev/null
+GAOBAO_ADMIN_PASSWORD="ci-java-$(python3 -c 'import secrets;print(secrets.token_hex(8))')" python scripts/setup_full_env.py --force >/dev/null
 # Test-only limits allow measuring backend capacity rather than rate limiter 429.
 # The Compose overlay defaults remain 20/s and 40 burst for local demo.
 export PUBLIC_API_RATE_PER_SECOND=3000
