@@ -7,10 +7,14 @@ failure policy is explicit:
 
 * ``local_fallback`` (default for dev/standard): degrade to the in-process
   limiter so a single instance stays bounded. Shared quota cannot be enforced
-  across instances while Redis is down; this is recorded as a metric.
+  across instances while Redis is down; the degradation is logged and recorded
+  as ``llm_governor_requests_total{decision="fallback"}``.
 * ``fail_closed`` (forced by the industrial profile): reject the call. Callers
   already degrade safely (chat falls back to a deterministic template, judge is
-  unscored, optional summarisation is skipped).
+  unscored, optional summarisation is skipped). Redis being *required* also
+  implies fail-closed on a missing driver, bad URL or failed connection at
+  startup: the governor selects a rejecting backend and never silently uses
+  ``LocalBackend``. Runtime Redis errors follow the same policy.
 
 The governor is admission control, not billing. It never invents provider
 accounting; token settlement uses the provider's own usage object when present.
@@ -84,6 +88,24 @@ class LLMQuotaExceeded(RuntimeError):
         self.reason = reason
         self.retry_after = retry_after
         self.provider = provider
+
+
+class FailClosedBackend:
+    """Redis is required but unavailable: admit nothing, never degrade silently."""
+
+    name = "fail_closed"
+
+    def __init__(self, reason: str):
+        self.reason = reason or "redis_unavailable"
+
+    def acquire(self, provider: str, reserve: int, lease_ttl: float) -> tuple[bool, str, float]:
+        raise LLMQuotaExceeded("redis_unavailable", provider=provider)
+
+    def settle(self, lease_id: str, delta: int, *, provider: str = "") -> None:
+        return
+
+    def concurrency(self, provider: str) -> int:
+        return 0
 
 
 @dataclass(frozen=True)
@@ -231,9 +253,9 @@ class RedisBackend:
             retry_after = 0.5
         return False, str(reason), retry_after
 
-    def settle(self, lease_id: str, delta: int, *, provider: str = "") -> None:
-        now = time.time()
-        window = self._window(now)
+    def settle(self, lease_id: str, delta: int, *, provider: str = "", window: int | None = None) -> None:
+        if window is None:
+            window = self._window(time.time())
         safe = _provider_key(provider)
         self._redis.eval(
             _SETTLE_LUA,
@@ -251,22 +273,24 @@ class RedisBackend:
         return int(self._redis.zcard(f"gaobao:llm:v1:{safe}:conc"))
 
 
-def _connect_redis() -> Any | None:
+def _connect_redis() -> tuple[Any | None, str]:
+    """Return ``(client, reason)``; every failure carries a bounded reason."""
     url = os.getenv("REDIS_URL", "").strip()
     backend = os.getenv("GAOBAO_LLM_GOVERNOR_BACKEND", "auto").strip().lower()
     if backend == "local":
-        return None
+        return None, "local_configured"
     if not url.startswith(("redis://", "rediss://")):
-        return None
+        return None, "redis_not_configured"
     try:
         import redis
-
+    except Exception:
+        return None, "redis_client_missing"
+    try:
         client = redis.Redis.from_url(url, decode_responses=True, socket_connect_timeout=1, socket_timeout=1)
         client.ping()
-        return client
+        return client, ""
     except Exception:
-        logger.warning("LLM governor Redis unavailable; check failure policy", exc_info=True)
-        return None
+        return None, "redis_unreachable"
 
 
 class LLMGovernor:
@@ -280,20 +304,39 @@ class LLMGovernor:
         }
         self._failure_mode = os.getenv("GAOBAO_LLM_GOVERNOR_FAILURE_MODE", "local_fallback").strip().lower()
         self._local = LocalBackend(self.limits)
-        self._backend = None
-        self._redis_client = redis_client
-        if force_backend != "local":
-            client = redis_client if redis_client is not None else _connect_redis()
-            if client is not None:
+        self._redis_backend: RedisBackend | None = None
+        self._backend: Any = self._local
+        self._redis_client = None
+        self._degradation_reason = ""
+        backend_setting = os.getenv("GAOBAO_LLM_GOVERNOR_BACKEND", "auto").strip().lower()
+        forced = (force_backend or "").strip().lower()
+        if forced == "local":
+            client, reason = None, "local_forced"
+            required = False
+        else:
+            required = forced == "redis" or backend_setting == "redis" or self._failure_mode == "fail_closed"
+            if redis_client is not None:
                 try:
-                    client.ping()
+                    redis_client.ping()
+                    client, reason = redis_client, ""
                 except Exception:
-                    logger.warning("Configured governor Redis client is unreachable", exc_info=True)
-                    client = None
-            if client is not None:
-                self._backend = RedisBackend(client, self.limits)
-        if self._backend is None:
-            self._backend = self._local
+                    client, reason = None, "redis_unreachable"
+            else:
+                client, reason = _connect_redis()
+        if client is not None:
+            self._redis_client = client
+            self._redis_backend = RedisBackend(client, self.limits)
+            self._backend = self._redis_backend
+        elif required:
+            self._backend = FailClosedBackend(reason)
+            self._degradation_reason = reason
+            logger.error("LLM governor fail-closed: Redis is required but unavailable (%s)", reason)
+            self._record("system", "fail_closed", reason)
+        else:
+            self._degradation_reason = reason
+            if reason not in ("local_configured", "local_forced", "redis_not_configured", ""):
+                logger.warning("LLM governor degraded to local backend (%s)", reason)
+                self._record("system", "fallback", reason)
 
     @property
     def enabled(self) -> bool:
@@ -302,6 +345,17 @@ class LLMGovernor:
     @property
     def backend_name(self) -> str:
         return self._backend.name
+
+    @property
+    def required_redis(self) -> bool:
+        return isinstance(self._backend, (RedisBackend, FailClosedBackend))
+
+    @property
+    def degradation_reason(self) -> str:
+        return self._degradation_reason
+
+    def concurrency(self, provider: str) -> int:
+        return self._backend.concurrency(provider)
 
     def _record(self, provider: str, decision: str, reason: str = "") -> None:
         try:
@@ -330,10 +384,14 @@ class LLMGovernor:
         backend = self._backend
         try:
             granted, info, retry_after = backend.acquire(provider, reserve, lease_ttl)
+        except LLMQuotaExceeded:
+            self._record(provider, "rejected", "redis_unavailable")
+            raise
         except Exception:
             logger.warning("LLM governor acquire failed (%s)", backend.name, exc_info=True)
             self._record(provider, "backend_error", backend.name)
-            if backend is self._local or self._failure_mode == "fail_closed":
+            required = isinstance(backend, (RedisBackend, FailClosedBackend)) or self._failure_mode == "fail_closed"
+            if backend is self._local or required:
                 raise LLMQuotaExceeded("redis_unavailable", provider=provider) from None
             self._record(provider, "fallback", "local")
             backend = self._local
@@ -342,14 +400,17 @@ class LLMGovernor:
             self._record(provider, "rejected", str(info))
             raise LLMQuotaExceeded(str(info), retry_after=retry_after, provider=provider)
         self._record(provider, "admitted", backend.name)
-        lease_id = info if backend is self._local else info
+        extra: dict[str, Any] = {}
+        if isinstance(backend, RedisBackend):
+            extra["window"] = RedisBackend._window(time.time())
         return Lease(
             provider=provider,
             model=model,
             operation=operation,
-            lease_id=lease_id,
+            lease_id=info,
             reserved_tokens=reserve,
             backend=backend.name,
+            extra=extra,
         )
 
     def settle(self, lease: Lease, *, input_tokens: int | None = None, output_tokens: int | None = None) -> None:
@@ -362,16 +423,15 @@ class LLMGovernor:
 
     def _apply_settle(self, lease: Lease, delta: int) -> None:
         try:
-            if isinstance(self._backend, RedisBackend):
-                self._backend.settle(lease.lease_id, delta, provider=lease.provider)
-            else:
+            if lease.backend == RedisBackend.name and self._redis_backend is not None:
+                self._redis_backend.settle(
+                    lease.lease_id, delta, provider=lease.provider, window=lease.extra.get("window")
+                )
+            elif lease.backend == LocalBackend.name:
                 self._local.settle(lease.lease_id, delta)
         except Exception:
-            logger.warning("LLM governor settle failed", exc_info=True)
-            try:
-                self._local.settle(lease.lease_id, 0)
-            except Exception:
-                pass
+            logger.warning("LLM governor settle failed (%s)", lease.backend, exc_info=True)
+            self._record(lease.provider, "settle_error", lease.backend)
 
     def release(self, lease: Lease) -> None:
         if lease.settled or lease.backend in ("disabled",):

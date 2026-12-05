@@ -125,9 +125,16 @@ python -m server.agent.admissions_research_taskrun --run-id research_<id> --auth
 ```
 
 The isolated worker image uses `Dockerfile.research-worker` and the pinned,
-hash-checked `requirements-research-worker.lock`; it is separate from the API
-image because the approved engine needs Python >= 3.11 and newer LangChain
-packages. It runs the same module, journal and approval path:
+hash-checked `requirements-research-worker.lock`, which includes
+`redis==8.1.0`; it is separate from the API image because the approved engine
+needs Python >= 3.11 and newer LangChain packages. It runs the same module,
+journal and approval path. To join the API's shared governor quota, the worker
+environment file must use the same `REDIS_URL` and
+`GAOBAO_LLM_GOVERNOR_BACKEND=redis`; the namespace
+`gaobao:llm:v1:<provider>:{rpm,tpm,conc}` is fixed by the provider label, so no
+separate namespace is configured. With `GAOBAO_LLM_GOVERNOR_FAILURE_MODE=fail_closed`
+the worker refuses admission rather than silently using a local limiter when
+Redis is unavailable:
 
 ```bash
 docker run --rm --env-file /private/worker.env \

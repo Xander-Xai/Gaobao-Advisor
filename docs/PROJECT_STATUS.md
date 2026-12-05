@@ -18,9 +18,12 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
-## B+ governance round (2026-12-05, v3.2.0)
+## B+ governance round (2026-12-05, v3.2.0, historical LocalBackend)
 
 `IMPLEMENTED / INTEGRATED / VERIFIED` on synthetic data; production **HOLD**.
+The complex-research execution evidence in this section used `LocalBackend`
+because the worker image had no Redis client; see v3.2.1 below for the current
+RedisBackend behaviour. Do not merge the two denominators.
 
 - **Seven-path routing is observable and partly behavioural.** Every chat turn
   records the effective path (state/trace, `chat_route_total`, final SSE event).
@@ -45,8 +48,66 @@ These states describe separate questions and may coexist:
   and Vue client wired. It is read-only single-host, not a Java platform claim.
 - **Formal harness acceptance.** Real MiniMax-M3.1-Flash `/api/v1/chat` run:
   **13/13** business outcomes; unreachable provider **13/13** deterministic
-  fallback with failures retained. Managed Deep Agents sandbox execution was not
-  re-run in this environment and remains an external acceptance boundary.
+  fallback with failures retained. These cover ordinary consultation, routing,
+  the research form and security, not complex research execution.
+- **Complex research execution closed on synthetic data.** In the same v3.2.0
+  checkout, the formal chat → research form → authorization/approval → journal →
+  in-process supervisor → Deep Agents → fixed SQL → pinned Docker sandbox →
+  independent host Oracle → persisted private report path was exercised with the
+  real MiniMax model. Low-risk auto-approval and distinct-admin human approval
+  each produced `SUCCEEDED` / `VERIFIED_RESEARCH` (6 Oracle-matched groups); a
+  2021–2025 scope produced `NEEDS_REVIEW` with the missing-year coverage gap and
+  no verified recommendation; a no-history scope produced a deterministic
+  `no_admission_history` refusal with **0** model calls. Complete research is
+  **2/2** on its own denominator; partial 1/1, refusal 1/1. All 23 model calls
+  went through the existing governor (23 admitted / 0 rejected / 0 quota
+  violations). Constraint scenarios passed 14/14 targeted deterministic tests.
+  The worker/sandbox images were rebuilt from the existing Dockerfiles and the
+  sandbox was pinned by digest; no product code changed and no new governance
+  architecture was introduced. See
+  [`validation/harness-e2e-20261205.md`](validation/harness-e2e-20261205.md).
+  This is engineering evidence only; production remains **HOLD**, #204/#216
+  production gates stay OPEN.
+
+## Shared Redis governor closeout (2026-12-05, v3.2.1)
+
+`IMPLEMENTED / INTEGRATED / VERIFIED` on a local engineering test quota;
+production **HOLD**. This patch fixes the last two delivery items without
+adding features or re-running the already-passed local suites.
+
+- **Research Worker uses the shared Redis governor.** The worker dependency set
+  now pins `redis==8.1.0` with artifact hashes and `Dockerfile.research-worker`
+  asserts `import redis` at build time. The rebuilt image connected to the same
+  `REDIS_URL` as the API and instantiated the governor with `backend=redis`.
+  Keys stay in the unchanged `gaobao:llm:v1:<provider>:{rpm,tpm,conc}` namespace.
+- **fail_closed no longer degrades silently.** A missing client, invalid Redis
+  URL or startup connection failure selects a rejecting `fail_closed` backend
+  when Redis is required or fail-closed is configured; runtime Redis errors are
+  rejected. Dev `local_fallback` still degrades and is observable via warning
+  logs and `decision=fallback`. Settlement pins the acquire window so provider
+  usage updates the same Redis TPM key. No new middleware or architecture.
+- **Targeted verification.** Rebuilt worker image: `redis 8.1.0`, ping `True`,
+  governor `backend redis required True`. Two OS processes tagged `api` and
+  `worker` on one low test quota: 20 attempts → 5 admitted / 15 rejected (`rpm`)
+  / 0 violations, both `backend=redis`, both `concurrency_after_release=0`.
+  Deterministic fail-closed checks passed 5/5 (startup unavailable, missing
+  client, failure mode, runtime outage, dev fallback). A settlement probe moved
+  Redis TPM `100 → 130` with concurrency 0.
+- **One real formal-entry research task on RedisBackend.** The preserved
+  synthetic full-research scenario reached `SUCCEEDED` / `VERIFIED_RESEARCH`,
+  6 Oracle-matched groups, report `200`, 8 real MiniMax calls, 36,006 / 1,313
+  tokens; the governor recorded 8 `admitted` decisions with `detail=redis`, 0
+  rejected, 0 settle errors. The 13/13 consultation run, historical 2/2
+  LocalBackend research cases and 19/24 frozen suite were not re-run.
+  Details and reproduction assets:
+  [`validation/harness-e2e-20261205.md`](validation/harness-e2e-20261205.md),
+  `benchmarks/research_redis_governor_e2e.py`,
+  `scripts/validate_llm_governor_two_process.py`,
+  `scripts/validate_governor_fail_closed.py`.
+
+Production quota contracts, real 429 observation, deployed-Redis outage,
+invoice reconciliation and production UAT stay external (#216/#220). After this
+patch the project is frozen; no further engineering work is planned.
 
 ## Research-default governance (2026-12-04)
 
@@ -243,8 +304,8 @@ explicitly cleared):
 |---|---|---|
 | #104 | Real-provider 39-case rerun is 39/39 deterministic content/citation checks on owner-attested frozen cases, not accuracy or independent gold | OPEN; needs authorized data rights, independent gold/reviewer and provider billing reconciliation |
 | #147 | MiniMax real Context A/B completed (2 trials × 2 arms × 8 cases, 5/8 both, no holdout regression, significance NOT_ESTABLISHED); Skills/Memory A/B and UAT remain | OPEN; needs same-protocol Skills/Memory runs, independent reviewer and production-like UAT environment |
-| #204 | Opt-in flow implemented; one representative real case reached `NEEDS_REVIEW` via the formal approval → Worker → private report path | OPEN; needs authorized data/version manifest, independent operator identity and enabled non-production environment acceptance |
-| #216 | **Shared governor implemented on mainline (2026-12-05).** RPM/TPM/concurrency via Redis Lua, TTL leases, task budgets, chat/judge/Deep Agents admission, local-fallback/fail-closed outage policy; two OS processes share a test quota | `IMPLEMENTED / VERIFIED` on a **local engineering test quota**; real provider quota contract, real 429 observation, deployed-Redis outage and invoice reconciliation remain external, so production acceptance stays OPEN |
+| #204 | Opt-in flow implemented; v3.2.0 formal-entry real-model run closed the managed sandbox execution leg on synthetic data: auto-approval and distinct-admin approval each reached `SUCCEEDED` / `VERIFIED_RESEARCH`, partial data `NEEDS_REVIEW`, no-history refusal with 0 model calls (`docs/validation/harness-e2e-20261205.md`) | OPEN; needs authorized data/version manifest, independent operator identity and enabled non-production environment acceptance |
+| #216 | **Shared governor implemented and worker-connected (2026-12-05).** RPM/TPM/concurrency via Redis Lua, TTL leases, task budgets, chat/judge/Deep Agents admission; worker pins and imports `redis`; Redis-required/fail_closed rejects instead of silently degrading, dev fallback observable; two OS processes share a test quota with released leases; v3.2.0 LocalBackend real research had 23 admitted calls, and v3.2.1 proved 8 real research calls used RedisBackend with usage settled | `IMPLEMENTED / VERIFIED` on a **local engineering test quota**; real provider quota contract, real 429 observation, deployed-Redis outage and invoice reconciliation remain external, so production acceptance stays OPEN |
 | #219 | **Semantic memory implemented (default OFF).** Shared vault identity, explicit writes, screening, dedupe/TTL/delete, embedding retrieval, bounded inert injection; real MiniMax A/B/C showed no stable benefit (+37% input tokens) | `IMPLEMENTED / VERIFIED`; real identity binding, retention/erasure policy and a larger independent memory-effect study remain external, so production memory stays OPEN/OFF |
 | #220 | Distributed rate-limit code and CI verified; production acceptance not performed | OPEN; needs approved data/manifest with exact trusted-proxy CIDRs, managed-Redis HA/failover, SSE capacity and sustained capacity/SLO evidence |
 
