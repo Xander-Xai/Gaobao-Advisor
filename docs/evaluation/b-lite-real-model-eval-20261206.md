@@ -9,7 +9,7 @@ files below; do not merge them with historical receipts.
 
 | Item | Value |
 |---|---|
-| Candidate commit | `dbd43a8552453a16e70e23844eda0c88b8a5f06a` (branch `governance/final-b-lite-java`, based on `8e91f74`) |
+| Candidate | branch `governance/final-b-lite-java`, PR #255 (substantive code commit `dbd43a8`, based on `8e91f74`; later commits are format/CI fixes) |
 | Model | `MiniMax-M3.1-Flash` |
 | Provider base | `https://api.minimax.cn/v1` |
 | Sampling | config/loader defaults (temperature default 0.7; max_tokens preset/default); no per-eval override |
@@ -109,9 +109,10 @@ Measured before/after in this round (see `docs/bad-cases.md`):
    `考公务员哪些专业合适`, `怎么选择大学所在的城市`) were routed to CLARIFY.
    They now route to the corpus.
 
-Before fixes the full run was 26/32 (81.25%); after fixes 32/32 (100%), with
-first-pass improving 15→16 (the routing fixes); the rest of the gain is correct
-fallback completion.
+An earlier pilot run (not retained as a formal receipt) observed a lower
+32-case success rate; the retained final receipt is the single source of truth
+for 32/32 delivered / 16/32 first-pass. Do not cite the discarded pilot as a
+measured before/after effect.
 
 ## 5. Limitations (do not over-claim)
 

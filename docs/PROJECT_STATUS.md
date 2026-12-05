@@ -45,7 +45,7 @@ Awaiting human PR acceptance; not a release.
 - **Java admissions write domain**: import -> validate -> review -> atomic
   publish into `admission_scores`; idempotency key+hash, optimistic
   `(id,state,version)` concurrency, server-side token→role auth, audit,
-  forced-failure rollback. **VERIFIED** by 48 Java unit tests + 15 real-MySQL
+  forced-failure rollback. **VERIFIED** by 48 Java unit tests + 16 real-MySQL
   integration tests (`AdmissionImportMySqlIT`). See
   `docs/business/admissions-import-governance.md`.
 - **Architecture**: `server/routes/answer_gate.py` extracted; formal-vs-labs

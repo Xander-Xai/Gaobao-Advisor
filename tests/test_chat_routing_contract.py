@@ -164,3 +164,21 @@ def test_knowledge_phrasings_route_to_corpus_not_clarify():
     ):
         out = intent_detect_node({"input_text": message, "scene": "general"})
         assert out["knowledge_query"] is True, message
+
+
+def test_major_name_in_fact_query_does_not_become_policy_refuse():
+    """A fact query mentioning a major must not be reclassified as policy."""
+    from server.agent.research_routing import REFUSE, classify_request
+    from server.graph.nodes.intent import intent_detect_node
+
+    message = "2024年临床医学录取分数线是多少"
+    assert intent_detect_node({"input_text": message, "scene": "general"})["knowledge_query"] is False
+    assert classify_request(message, rag_evidence=False).path != REFUSE
+
+
+def test_sql_evidence_suppresses_policy_only_refusal():
+    from server.routes.chat import _sql_evidence_present
+
+    assert _sql_evidence_present({"data_query_results": {"match_schools": [{"school_name": "x"}]}})
+    assert not _sql_evidence_present({"data_query_results": {}})
+    assert not _sql_evidence_present({"data_query_results": {"error": "boom"}})

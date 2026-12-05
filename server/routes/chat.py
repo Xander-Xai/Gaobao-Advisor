@@ -92,6 +92,20 @@ from server.routes.answer_gate import (  # noqa: E402,F401  (re-exported for cal
 _MANAGED_RESEARCH_PATTERNS = None  # retained for backward-compatible imports
 
 
+def _sql_evidence_present(state: dict) -> bool:
+    """True when the structured data node returned usable admissions evidence.
+
+    A missing RAG receipt must not turn a SQL-backed answer into a policy
+    refusal. This checks the deterministic data node's known result keys.
+    """
+    data = state.get("data_query_results") or {}
+    if not isinstance(data, dict) or data.get("error"):
+        return False
+    return any(
+        data.get(key) for key in ("match_schools", "schools_by_major", "rank_info", "major_info", "industrial_history")
+    )
+
+
 def requires_managed_admissions_research(message: str) -> bool:
     """Conservatively identify explicit multi-school/constraint requests.
 
@@ -154,9 +168,10 @@ def _finalize_chat_answer(
     if not candidate.strip():
         candidate, model_generated = fallback, False
 
-    if model_generated and (
-        final.get("route_path") == "REFUSE" or (final.get("knowledge_query") and not final.get("rag_evidence"))
-    ):
+    _sql_ok = _sql_evidence_present(final)
+    _policy_no_evidence = final.get("knowledge_query") and not final.get("rag_evidence") and not _sql_ok
+    _route_refuse = final.get("route_path") == "REFUSE" and not _sql_ok
+    if model_generated and (_route_refuse or _policy_no_evidence):
         # A SQL score row does not establish the text of an admissions policy.
         candidate = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
         model_generated = False
@@ -444,7 +459,10 @@ async def _sse_generator(
     turn_budget = TaskBudget(profile="consultation")
 
     if is_template and llm_configured:
-        if result.get("route_path") == "REFUSE" or (result.get("knowledge_query") and not result.get("rag_evidence")):
+        _sql_ok = _sql_evidence_present(result)
+        _policy_no_evidence = result.get("knowledge_query") and not result.get("rag_evidence") and not _sql_ok
+        _route_refuse = result.get("route_path") == "REFUSE" and not _sql_ok
+        if _route_refuse or _policy_no_evidence:
             reply = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
             degraded = True
             degraded_message = "缺少可验证的知识依据，已停止模型生成"

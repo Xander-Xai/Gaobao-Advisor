@@ -22,7 +22,7 @@ that separates delivered success from first-pass success."
    review → transactional publish in Spring Boot/JDBC on MySQL, with
    idempotency key+hash, optimistic `(id,state,version)` concurrency,
    server-side role auth, audit, and all-or-nothing publish. Verified by 48 unit
-   + 15 real-MySQL integration tests including forced-failure rollback.
+   + 16 real-MySQL integration tests including forced-failure rollback.
 2. **Deterministic vs dynamic** — On 12 structured admissions tasks, a
    deterministic no-model SQL workflow achieved 12/12 success at ~0.11s with 0
    model calls, while the real-model graph reached 12/12 final (4/12 first-pass)
@@ -123,7 +123,7 @@ fixed / limitation. Do not present fault injection as a production incident.
 judge_node,intent}.py` → `quality/judge/hallucination.py` →
 `server/agent/{llm_reliability,governed_chat_model,
 admissions_research_taskrun}.py` → `java-services/catalog/**` →
-`migrations/versions/20261206_0012_*.py` → `benchmarks/b_lite_20261206/`.
+`migrations/versions/20261206_0012_*.py` / `20261206_0013_*.py` → `benchmarks/b_lite_20261206/`.
 
 ## 8. Do NOT say
 

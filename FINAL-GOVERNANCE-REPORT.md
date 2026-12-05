@@ -17,7 +17,7 @@ provider contract / UAT-HA-SLO). This is a candidate branch, not a release.
 |---|---|
 | Audited master / release | `8e91f74` = v3.2.2 |
 | Candidate branch | `governance/final-b-lite-java` |
-| Candidate commit | `dbd43a8552453a16e70e23844eda0c88b8a5f06a` (branch `governance/final-b-lite-java`, based on `8e91f74`) |
+| Candidate | branch `governance/final-b-lite-java`, PR #255 (HEAD; substantive code commit `dbd43a8`, based on `8e91f74`) |
 | Eval code provenance | candidate worktree; dataset sha256 `dce109f4…63de` |
 | Release | none proposed beyond candidate; do not tag before human merge |
 | PR | to be opened from `governance/final-b-lite-java` (human merge required) |
@@ -29,7 +29,7 @@ provider contract / UAT-HA-SLO). This is a candidate branch, not a release.
 |---|---|---|
 | F-001 | CONFIRMED / baseline | master v3.2.2 `8e91f74` verified; no change |
 | F-002 | CONFIRMED | main clone dirty/old; work done in clean `final-b-lite-20261206` |
-| F-003 | ACCEPTED_LIMITATION | `/home/dev` pre-rewrite + quarantine/private untouched; never pushed |
+| F-003 | ACCEPTED_LIMITATION | 本机 pre-rewrite / 隔离区 / 私有验证目录未提交、未上传（路径与内容不外传） |
 | F-004 | FIXED (hardened) / FP documented | CodeQL #33: atomic 0600 write; salted PBKDF2 hash; `docs/security/codeql-33-assessment.md`; alert not auto-dismissed (no `security_events` scope) |
 | F-005 | FIXED | formal `CLARIFY` now fires; README corrected; "labels not 7 workflows" retained |
 | F-006 | EXTERNAL_BLOCKER | synthetic-only, production HOLD; issues #104/#147/#204/#216/#219/#220 stay open |
@@ -97,8 +97,8 @@ provider contract / UAT-HA-SLO). This is a candidate branch, not a release.
 - Auth: `CATALOG_ADMIN_TOKENS` JSON, token→actor/role server-side; operator/
   reviewer/publisher/admin/viewer; 401/403; tokens not logged. Separate write
   datasource; reader stays read-only.
-- **Verified**: 48 Java unit tests; 15 real-MySQL 8.4 integration tests
-  (`AdmissionImportMySqlIT`); migration head `20261206_0012`.
+- **Verified**: 48 Java unit tests; 16 real-MySQL 8.4 integration tests
+  (`AdmissionImportMySqlIT`, incl. school-level NULL-major republish); migration head `20261206_0013`.
 - Doc: `docs/business/admissions-import-governance.md`.
 
 ## F. Architecture before/after
@@ -181,9 +181,7 @@ limitation.
 - CodeQL #33: hardened + FP rationale; not auto-dismissed (token scope).
 - Local assets: `bplus-20261205`, `eval-final-20261203`, `gaobao-final-delivery`,
   `minimax-enhancement-20261203`, `redis-governor-20261205` already reconciled/
-  archived in prior rounds; not re-merged. Pre-rewrite `/home/dev`,
-  `gaobao-security-quarantine`, `private-validation`, `gaokao_real_audit.db`
-  are untouched and never uploaded.
+  archived in prior rounds; not re-merged. Pre-rewrite/隔离区/私有验证目录（含潜在真实数据）未改动、未上传；具体路径见受控本地记录。
 - No release/tag proposed before human merge.
 
 ## L. Resources and test efficiency
@@ -196,7 +194,7 @@ limitation.
   This is an environment fact, not a product change.
 - Not repeated: historical 39/39, 13/13, 19/24, Context/Skills/Memory A/B (kept
   as historical, not merged with new numbers).
-- Java: 48 unit + 15 MySQL IT (subagent-run and re-verified unit build here).
+- Java: 48 unit + 16 MySQL IT (subagent-run and re-verified unit build here).
 
 ## M. Deliverable paths
 
@@ -215,7 +213,7 @@ limitation.
   `server/graph/nodes/{route,source_attribution,judge_node,intent}.py`,
   `server/agent/{research_routing,llm_reliability,governed_chat_model,
   admissions_research_taskrun}.py`, `quality/judge/hallucination.py`,
-  `java-services/catalog/**`, `migrations/versions/20261206_0012_*.py`.
+  `java-services/catalog/**`, `migrations/versions/20261206_0012_*.py`, `20261206_0013_*.py`.
 
 ## N. Human acceptance required
 

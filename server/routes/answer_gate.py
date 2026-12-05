@@ -45,7 +45,7 @@ def _unsupported_numbers(state: dict, candidate: str) -> bool:
     particular school; human/semantic review remains necessary.
     """
     raw = [str(state.get("input_text") or "")]
-    for key in ("slots", "data_query_results", "rag_chunks"):
+    for key in ("slots", "data_query_results", "structured_result", "rag_chunks"):
         raw.append(json.dumps(state.get(key) or {}, ensure_ascii=False, default=str))
     observed = {m.group(0) for m in _EVIDENCE_NUMBER.finditer("\n".join(raw).replace(",", ""))}
     return any(m.group(1).replace(",", "") not in observed for m in _ASSERTED_NUMBER.finditer(candidate))

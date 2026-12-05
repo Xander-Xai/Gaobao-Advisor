@@ -84,12 +84,10 @@ _KNOWLEDGE_KEYWORDS: list[str] = [
     # from the applicant's score/province.
     "读几年",
     "学制",
-    "临床医学",
     "师范生",
     "当老师",
     "教师资格",
     "公务员",
-    "哪些专业",
     "所在城市",
     "选择城市",
     "怎么选择大学",

@@ -13,7 +13,7 @@ subject_type)`).
 
 Four purpose-built tables are added by
 `migrations/versions/20261206_0012_admission_import_governance.py`
-(`down_revision = 20261205_0011`):
+(`down_revision = 20261205_0011`). A follow-up `20261206_0013` adds a functional unique index `uq_admission_score_null_major` on `admission_scores (school_id, province, year, batch, subject_type, (COALESCE(major_id,0)))` so school-level (NULL `major_id`) republish also dedupes:
 
 | Table | Purpose |
 | --- | --- |

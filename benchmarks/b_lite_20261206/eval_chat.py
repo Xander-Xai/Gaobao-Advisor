@@ -43,7 +43,10 @@ REAL_UNIVERSITIES = [
 ]
 
 
-def _load_llm_env_from_container(name: str = "gaobao-current-20261205-api-1") -> None:
+def _load_llm_env_from_container(name: str | None = None) -> None:
+    if os.environ.get("LLM_API_KEY") and os.environ.get("LLM_BASE_URL") and os.environ.get("LLM_MODEL"):
+        return
+    name = name or os.environ.get("GB_EVAL_SOURCE_CONTAINER", "gaobao-current-20261205-api-1")
     raw = subprocess.check_output(["docker", "inspect", name], text=True)
     env = json.loads(raw)[0]["Config"]["Env"]
     for entry in env:

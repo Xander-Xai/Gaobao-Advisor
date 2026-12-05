@@ -286,6 +286,30 @@ class AdmissionImportMySqlIT {
     }
 
     @Test
+    void publishUpsertsSchoolLevelBusinessKeyInsteadOfDuplicating() throws Exception {
+        // School-level rows have major_id NULL. The legacy unique key does not
+        // dedupe them (MySQL treats NULLs as distinct), so republishing must be
+        // caught by the functional unique index added in 20261206_0013.
+        writeJdbc.getJdbcTemplate().update("""
+                INSERT INTO admission_scores
+                  (school_id, major_id, province, year, batch, subject_type, min_score, avg_score,
+                   max_score, min_rank, plan_count)
+                VALUES (1, NULL, '示例省', 2025, '本科一批', '物理', 500, 510.0, 520, 5000, 1)
+                """);
+        assertEquals(1, countScores());
+
+        long id = createViaHttp(OP, "upsert-null-major-1", request(
+                row(1L, null, "示例省", 2025, "本科一批", "物理", 650, 660.0, 670, 1000, 5)));
+        validateViaHttp(OP, id);
+        approveViaHttp(REV, id);
+        publishViaHttp(PUB, id);
+
+        assertEquals(1, countScores(), "school-level republish must not insert a duplicate");
+        assertEquals(650, count(
+                "SELECT min_score FROM admission_scores WHERE school_id = 1 AND major_id IS NULL"));
+    }
+
+    @Test
     void revalidateAfterValidationFailureUsesLegalRetryEdge() throws Exception {
         long id = createViaHttp(OP, "retry-1", request(
                 row(1L, 10L, "示例省", 2025, "本科一批", "物理", 900, 910.0, 950, 1000, 5)));

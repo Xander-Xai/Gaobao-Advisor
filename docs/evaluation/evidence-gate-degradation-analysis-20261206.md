@@ -8,11 +8,11 @@ or production acceptance.
 
 ## Data handling
 
-- Inputs were read locally from `private-validation/` (read-only) and the local
+- Inputs were read locally from `受控本地私有验证目录（未提交）` (read-only) and the local
   closeout receipts. **No raw real/sensitive records and no raw answer text are
   reproduced here.** Per-case rows carry only the case ID, case type, split,
   redacted reason codes, and a sanitized behavioural summary.
-- The 39-case grader is the private harness `private-validation/real_model_eval.py`
+- The 39-case grader is the private harness `受控本地私有验证目录（未提交）real_model_eval.py`
   / `real_model_eval_final.py` (its `grade()` function plus the SSE observation
   loop). It is **outside the repository** and was not edited. The deterministic
   content gate it depends on is `server/routes/chat.py::_deterministic_gate_issues`
