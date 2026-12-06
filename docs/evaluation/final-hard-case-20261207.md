@@ -66,10 +66,10 @@ Receipt: `artifacts/remediation_20261207/chat_eval_hard-default-clean2-20261207.
 Receipt: `artifacts/remediation_20261207/chat_eval_hard-model-clean-20261207.json`.
 
 Earlier repeats on the same frozen set and model produced 21/22 with 13/18 and
-15/18 first-pass (`chat_eval_hard-model-20261207.json`,
-`chat_eval_hard-model2-20261207.json`). This is reported as **run-to-run model
-variability**, not hidden. The deterministic product path is stable; the model
-path is not guaranteed to be 100%.
+15/18 first-pass. This is reported as **run-to-run model variability**, not
+hidden; the pre-final repeat receipts are not retained in the public repo to
+stay within its tracked-size budget. The deterministic product path is stable;
+the model path is not guaranteed to be 100%.
 
 ## 4. Evidence Gate A/B/C on the same real candidates
 

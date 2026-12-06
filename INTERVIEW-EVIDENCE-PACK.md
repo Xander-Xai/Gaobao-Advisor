@@ -82,7 +82,7 @@ that separates delivered success from first-pass success."
 | Research sandbox executions | 11 | real Docker sandbox, 347k input tokens; historical call count retired |
 | Workflow vs Deep Agents (research) | contract 12/12 both; fact match 11/11; A 0 calls vs B many | same snapshot/oracle; per-run call count now unified |
 | Hard set, default product config (2026-12-07) | 22/22; 12 deterministic, 6 LLM path, 6/6 first-pass, 0 degraded; 30 calls / 93.9s | frozen 22-case set, AI-assisted objective Gold, `independence=false` |
-| Hard set, model path (`DETERMINISTIC_FIRST=0`) | 22/22; 16/18 first-pass; 2 degraded; 90 calls / 298.9s | final clean run; earlier repeats 21/22 (13/18, 15/18) retained |
+| Hard set, model path (`DETERMINISTIC_FIRST=0`) | 22/22; 16/18 first-pass; 2 degraded; 90 calls / 298.9s | final clean run; earlier repeats 21/22 (13/18, 15/18) observed; pre-final raw files not retained for the tracked-size budget |
 | Evidence Gate A/B/C (real drafts) | adversarial: A 16/18, 1 leak → B/C 0; wrong-pass 0/1; false-kill 0/16; rescue 1/1; clean: 18/18 all arms | same candidates shared by A/B/C; `ADV-POL-16` catch |
 | Dynamic research (6 scopes) | contract A 6/6 vs B 6/6; B 36 calls / 164,052+7,097 tokens / 141.8s / 5 sandbox; A 0 calls / 0.0159s | synthetic; no accuracy advantage; earlier B 5/6 was an unretried connection error, now fixed |
 | Research call attribution | 36/36 attributed, 0 unattributed, 0 overlap ambiguity | final clean 6-scope run; historical 30/30 retained |

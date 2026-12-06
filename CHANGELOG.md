@@ -27,7 +27,8 @@ only, production remains **HOLD**.
   path, 6/6 first-pass, 0 degraded, 30 calls, 93.9 s, 0 errors).
 - **Model-path ablation:** 22/22, 16/18 first-pass, 2 degraded but completed,
   90 calls, 298.9 s. Earlier repeats were 21/22 with 13/18 and 15/18 first-pass;
-  model variability is retained.
+  model variability is reported (pre-final repeat raw files are not retained for
+  the tracked-size budget).
 - **Evidence Gate A/B/C:** clean run 18/18 all arms, 0 leak, 0 false-kill. The
   adversarial pre-final run caught a real wrong conclusion (`ADV-POL-16`):
   A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill 0/16, rescue 1/1.
