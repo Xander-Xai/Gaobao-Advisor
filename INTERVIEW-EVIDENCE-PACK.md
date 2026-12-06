@@ -20,40 +20,50 @@ that separates delivered success from first-pass success."
 
 1. **Java business closed loop** — Implemented admissions import → validation →
    review → transactional publish in Spring Boot/JDBC on MySQL, with
-   idempotency key+hash, optimistic `(id,state,version)` concurrency,
-   server-side role auth, audit, and all-or-nothing publish. Verified by 48 unit
-   + 16 real-MySQL integration tests including forced-failure rollback.
-2. **Deterministic vs dynamic** — On 12 structured admissions tasks, a
-   deterministic no-model SQL workflow achieved 12/12 success at ~0.11s with 0
-   model calls, while the real-model graph reached 12/12 final (4/12 first-pass)
-   at ~24.6s. Used this to justify *not* escalating structured queries into the
-   research harness.
-3. **Real-model Agent eval** — Built a deterministic-oracle chat eval on
-   synthetic data with MiniMax-M3.1-Flash (N=32): 32/32 delivered task success,
-   16/32 first-pass, 16 degraded-but-completed via safe fallback; reported both
-   denominators instead of a single "success rate".
-4. **Evidence-gate correctness** — Reduced false degradations by binding
-   numbers/entities to the turn's actual SQL/RAG evidence and tightening
-   hallucination entity extraction, while still rejecting invented
-   schools/scores.
-5. **Reliability** — Bounded retries/backoff/timeout caps for provider
-   connection/timeout/504, routed the Deep Agents provider path through the
-   governor, and made interrupted TaskRuns finish FAILED with lease release.
+   idempotency key+canonical hash, actor-scoped idempotency, optimistic
+   `(id,state,version)` concurrency, least-privilege reader/writer accounts,
+   server-side role auth, audit, and all-or-nothing publish. Verified by 85 unit
+   + 16 HTTP-level real-MySQL integration tests (forced-failure rollback,
+   concurrent approve/publish, invisible-until-publish, NULL-major upsert).
+2. **Deterministic-first structured queries** — A complete structured query now
+   takes the verified SQL/template path without a model call; on 12 structured
+   admissions tasks the deterministic arm matched the real-model arm's final
+   success (12/12) at 0.08s and 0 calls vs 12.85s and 25 calls. Complex,
+   slot-incomplete input still uses the model.
+3. **Strict real-model Agent eval** — Rebuilt the chat oracle from
+   substring/length checks into independent deterministic dimensions plus
+   versioned receipts with MiniMax-M3.1-Flash (N=32): 32/32 task success,
+   9 deterministic-path, 11 model first-pass, 1 fallback, 1/32 degraded; 60
+   calls / 78.6k tokens. 17 probes prove the oracle rejects the failure modes
+   the old scorer accepted.
+4. **Evidence-gate correctness at scale** — Fixed a systemic false positive
+   where generic “…专业” prose was treated as a fabricated major (it rejected all
+   6 SQL drafts and 5 policy drafts); added a regression test and re-measured.
+5. **Real Deep Agents research evidence** — Ran 12 formal synthetic research
+   tasks through the product endpoints → supervisor → Deep Agents → fixed SQL →
+   Docker sandbox → host oracle: 10 complete, 1 partial, 1 expected refusal, 0
+   system/transport failures, 11 real sandbox executions, 82 calls / 380k
+   tokens. Paired workflow arm matched fact-for-fact (11/11) at near-zero cost.
 
 ## 3. Core metrics ledger (from receipts)
 
 | Metric | Value | Boundary |
 |---|---|---|
-| Java unit tests | 48 pass | `mvn -pl catalog -am test` |
-| Java MySQL integration | 15 pass | MySQL 8.4, real transactions/idempotency/concurrency |
-| Chat delivered task success | 32/32 (100%) | synthetic, candidate gold, N=32, single run |
-| Chat first-pass (not degraded) | 16/32 (50%) | model draft not rejected |
-| Degraded-but-completed | 16/32 | deterministic fallback still correct |
-| Workflow vs model (structured) | 12/12 @0.11s/0 calls vs 12/12 final (4/12 first-pass) @24.6s | structured subset only |
-| Historical 39/39 gate | not re-run | gate pass, 30/39 degraded, owner-attested |
-| Research 19/24 | historical | 5 provider transport failures retained |
+| Java unit tests | 85 pass | `mvn -pl catalog -am test`, JDK 21 |
+| Java MySQL integration | 16 pass | HTTP-level, MySQL 8.4, idempotency/concurrency/rollback |
+| MySQL migration/duplicate | 12 pass | isolated MySQL, head `20261206_0013` |
+| Frontend | typecheck + build + 138 tests | Vue 3 + Vitest |
+| Chat strict task success | 32/32 | synthetic owner-attested Gold, N=32, single run |
+| Chat deterministic path | 9/32 | 0 model calls |
+| Chat model first-pass | 11/32 | model draft accepted |
+| Chat fallback / degraded | 1 / 1 of 32 | model error caught by deterministic gate |
+| Workflow vs model (structured) | 12/12 @0.08s/0 calls vs 12/12 final (7/12 first-pass) @12.85s | explicit-receipt pairing |
+| Research formal tasks | 10 complete / 1 partial / 1 refusal | synthetic EVAL_SYNTHETIC_ONLY |
+| Research sandbox executions | 11 | real Docker sandbox |
+| Workflow vs Deep Agents (research) | contract 12/12 both; fact match 11/11; A 0 calls vs B 82 | same snapshot/oracle |
 
-Never present 32/32 as model accuracy or blind generalization.
+Never present 32/32 as model accuracy, real admissions accuracy, blind
+generalization or production validation.
 
 ## 4. Three technical highlights
 

@@ -4,10 +4,39 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
-## Unreleased — B-Lite + Java governance (2026-12-06)
+## v3.3.0 — B-Lite + Java governance (2026-12-06)
 
-Candidate round; synthetic data; production remains **HOLD**. No new model
-capability, no RAG-gold expansion, no Memory/Skills/Context re-tuning.
+Engineering release on synthetic data; production remains **HOLD**. No new
+model capability, no RAG-gold expansion, no Memory/Skills/Context re-tuning.
+
+Final acceptance round (R01–R16) added:
+
+- **Strict Chat oracle + versioned receipts.** Deterministic multi-dimension
+  scoring (numeric grounding, eligible/forbidden schools, province/subject
+  consistency, citation, substantive policy answer, clarification slots,
+  boundary safety), 17 positive/negative probes, and `b-lite-chat-eval/v2`
+  receipts with git/dataset/oracle/model provenance. Explicit receipt pairing
+  replaces mtime selection.
+- **Deterministic-first structured queries.** Complete structured queries skip
+  the model call; complex/natural-language input still uses the model.
+- **Evidence-gate precision.** Fixed generic “…专业” prose being treated as a
+  fabricated major (it had rejected all 6 SQL drafts and 5 policy drafts).
+- **Real Deep Agents research evidence.** 12 formal synthetic tasks through the
+  product endpoints → supervisor → Deep Agents → fixed SQL → Docker sandbox →
+  host oracle: 10 complete, 1 partial, 1 expected refusal, 0 system/transport
+  failures; paired workflow arm matched fact-for-fact at zero model cost.
+- **Java write-domain hardening.** Fail-closed reader/writer separation,
+  least-privilege writer provisioning, avg/order/scale validation, actor-scoped
+  idempotency, publish preconditions, 4xx mapping, rejected_by/at.
+- **Admin write chain.** Gateway routes the Java import API correctly; Vue
+  workbench gains a 招生写入 panel; CI compose smoke covers Nginx → Gateway →
+  Java → MySQL create/validate/approve/publish with invisible-until-publish.
+- **Migrations.** Object-granular 0012, strict 0013 unique-expression index,
+  read-only duplicate audit tool; verified on isolated MySQL 8.4.
+- **Reliability.** Redis cache no longer blocks import; async usage settles
+  after the stream.
+- **Owner-attested Gold record.** `GOLD_REVIEW_ATTESTATION.json` records Xander's
+  review of the frozen 32-case dataset (owner-attested, not independent blind).
 
 - **CLARIFY now fires on the formal chat path.** `classify_request` is called
   with real profile completeness after `profile_check`; gaokao fact-critical

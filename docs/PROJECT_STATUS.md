@@ -18,11 +18,13 @@ These states describe separate questions and may coexist:
 - `BLOCKED` — required external authorization, resource or environment is absent.
 - `NOT_MEASURED` — no valid measurement is available.
 
-## B-Lite + Java round (2026-12-06, candidate)
+## v3.3.0 B-Lite + Java round (2026-12-06, release candidate)
 
 `IMPLEMENTED / INTEGRATED / VERIFIED` on synthetic data; production **HOLD**.
 Candidate branch `governance/final-b-lite-java` on baseline `8e91f74` (v3.2.2).
-Awaiting human PR acceptance; not a release.
+Awaiting exact-head CI and merge; v3.3.0 tag/Release follows. The current
+acceptance ledger is
+[`docs/evaluation/final-acceptance-20261206.md`](evaluation/final-acceptance-20261206.md).
 
 ### What changed
 

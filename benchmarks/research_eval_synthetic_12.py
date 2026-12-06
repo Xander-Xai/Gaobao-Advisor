@@ -24,6 +24,7 @@ import os
 import secrets
 import shutil
 import sqlite3
+import subprocess
 import sys
 import time
 import uuid
@@ -41,6 +42,23 @@ BATCH = "本科批"
 YEARS = (2023, 2024, 2025)
 PROVINCES = ["示例省·甲", "示例省·乙", "示例省·丙", "示例省·丁"]
 SUBJECTS = ["物理类", "历史类"]
+
+
+def _git(*args: str) -> str | None:
+    try:
+        return (
+            subprocess.check_output(["git", "-C", str(ROOT), *args], text=True, stderr=subprocess.DEVNULL).strip()
+            or None
+        )
+    except Exception:
+        return None
+
+
+def _git_dirty() -> bool:
+    try:
+        return bool(subprocess.check_output(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"], text=True).strip())
+    except Exception:
+        return True
 
 
 def _load_key() -> str:
@@ -525,6 +543,9 @@ def main() -> int:
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "data_profile": "SYNTHETIC_EVAL_ONLY",
         "model_id": MODEL_ID,
+        "git_sha": _git("rev-parse", "HEAD"),
+        "git_tree_sha": _git("rev-parse", "HEAD^{tree}"),
+        "git_dirty": _git_dirty(),
         "sandbox_image": image_id,
         "dataset_ref": DATASET_REF,
         "governor_backend": get_governor().backend_name,

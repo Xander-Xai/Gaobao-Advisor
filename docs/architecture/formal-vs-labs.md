@@ -6,7 +6,7 @@ Gaobao keeps two kinds of code that must not be confused:
 |---|---|---|---|
 | Formal consultation | `server/routes/chat.py` + `server/graph/**` | yes | public `/api/v1/chat` SSE |
 | Deterministic gate | `server/routes/answer_gate.py` | yes | numbers/entities/source/grounding |
-| Formal research | `server/routes/chat_research_runs.py` -> `server/agent/research_supervisor.py` -> `admissions_research_taskrun.py` -> `admissions_deepagents.py` | opt-in, gated | authorized, sandboxed research |
+| Formal research | `server/routes/chat_research_runs.py` -> `server/agent/research_supervisor.py` -> `admissions_research_taskrun.py` -> `admissions_deepagents.py` | default-on when fully configured; prerequisite-gated; industrial profile forced off | authorized, sandboxed research |
 | Lab/eval harnesses | `server/agent/synthetic_*`, `readonly_*`, `decision_card_*`, `native_taskrun_harness.py`, `benchmarks/**` | no | deterministic evaluation only |
 | Experiment API | `server/routes/agent_experiments.py` | no (operator + `ENABLE_SYNTHETIC_AGENT_EXPERIMENT=true`, non-production) | synthetic demo of multi-step research |
 
@@ -25,10 +25,17 @@ Gaobao keeps two kinds of code that must not be confused:
 
 ## Known, documented coupling (not a runtime leak)
 
-Some formal TaskRun plumbing (`deepagents_adapter.py`, `taskrun_store.py`,
-`taskrun_receipt_verifier.py`) imports the synthetic *data models* used by the
-demo research flow (`synthetic_decision_card.DecisionCardProfile`, etc.). This
-is a shared data-shape dependency, not a second execution path. It is recorded
-here so a future refactor can move those models to a neutral `models` module
-without changing behaviour. It is intentionally **not** rewritten this round to
-avoid destabilising the verified research harness.
+- **Formal research is clean.** `research_supervisor.py`,
+  `admissions_research_taskrun.py` and `admissions_deepagents.py` import no
+  `synthetic_*`, `readonly_*`, `decision_card_*`, `native_taskrun_harness` or
+  `scripts.seed_demo_data` assets. `tests/test_formal_labs_boundary.py` asserts
+  this boundary for the public routes *and* the formal research modules.
+- **Synthetic TaskRun plumbing is lab-only.** `deepagents_adapter.py`,
+  `taskrun_store.py`, `taskrun_receipt_verifier.py`, `deepagents_checkpoint.py`
+  and related modules import the synthetic demo data models
+  (`synthetic_decision_card.DecisionCardProfile`, etc.). That is a shared
+  data-shape dependency inside the synthetic evaluation harness, not a second
+  formal engine. A future refactor can move those models to a neutral module;
+  it is intentionally deferred so the verified formal research path is not
+  destabilised. The formal research journal and the synthetic TaskRun store
+  reject each other's schema by design.

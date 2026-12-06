@@ -60,3 +60,40 @@ existing file is rewritten to `0600`.
   full-profile stack. It is mode `0600` and gitignored; it is never committed.
 - Production admin identity bootstrap/UAT remains an external item (see the
   open production-authorization issues); this script is a local dev helper.
+
+## Final round disposition (2026-12-06)
+
+The earlier blanket "false positive" verdict was too narrow. The alert has two
+components:
+
+1. **Admin password → PBKDF2 hash (false positive in substance).** Only
+   `pbkdf2_sha256$<iterations>$<salt>$<digest>` is written; no admin plaintext
+   reaches disk/stdout/stderr. This is a salted, iterated password hash, not a
+   clear-text secret.
+2. **Generated local-stack service secrets (true positive by the rule).**
+   `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `CATALOG_READ_PASSWORD`,
+   `CATALOG_WRITE_PASSWORD`, `ADMIN_TOKEN_SECRET`, `SESSION_SECRET` and the
+   snapshot key are generated and written to `.env.full`. The file is local,
+   gitignored, mode `0600` from creation, and production is HOLD. They are
+   nonetheless clear-text credentials on disk.
+
+Hardening in this round:
+
+- Main write path uses `O_CREAT|O_EXCL` temp file at `0600`, `fsync`, atomic
+  `os.replace`, and does not write through a pre-existing symlink.
+- The `--add-java-reader` append path was moved to `O_NOFOLLOW` + atomic
+  rewrite with the same permissions.
+
+Disposition status: **open on `master`, not dismissed.** The current GitHub token
+scopes are `admin:public_key, gist, read:org, repo`; there is **no
+`security_events` scope**, so a code-scanning alert dismissal cannot be performed
+by this automation. Correct options for a repository administrator:
+
+- after merge, re-run CodeQL on the default branch. If the alert auto-closes
+  because the data flow changed, record that state; or
+- dismiss as **"won't fix"** with the rationale above (local-only, gitignored,
+  `0600`, production HOLD, admin value is a KDF hash), recording the code SHA,
+  rule, reviewer and timestamp.
+
+Do not close CodeQL, hide field names, or narrow the scan to make the alert
+disappear.

@@ -5,11 +5,15 @@ Date: 2026-12-06 (WSL2 / opencode)
 
 ## A. Final status
 
-**`READY_FOR_HUMAN_ACCEPTANCE_WITH_EXTERNAL_BLOCKERS`**
+**`REMEDIATION_COMPLETE_PENDING_FINAL_CI_AND_RELEASE`**
 
-Internal engineering work is implemented and verified where verifiable here.
-Production acceptance remains **HOLD** (external authorization / real data /
-provider contract / UAT-HA-SLO). This is a candidate branch, not a release.
+This supersedes the earlier `READY_FOR_HUMAN_ACCEPTANCE_WITH_EXTERNAL_BLOCKERS`
+label. The current authoritative ledger is
+[`docs/evaluation/final-acceptance-20261206.md`](docs/evaluation/final-acceptance-20261206.md).
+Internal engineering work is implemented and verified on synthetic data;
+production acceptance remains **HOLD** (external authorization / real data /
+provider contract / UAT-HA-SLO). The v3.3.0 tag/Release is created only after
+the exact PR head passes CI and is merged.
 
 ## B. Version and delivery
 
@@ -20,7 +24,7 @@ provider contract / UAT-HA-SLO). This is a candidate branch, not a release.
 | Candidate | branch `governance/final-b-lite-java`, PR #255 (HEAD; substantive code commit `dbd43a8`, based on `8e91f74`) |
 | Eval code provenance | candidate worktree; dataset sha256 `dce109f4…63de` |
 | Release | none proposed beyond candidate; do not tag before human merge |
-| PR | to be opened from `governance/final-b-lite-java` (human merge required) |
+| PR | #255 open from `governance/final-b-lite-java`; exact-head CI then merge |
 | CI | candidate commit must pass existing required checks before merge |
 
 ## C. Audit findings F-001 … F-025 — disposition
@@ -155,7 +159,7 @@ provider quota) — documented limitation, not hidden. Receipt:
 ## I. Interview metrics classification
 
 - **Resume-worthy (with boundary)**: Java import→QA→review→atomic publish with
-  idempotency/concurrency/audit + real MySQL (15 IT / 48 unit); deterministic
+  idempotency/concurrency/audit + real MySQL (16 IT / 85 unit); deterministic
   workflow vs model on structured tasks (12/12 @0.11s/0 calls vs 12/12 final,
   4/12 first-pass @24.6s); real-model Chat 32/32 delivered / 50% first-pass
   (synthetic, candidate gold).

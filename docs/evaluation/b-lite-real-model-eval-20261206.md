@@ -1,5 +1,14 @@
 # B-Lite real-model evaluation — 2026-12-06
 
+> **Current evidence (final round).** This file is retained as the first strict
+> scorer snapshot. The authoritative current ledger is
+> [`final-acceptance-20261206.md`](final-acceptance-20261206.md) and
+> `artifacts/b_lite_20261206/chat_eval_20261205T232231Z-final.json`. The frozen
+> 32-case dataset now carries an owner-attested human Gold review by Xander
+> (`GOLD_REVIEW_ATTESTATION.json`): it is **owner-attested, not an independent
+> third-party blind review**. The original receipts below keep their historical
+> `CANDIDATE_CODING_AGENT_GENERATED` status.
+
 Status: **candidate evaluation, real model, synthetic data, deterministic
 oracle**. Gold is coding-agent generated (`CANDIDATE_CODING_AGENT_GENERATED`),
 **not** an independently human-reviewed blind set. Numbers are tied to the
@@ -67,13 +76,17 @@ deterministic DB-grounded template still completed the task.
   fallback path, not model accuracy.
 - Candidate gold + synthetic data + single run. Do not report this as a
   human-blind benchmark or a production accuracy figure.
-- N=32 (target ~40); SQL cases are 6 because only combinations with ≥2 eligible
-  demo schools were kept. Not padded.
+- N=32 (target ~40). SQL cases are 6 because `build_cases` slices the score
+  list by index across four province/subject combos (2+2+1+1); it is not a
+  filter on eligible-school counts. Not padded.
 
-## 3. Workflow vs dynamic LLM graph (structured subset)
+## 3. Deterministic SQL workflow vs ordinary LLM LangGraph (not Deep Agents)
 
 Same 12 SQL/personalized tasks, same data, same oracle. Arm A = deterministic
-no-model graph; Arm B = real-model graph (paired from the chat receipt).
+no-model workflow; Arm B = the ordinary real-model chat graph (paired from an
+explicitly supplied chat receipt). This is **not** the sandboxed Deep Agents
+research harness; that comparison is in
+`docs/evaluation/final-acceptance-20261206.md` §4.
 
 | Metric | Arm A (deterministic) | Arm B (real model) |
 |---|---:|---:|
@@ -116,14 +129,15 @@ measured before/after effect.
 
 ## 5. Limitations (do not over-claim)
 
-- Candidate gold, synthetic, single run; no human blind review.
+- Candidate-generated Gold retained in this historical receipt; the frozen
+  dataset now has an owner-attested (not independent blind) human review.
 - 32 cases, not 40; not a statistically robust estimate.
 - No independent RAG retrieval gold (Gaobao does not own that; Beauty does).
 - No production UAT/HA/SLO, no authorized real admissions data (external
   blockers remain).
-- The Workflow/Harness comparison covers the structured-query class, not the
-  sandboxed Deep Agents research harness (requires approved dataset, sandbox
-  image, provider quota).
+- The Workflow-vs-LangGraph comparison covers the structured-query class, not
+  the sandboxed Deep Agents research harness. The final round separately ran 12
+  formal Deep Agents research tasks (see `final-acceptance-20261206.md`).
 - Token/usage was not asserted per case here; provider billing is not
   reconciled. Latency is a small-sample description, not P95/SLA.
 

@@ -506,6 +506,14 @@ def _git(*args: str) -> str | None:
         return None
 
 
+def _git_dirty() -> bool:
+    try:
+        out = subprocess.check_output(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"], text=True)
+        return bool(out.strip())
+    except Exception:
+        return True
+
+
 def _sha256_file(path: Path) -> str | None:
     try:
         h = hashlib.sha256()
@@ -718,6 +726,7 @@ async def _run(
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "git_sha": _git("rev-parse", "HEAD"),
             "git_tree_sha": _git("rev-parse", "HEAD^{tree}"),
+            "git_dirty": _git_dirty(),
             "dataset_path": DATASET_REL,
             "dataset_sha256": dataset_sha,
             "oracle_version": ORACLE_VERSION,
