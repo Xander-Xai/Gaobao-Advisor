@@ -66,12 +66,16 @@ class HallucinationDetector:
     )
 
     # ── 专业名称模式 ────────────────────────────────────────────────
-    # Require an explicit "专业" marker or a strong major suffix with a token
-    # boundary. The previous generic ``…学`` alternative matched ordinary prose
-    # ("家庭对学") and flagged it as a fabricated major.
+    # Only strong, unambiguous major suffixes are treated as entities. A broad
+    # ``…专业`` pattern matched ordinary prose ("具体专业", "可报专业",
+    # "先按专业") and rejected otherwise-correct SQL/policy answers; a missed
+    # fabricated bare major is far cheaper than discarding a valid answer.
     _MAJOR_PATTERNS: list[re.Pattern[str]] = [
-        re.compile(r"([一-鿿]{2,10}专业)"),
-        re.compile(r"(?<![一-鿿])([一-鿿]{2,6}(?:科学与技术|工程|医学|法学|经济学|管理学))"),
+        re.compile(
+            r"(?<![一-鿿])([一-鿿]{2,6}(?:科学与技术|工程|医学|法学|经济学|管理学|"
+            r"文学|数学|物理学|化学|历史学|哲学|教育学|心理学|统计学|会计学|金融学|"
+            r"建筑学|艺术学|自动化))"
+        ),
     ]
 
     # ── 通用措辞片段（不是具体专业名，不应触发实体幻觉） ─────────────
@@ -138,6 +142,10 @@ class HallucinationDetector:
         "支持",
         "提升",
         "了解",
+        "擅长",
+        "若",
+        "更",
+        "偏好",
         "评估",
         "判断",
         "确认",

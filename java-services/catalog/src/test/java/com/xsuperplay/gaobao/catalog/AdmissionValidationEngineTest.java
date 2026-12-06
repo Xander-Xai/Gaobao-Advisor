@@ -3,6 +3,7 @@ package com.xsuperplay.gaobao.catalog;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.time.Year;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -28,11 +29,75 @@ class AdmissionValidationEngineTest {
     void scoreOutsideRangeIsRejected() {
         var bad = new ImportRecordInput(
                 1L, 10L, "示例省", 2025, "本科一批", "物理",
-                800, 660.0, 900, 1000, 5, null);
+                950, 1001.0, 1002, 1000, 5, null);
         var result = engine.validate(List.of(bad), java.util.Set.of(1L), java.util.Set.of(10L));
         assertEquals(1, result.invalidCount());
         assertEquals(2, result.records().get(0).issues().stream()
                 .filter(issue -> issue.code().equals("INVALID_SCORE_RANGE")).count());
+    }
+
+    @Test
+    void scoreCeilingMatchesReadApiAndDoesNotRejectLegitimateHighScores() {
+        var high = new ImportRecordInput(
+                1L, 10L, "示例省", 2025, "本科一批", "物理",
+                900, 950.0, 1000, 1000, 5, null);
+        var result = engine.validate(List.of(high), java.util.Set.of(1L), java.util.Set.of(10L));
+        assertEquals(1, result.validCount());
+        assertEquals(0, result.invalidCount());
+    }
+
+    @Test
+    void averageMustStayBetweenMinAndMax() {
+        var bad = new ImportRecordInput(
+                1L, 10L, "示例省", 2025, "本科一批", "物理",
+                650, 700.0, 680, 1000, 5, null);
+        var result = engine.validate(List.of(bad), java.util.Set.of(1L), java.util.Set.of(10L));
+        assertEquals(true, result.records().get(0).issues().stream()
+                .anyMatch(issue -> issue.code().equals("INVALID_SCORE_ORDER")));
+    }
+
+    @Test
+    void yearBeyondNextYearIsRejected() {
+        var future = new ImportRecordInput(
+                1L, 10L, "示例省", Year.now().getValue() + 2, "本科一批", "物理",
+                650, 660.0, 670, 1000, 5, null);
+        var result = engine.validate(List.of(future), java.util.Set.of(1L), java.util.Set.of(10L));
+        assertEquals(true, result.records().get(0).issues().stream()
+                .anyMatch(issue -> issue.code().equals("INVALID_YEAR")));
+    }
+
+    @Test
+    void nextYearIsStillAccepted() {
+        var next = new ImportRecordInput(
+                1L, 10L, "示例省", Year.now().getValue() + 1, "本科一批", "物理",
+                650, 660.0, 670, 1000, 5, null);
+        var result = engine.validate(List.of(next), java.util.Set.of(1L), java.util.Set.of(10L));
+        assertEquals(1, result.validCount());
+    }
+
+    @Test
+    void standardizedBatchLengthIsChecked() {
+        var bad = new ImportRecordInput(
+                1L, 10L, "示例省", 2025, "本科一批", "物理",
+                650, 660.0, 670, 1000, 5, "123456789012345678901");
+        var result = engine.validate(List.of(bad), java.util.Set.of(1L), java.util.Set.of(10L));
+        assertEquals(true, result.records().get(0).issues().stream()
+                .anyMatch(issue -> issue.code().equals("STANDARDIZED_BATCH_TOO_LONG")));
+    }
+
+    @Test
+    void businessKeyIsCaseAndWidthInsensitive() {
+        var first = new ImportRecordInput(
+                1L, 10L, "Example", 2025, "Batch", "Science",
+                650, 660.0, 670, 1000, 5, null);
+        var second = new ImportRecordInput(
+                1L, 10L, "Ｅxample", 2025, "batch", "science",
+                650, 660.0, 670, 1000, 5, null);
+        var result = engine.validate(List.of(first, second), java.util.Set.of(1L), java.util.Set.of(10L));
+        assertEquals(2, result.invalidCount());
+        assertEquals(true, result.records().stream()
+                .allMatch(row -> row.issues().stream()
+                        .anyMatch(issue -> issue.code().equals("DUPLICATE_BUSINESS_KEY"))));
     }
 
     @Test

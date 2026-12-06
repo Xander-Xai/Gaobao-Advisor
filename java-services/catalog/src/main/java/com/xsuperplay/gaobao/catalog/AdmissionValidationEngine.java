@@ -1,9 +1,12 @@
 package com.xsuperplay.gaobao.catalog;
 
+import java.text.Normalizer;
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Component;
@@ -11,15 +14,20 @@ import org.springframework.stereotype.Component;
 /**
  * Pure, deterministic admission-import validation.
  *
- * No database or clock dependency: the caller supplies the current set of
- * known school/major ids, which keeps the rules unit-testable and makes the
- * publish transaction the only place that touches {@code admission_scores}.
+ * No database dependency: the caller supplies the current set of known
+ * school/major ids, which keeps the rules unit-testable and makes the publish
+ * transaction the only place that touches {@code admission_scores}. The year
+ * ceiling intentionally tracks the wall clock so future imports are rejected.
  */
 @Component
 public class AdmissionValidationEngine {
     static final int MIN_YEAR = 2000;
-    static final int MAX_YEAR = 2100;
-    static final int MAX_SCORE = 750;
+    /**
+     * Align with the read API ({@link AdmissionQuery#MAX_SCORE}, 0..1000).
+     * Province-specific scales (for example a 750-point province) are not
+     * modeled yet; this only rejects values that cannot be a score at all.
+     */
+    static final int MAX_SCORE = AdmissionQuery.MAX_SCORE;
 
     public record ValidatedRecord(ImportRecordInput input, int rowNo, String status, List<ImportIssue> issues) {
         public boolean valid() {
@@ -34,24 +42,28 @@ public class AdmissionValidationEngine {
             List<ImportRecordInput> records,
             Set<Long> knownSchoolIds,
             Set<Long> knownMajorIds) {
-        List<List<ImportIssue>> perRow = new ArrayList<>(records.size());
+        List<ImportRecordInput> normalized = new ArrayList<>(records.size());
+        for (ImportRecordInput record : records) {
+            normalized.add(normalizeRecord(record));
+        }
+
+        List<List<ImportIssue>> perRow = new ArrayList<>(normalized.size());
         Map<String, Integer> seen = new HashMap<>();
         Set<String> duplicates = new HashSet<>();
 
-        for (int i = 0; i < records.size(); i++) {
-            ImportRecordInput record = records.get(i);
+        for (int i = 0; i < normalized.size(); i++) {
             perRow.add(new ArrayList<>());
-            String key = businessKey(record);
+            String key = businessKey(normalized.get(i));
             int previous = seen.merge(key, 1, Integer::sum);
             if (previous > 1) {
                 duplicates.add(key);
             }
         }
 
-        List<ValidatedRecord> validated = new ArrayList<>(records.size());
+        List<ValidatedRecord> validated = new ArrayList<>(normalized.size());
         int validCount = 0;
-        for (int i = 0; i < records.size(); i++) {
-            ImportRecordInput record = records.get(i);
+        for (int i = 0; i < normalized.size(); i++) {
+            ImportRecordInput record = normalized.get(i);
             List<ImportIssue> issues = perRow.get(i);
             validateRow(record, issued -> issues.add(issued));
             if (duplicates.contains(businessKey(record))) {
@@ -72,7 +84,7 @@ public class AdmissionValidationEngine {
             }
             validated.add(new ValidatedRecord(record, i + 1, status, List.copyOf(issues)));
         }
-        return new ValidationResult(List.copyOf(validated), validCount, records.size() - validCount);
+        return new ValidationResult(List.copyOf(validated), validCount, normalized.size() - validCount);
     }
 
     private static void validateRow(ImportRecordInput record, java.util.function.Consumer<ImportIssue> sink) {
@@ -85,32 +97,37 @@ public class AdmissionValidationEngine {
         }
         if (isBlank(record.province())) {
             sink.accept(ImportIssue.error("PROVINCE_REQUIRED", "province", "province is required"));
-        } else if (record.province().trim().length() > 20) {
+        } else if (record.province().length() > 20) {
             sink.accept(ImportIssue.error("PROVINCE_TOO_LONG", "province", "province exceeds 20 characters"));
         }
+        int maxYear = Year.now().getValue() + 1;
         if (record.year() == null) {
             sink.accept(ImportIssue.error("YEAR_REQUIRED", "year", "year is required"));
-        } else if (record.year() < MIN_YEAR || record.year() > MAX_YEAR) {
+        } else if (record.year() < MIN_YEAR || record.year() > maxYear) {
             sink.accept(ImportIssue.error(
-                    "INVALID_YEAR", "year", "year must be between " + MIN_YEAR + " and " + MAX_YEAR));
+                    "INVALID_YEAR", "year", "year must be between " + MIN_YEAR + " and " + maxYear));
         }
         if (isBlank(record.batch())) {
             sink.accept(ImportIssue.error("BATCH_REQUIRED", "batch", "batch is required"));
-        } else if (record.batch().trim().length() > 20) {
+        } else if (record.batch().length() > 20) {
             sink.accept(ImportIssue.error("BATCH_TOO_LONG", "batch", "batch exceeds 20 characters"));
         }
         if (isBlank(record.subjectType())) {
             sink.accept(ImportIssue.error("SUBJECT_REQUIRED", "subject_type", "subject_type is required"));
-        } else if (record.subjectType().trim().length() > 10) {
+        } else if (record.subjectType().length() > 10) {
             sink.accept(ImportIssue.error("SUBJECT_TOO_LONG", "subject_type", "subject_type exceeds 10 characters"));
+        }
+        if (record.standardizedBatch() != null && record.standardizedBatch().length() > 20) {
+            sink.accept(ImportIssue.error(
+                    "STANDARDIZED_BATCH_TOO_LONG", "standardized_batch",
+                    "standardized_batch exceeds 20 characters"));
         }
         checkScore(record.minScore(), "min_score", sink);
         checkScore(record.avgScore(), "avg_score", sink);
         checkScore(record.maxScore(), "max_score", sink);
-        if (record.minScore() != null && record.maxScore() != null && record.minScore() > record.maxScore()) {
-            sink.accept(ImportIssue.error(
-                    "INVALID_SCORE_ORDER", "min_score", "min_score must not exceed max_score"));
-        }
+        checkOrder(record.minScore(), record.avgScore(), "min_score", "avg_score", sink);
+        checkOrder(record.avgScore(), record.maxScore(), "avg_score", "max_score", sink);
+        checkOrder(record.minScore(), record.maxScore(), "min_score", "max_score", sink);
         if (record.minRank() != null && record.minRank() < 0) {
             sink.accept(ImportIssue.error("INVALID_RANK", "min_rank", "min_rank must be zero or positive"));
         }
@@ -120,6 +137,9 @@ public class AdmissionValidationEngine {
         if (record.majorId() != null && record.majorId() <= 0) {
             sink.accept(ImportIssue.error("INVALID_MAJOR_ID", "major_id", "major_id must be positive"));
         }
+        // The catalog has no school-major relation table, so an import cannot
+        // verify that a major is offered by a given school yet. Existence checks
+        // for both sides are the strongest check available today.
     }
 
     private static void checkScore(Number value, String field, java.util.function.Consumer<ImportIssue> sink) {
@@ -133,6 +153,21 @@ public class AdmissionValidationEngine {
         }
     }
 
+    private static void checkOrder(
+            Number lower,
+            Number upper,
+            String lowerField,
+            String upperField,
+            java.util.function.Consumer<ImportIssue> sink) {
+        if (lower == null || upper == null) {
+            return;
+        }
+        if (lower.doubleValue() > upper.doubleValue()) {
+            sink.accept(ImportIssue.error(
+                    "INVALID_SCORE_ORDER", lowerField, lowerField + " must not exceed " + upperField));
+        }
+    }
+
     private static void checkReference(
             Long id, Set<Long> known, String field, String code, List<ImportIssue> issues) {
         if (id == null || id <= 0) {
@@ -143,6 +178,33 @@ public class AdmissionValidationEngine {
         }
     }
 
+    static ImportRecordInput normalizeRecord(ImportRecordInput record) {
+        if (record == null) {
+            return null;
+        }
+        return new ImportRecordInput(
+                record.schoolId(),
+                record.majorId(),
+                normalize(record.province()),
+                record.year(),
+                normalize(record.batch()),
+                normalize(record.subjectType()),
+                record.minScore(),
+                record.avgScore(),
+                record.maxScore(),
+                record.minRank(),
+                record.planCount(),
+                blankToNull(normalize(record.standardizedBatch())));
+    }
+
+    static String normalize(String value) {
+        return value == null ? null : Normalizer.normalize(value.trim(), Normalizer.Form.NFKC);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isEmpty() ? null : value;
+    }
+
     private static String businessKey(ImportRecordInput record) {
         if (record == null) {
             return "null";
@@ -150,14 +212,19 @@ public class AdmissionValidationEngine {
         return String.join("|",
                 String.valueOf(record.schoolId()),
                 String.valueOf(record.majorId()),
-                normalize(record.province()),
+                key(record.province()),
                 String.valueOf(record.year()),
-                normalize(record.batch()),
-                normalize(record.subjectType()));
+                key(record.batch()),
+                key(record.subjectType()));
     }
 
-    private static String normalize(String value) {
-        return value == null ? "" : value.trim();
+    /**
+     * MySQL's {@code utf8mb4_unicode_ci} compares these columns case-insensitively
+     * (and normalizes width), so the in-memory duplicate key does the same.
+     */
+    private static String key(String value) {
+        String normalized = normalize(value);
+        return normalized == null ? "" : normalized.toLowerCase(Locale.ROOT);
     }
 
     private static boolean isBlank(String value) {

@@ -3,13 +3,14 @@ package com.xsuperplay.gaobao.catalog;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -22,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  * All mutations run on the dedicated write transaction manager. Health of the
  * loop relies on three guarantees implemented here:
  * <ul>
- *   <li>idempotent create keyed by {@code (idempotency_key, request_hash)};</li>
+ *   <li>idempotent create keyed by {@code (actor, idempotency_key, request_hash)};</li>
  *   <li>server-authoritative state machine with optimistic version checks;</li>
  *   <li>a single publish transaction that either exposes every row or none.</li>
  * </ul>
@@ -31,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdmissionImportService {
     static final int MAX_RECORDS = 1000;
     static final int MAX_IDEMPOTENCY_KEY = 128;
+    static final int MAX_REQUEST_ID = 64;
     static final String RESOURCE_TYPE = "admission_import_batch";
     private static final TypeReference<List<ImportIssue>> ISSUE_LIST = new TypeReference<>() {};
 
@@ -57,9 +59,18 @@ public class AdmissionImportService {
         String key = idempotencyKey.trim();
         String hash = requestHash(request);
 
-        var existing = repository.findRequest(key);
+        var existing = repository.findRequest(key, principal.actor());
         if (existing.isPresent()) {
             return replay(existing.get(), hash);
+        }
+
+        List<ImportRecordInput> records = new ArrayList<>(request.records().size());
+        for (ImportRecordInput record : request.records()) {
+            records.add(AdmissionValidationEngine.normalizeRecord(record));
+        }
+        List<ImportIssue> stagingIssues = preValidateRecords(records);
+        if (!stagingIssues.isEmpty()) {
+            throw CatalogException.badRequest("INVALID_IMPORT_RECORD", stagingIssues.get(0).message());
         }
 
         long requestRowId;
@@ -68,23 +79,28 @@ public class AdmissionImportService {
         } catch (DuplicateKeyException race) {
             // Another request with the same key committed between our read and
             // insert. The unique constraint is the arbiter.
-            var raced = repository.findRequest(key);
+            var raced = repository.findRequest(key, principal.actor());
             if (raced.isPresent()) {
                 return replay(raced.get(), hash);
             }
-            throw race;
+            // The key is held by a different actor. The current DB constraint is
+            // UNIQUE(idempotency_key) only; a later migration should scope it to
+            // (idempotency_key, actor). Until then refuse without disclosing the
+            // other actor's batch.
+            throw CatalogException.conflict(
+                    "IDEMPOTENCY_KEY_IN_USE", "Idempotency-Key is already in use by another actor");
         }
 
         long batchId = repository.insertBatch(
                 trimToNull(request.title(), 200), trimToNull(request.sourceNote(), 500),
                 AdmissionImportState.DRAFT.name(), principal.actor());
         int rowNo = 1;
-        for (ImportRecordInput record : request.records()) {
+        for (ImportRecordInput record : records) {
             repository.insertRecord(batchId, rowNo++, record);
         }
         repository.bindRequest(requestRowId, batchId);
         audit(requestId, principal, "admission_import.create", batchId, "SUCCESS",
-                "{\"records\":" + request.records().size() + "}");
+                "{\"records\":" + records.size() + "}");
         return detail(batchId);
     }
 
@@ -95,10 +111,7 @@ public class AdmissionImportService {
     public ImportBatchDetail validate(long batchId, AdminPrincipal principal, String requestId) {
         AdmissionImportWriteRepository.BatchRow batch = requireBatch(batchId);
         AdmissionImportState from = AdmissionImportState.parse(batch.state());
-        if (from != AdmissionImportState.DRAFT && from != AdmissionImportState.VALIDATION_FAILED) {
-            throw CatalogException.conflict(
-                    "INVALID_TRANSITION", "Only DRAFT or VALIDATION_FAILED batches can be validated");
-        }
+        AdmissionImportState.assertTransition(from, AdmissionImportState.VALIDATING);
         int marked = repository.markValidating(batchId, from.name(), batch.version());
         if (marked != 1) {
             throw conflict();
@@ -145,9 +158,7 @@ public class AdmissionImportService {
     public ImportBatchDetail approve(long batchId, AdminPrincipal principal, String requestId) {
         AdmissionImportWriteRepository.BatchRow batch = requireBatch(batchId);
         AdmissionImportState from = AdmissionImportState.parse(batch.state());
-        if (from != AdmissionImportState.VALIDATED) {
-            throw CatalogException.conflict("INVALID_TRANSITION", "Only VALIDATED batches can be approved");
-        }
+        AdmissionImportState.assertTransition(from, AdmissionImportState.APPROVED);
         int updated = repository.approve(batchId, from.name(), batch.version(), principal.actor());
         if (updated != 1) {
             throw conflict();
@@ -160,9 +171,7 @@ public class AdmissionImportService {
     public ImportBatchDetail reject(long batchId, String reason, AdminPrincipal principal, String requestId) {
         AdmissionImportWriteRepository.BatchRow batch = requireBatch(batchId);
         AdmissionImportState from = AdmissionImportState.parse(batch.state());
-        if (from != AdmissionImportState.VALIDATED) {
-            throw CatalogException.conflict("INVALID_TRANSITION", "Only VALIDATED batches can be rejected");
-        }
+        AdmissionImportState.assertTransition(from, AdmissionImportState.REJECTED);
         String note = trimToNull(reason, 500);
         int updated = repository.reject(batchId, from.name(), batch.version(), principal.actor(), note);
         if (updated != 1) {
@@ -179,25 +188,23 @@ public class AdmissionImportService {
     public PublishOutcome publish(long batchId, AdminPrincipal principal, String requestId) {
         AdmissionImportWriteRepository.BatchRow batch = requireBatch(batchId);
         AdmissionImportState from = AdmissionImportState.parse(batch.state());
-        if (from != AdmissionImportState.APPROVED) {
-            throw CatalogException.conflict(
-                    "INVALID_TRANSITION", "Only APPROVED batches can be published (was " + from + ")");
-        }
-        // Claim the batch first. If anything below fails this update rolls back
-        // with the rest of the transaction, leaving the batch APPROVED.
+        AdmissionImportState.assertTransition(from, AdmissionImportState.PUBLISHED);
+
+        List<AdmissionImportWriteRepository.StagedRow> records = repository.findRecords(batchId);
+        requirePublishable(batch, records);
+        requireReferencesExist(records);
+
+        // Claim the batch after the data is known-good. If anything below fails
+        // this update rolls back with the rest of the transaction, leaving the
+        // batch APPROVED.
         int claimed = repository.markPublished(batchId, from.name(), batch.version(), principal.actor());
         if (claimed != 1) {
             throw conflict();
         }
 
-        List<AdmissionImportWriteRepository.StagedRow> records = repository.findRecords(batchId);
         int inserted = 0;
         int updated = 0;
         for (AdmissionImportWriteRepository.StagedRow row : records) {
-            if (!"VALID".equals(row.validationStatus())) {
-                throw CatalogException.conflict(
-                        "INVALID_STATE", "Batch contains non-valid staged rows; refuse to publish");
-            }
             int affected = repository.upsertAdmissionScore(row);
             if (affected == 1) {
                 inserted++;
@@ -257,8 +264,18 @@ public class AdmissionImportService {
 
     private void audit(
             String requestId, AdminPrincipal principal, String action, long batchId, String outcome, String detail) {
+        String safeRequestId;
+        if (requestId == null || requestId.isBlank()) {
+            safeRequestId = UUID.randomUUID().toString();
+        } else {
+            safeRequestId = requestId.trim();
+            if (safeRequestId.length() > MAX_REQUEST_ID) {
+                throw CatalogException.badRequest(
+                        "INVALID_REQUEST_ID", "X-Request-Id must be at most " + MAX_REQUEST_ID + " characters");
+            }
+        }
         repository.insertAudit(
-                requestId == null || requestId.isBlank() ? UUID.randomUUID().toString() : requestId,
+                safeRequestId,
                 principal.actor(), principal.role(), action, RESOURCE_TYPE,
                 Long.toString(batchId), outcome, detail);
     }
@@ -278,10 +295,24 @@ public class AdmissionImportService {
         }
     }
 
-    private String requestHash(CreateImportBatchRequest request) {
+    String requestHash(CreateImportBatchRequest request) {
         try {
-            byte[] canonical = objectMapper.writeValueAsBytes(request);
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical);
+            // Canonical form: normalized title/source, sorted keys, and rows
+            // sorted by their canonical representation so whitespace or record
+            // order cannot create false idempotency conflicts.
+            Map<String, Object> canonical = new TreeMap<>();
+            canonical.put("title", AdmissionValidationEngine.normalize(request.title()));
+            canonical.put("source_note", AdmissionValidationEngine.normalize(request.sourceNote()));
+            List<String> rows = new ArrayList<>();
+            if (request.records() != null) {
+                for (ImportRecordInput record : request.records()) {
+                    rows.add(canonicalRecord(record));
+                }
+            }
+            rows.sort(String::compareTo);
+            canonical.put("records", rows);
+            byte[] serialized = objectMapper.writeValueAsBytes(canonical);
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(serialized);
             StringBuilder builder = new StringBuilder(digest.length * 2);
             for (byte b : digest) {
                 builder.append(String.format("%02x", b));
@@ -291,6 +322,112 @@ public class AdmissionImportService {
             throw CatalogException.badRequest("INVALID_REQUEST_BODY", "Request body cannot be hashed");
         } catch (NoSuchAlgorithmException exc) {
             throw new IllegalStateException("SHA-256 unavailable", exc);
+        }
+    }
+
+    private String canonicalRecord(ImportRecordInput record) throws JacksonException {
+        if (record == null) {
+            return "null";
+        }
+        ImportRecordInput normalized = AdmissionValidationEngine.normalizeRecord(record);
+        Map<String, Object> row = new TreeMap<>();
+        row.put("school_id", normalized.schoolId());
+        row.put("major_id", normalized.majorId());
+        row.put("province", normalized.province());
+        row.put("year", normalized.year());
+        row.put("batch", normalized.batch());
+        row.put("subject_type", normalized.subjectType());
+        row.put("min_score", normalized.minScore());
+        row.put("avg_score", normalized.avgScore());
+        row.put("max_score", normalized.maxScore());
+        row.put("min_rank", normalized.minRank());
+        row.put("plan_count", normalized.planCount());
+        row.put("standardized_batch", normalized.standardizedBatch());
+        return objectMapper.writeValueAsString(row);
+    }
+
+    /**
+     * Pure syntactic pre-check run before any staging write so malformed rows
+     * surface as a 400 validation error instead of a NOT NULL or truncation 500.
+     */
+    static List<ImportIssue> preValidateRecords(List<ImportRecordInput> records) {
+        List<ImportIssue> issues = new ArrayList<>();
+        for (int i = 0; i < records.size(); i++) {
+            int rowNo = i + 1;
+            ImportRecordInput record = records.get(i);
+            if (record == null) {
+                issues.add(ImportIssue.error("EMPTY_RECORD", "record", "row " + rowNo + ": record is empty"));
+                continue;
+            }
+            if (record.schoolId() == null || record.schoolId() <= 0) {
+                issues.add(ImportIssue.error(
+                        "SCHOOL_REQUIRED", "school_id", "row " + rowNo + ": school_id is required and positive"));
+            }
+            checkStagingLength(record.province(), 20, "province", "PROVINCE_TOO_LONG", rowNo, issues);
+            checkStagingLength(record.batch(), 20, "batch", "BATCH_TOO_LONG", rowNo, issues);
+            checkStagingLength(
+                    record.standardizedBatch(), 20, "standardized_batch",
+                    "STANDARDIZED_BATCH_TOO_LONG", rowNo, issues);
+            checkStagingLength(record.subjectType(), 10, "subject_type", "SUBJECT_TOO_LONG", rowNo, issues);
+        }
+        return issues;
+    }
+
+    private static void checkStagingLength(
+            String value, int max, String field, String code, int rowNo, List<ImportIssue> issues) {
+        if (value == null) {
+            return;
+        }
+        if (value.length() > max) {
+            issues.add(ImportIssue.error(
+                    code, field, "row " + rowNo + ": " + field + " exceeds " + max + " characters"));
+        }
+    }
+
+    private static void requirePublishable(
+            AdmissionImportWriteRepository.BatchRow batch,
+            List<AdmissionImportWriteRepository.StagedRow> records) {
+        if (batch.recordCount() <= 0) {
+            throw CatalogException.conflict("INVALID_STATE", "Batch has no staged records to publish");
+        }
+        if (batch.validCount() != batch.recordCount() || batch.invalidCount() != 0) {
+            throw CatalogException.conflict(
+                    "INVALID_STATE", "Batch counts are inconsistent: record_count must equal valid_count with no invalid rows");
+        }
+        if (records.size() != batch.recordCount()) {
+            throw CatalogException.conflict(
+                    "INVALID_STATE", "Staged row count does not match the batch record_count");
+        }
+        for (AdmissionImportWriteRepository.StagedRow row : records) {
+            if (!"VALID".equals(row.validationStatus())) {
+                throw CatalogException.conflict(
+                        "INVALID_STATE", "Batch contains non-valid staged rows; refuse to publish");
+            }
+        }
+    }
+
+    private void requireReferencesExist(List<AdmissionImportWriteRepository.StagedRow> records) {
+        Set<Long> schoolIds = new LinkedHashSet<>();
+        Set<Long> majorIds = new LinkedHashSet<>();
+        for (AdmissionImportWriteRepository.StagedRow row : records) {
+            if (row.schoolId() != null && row.schoolId() > 0) {
+                schoolIds.add(row.schoolId());
+            }
+            if (row.majorId() != null && row.majorId() > 0) {
+                majorIds.add(row.majorId());
+            }
+        }
+        Set<Long> knownSchools = repository.existingSchoolIds(schoolIds);
+        Set<Long> knownMajors = repository.existingMajorIds(majorIds);
+        for (AdmissionImportWriteRepository.StagedRow row : records) {
+            if (row.schoolId() == null || !knownSchools.contains(row.schoolId())) {
+                throw CatalogException.conflict(
+                        "UNKNOWN_SCHOOL", "school_id " + row.schoolId() + " does not exist at publish time");
+            }
+            if (row.majorId() != null && !knownMajors.contains(row.majorId())) {
+                throw CatalogException.conflict(
+                        "UNKNOWN_MAJOR", "major_id " + row.majorId() + " does not exist at publish time");
+            }
         }
     }
 
@@ -341,8 +478,8 @@ public class AdmissionImportService {
         return new ImportBatchView(
                 row.id(), row.title(), row.sourceNote(), row.state(), row.version(), row.recordCount(),
                 row.validCount(), row.invalidCount(), row.createdBy(), row.validatedBy(), row.approvedBy(),
-                row.publishedBy(), row.rejectReason(), row.createdAt(), row.updatedAt(), row.validatedAt(),
-                row.approvedAt(), row.publishedAt());
+                row.rejectedBy(), row.publishedBy(), row.rejectReason(), row.createdAt(), row.updatedAt(),
+                row.validatedAt(), row.approvedAt(), row.rejectedAt(), row.publishedAt());
     }
 
     private static String trimToNull(String value, int max) {

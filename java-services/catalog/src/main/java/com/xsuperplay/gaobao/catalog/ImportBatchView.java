@@ -13,11 +13,13 @@ public record ImportBatchView(
         String createdBy,
         String validatedBy,
         String approvedBy,
+        String rejectedBy,
         String publishedBy,
         String rejectReason,
         String createdAt,
         String updatedAt,
         String validatedAt,
         String approvedAt,
+        String rejectedAt,
         String publishedAt) {
 }

@@ -96,3 +96,6 @@ monitoring/secrets/
 
 # Benchmark result CSV/JSON files are CI artifacts, not source data.
 benchmarks/load/results/
+
+# Private full-response/trace evidence (local only, never commit)
+artifacts/**/private/

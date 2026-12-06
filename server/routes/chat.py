@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import os
 import re
 import secrets
 
@@ -104,6 +105,37 @@ def _sql_evidence_present(state: dict) -> bool:
     return any(
         data.get(key) for key in ("match_schools", "schools_by_major", "rank_info", "major_info", "industrial_history")
     )
+
+
+_STRUCTURED_FACT_QUERY = re.compile(r"能上哪些|能报哪些|可以上哪些|多少分|录取线|最低分|位次|招生计划|分数线|投档线")
+_DETERMINISTIC_FIRST_FALSE = {"0", "false", "no", "off"}
+
+
+def _structured_deterministic_first(state: dict) -> bool:
+    """Whether a complete, fact-clear structured query should skip the LLM.
+
+    The deterministic LangGraph template already renders verified SQL facts.
+    Calling the model first only to have the evidence gate reject its numbers
+    and fall back to that template is unnecessary spend for these queries.
+    Complex/natural-language or slot-incomplete requests still use the model.
+    """
+    if os.getenv("GAOBAO_DETERMINISTIC_FIRST", "1").strip().lower() in _DETERMINISTIC_FIRST_FALSE:
+        return False
+    route = state.get("route_path")
+    if route not in ("SQL_FACT", "DETERMINISTIC_STAT", "PERSONALIZED_GRAPH"):
+        return False
+    if route == "PERSONALIZED_GRAPH" and not _STRUCTURED_FACT_QUERY.search(state.get("input_text") or ""):
+        return False
+    slots = state.get("slots") or {}
+    if not slots.get("province"):
+        return False
+    if slots.get("score") is None and slots.get("rank") is None:
+        return False
+    if not _sql_evidence_present(state):
+        return False
+    if state.get("knowledge_query") and not state.get("rag_evidence") and not _sql_evidence_present(state):
+        return False
+    return True
 
 
 def requires_managed_admissions_research(message: str) -> bool:
@@ -215,8 +247,13 @@ def _finalize_chat_answer(
             if hard_flags:
                 # Only deterministic, admissions-fact content signals reject a
                 # draft. The LLM-as-Judge itself remains diagnostic.
+                # Preserve the exact rejection evidence for eval/receipts before
+                # clearing the delivered (fallback) answer's score fields.
+                checked["rejected_hallucination_flags"] = list(hard_flags)
                 review_reasons.append("JUDGE_REJECTED")
                 checked = check(fallback)
+                # check() returns a fresh dict; keep the rejection evidence.
+                checked["rejected_hallucination_flags"] = list(hard_flags)
                 degraded = True
                 # The rejected model score must not be reported as the
                 # delivered fallback's quality score; it has not been
@@ -456,13 +493,19 @@ async def _sse_generator(
     llm_configured = not industrial_enabled() and bool(str(load_llm_config().get("api_key", "")).strip())
     degraded = False
     degraded_message = ""
+    deterministic_path = False
     turn_budget = TaskBudget(profile="consultation")
 
     if is_template and llm_configured:
         _sql_ok = _sql_evidence_present(result)
         _policy_no_evidence = result.get("knowledge_query") and not result.get("rag_evidence") and not _sql_ok
         _route_refuse = result.get("route_path") == "REFUSE" and not _sql_ok
-        if _route_refuse or _policy_no_evidence:
+        if _structured_deterministic_first(result) and not _route_refuse and not _policy_no_evidence:
+            # Fact-clear structured query: the verified deterministic template is
+            # authoritative. Skip an LLM draft that could only be rejected and
+            # replaced by this same template.
+            deterministic_path = True
+        elif _route_refuse or _policy_no_evidence:
             reply = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
             degraded = True
             degraded_message = "缺少可验证的知识依据，已停止模型生成"
@@ -505,7 +548,7 @@ async def _sse_generator(
                 _finalize_chat_answer,
                 result,
                 reply,
-                model_generated=is_template and llm_configured and not degraded,
+                model_generated=is_template and llm_configured and not degraded and not deterministic_path,
                 rewrite_attempts=rewrite_attempts,
                 turn_version=turn_version,
                 turn_key=turn_key,
@@ -557,10 +600,25 @@ async def _sse_generator(
     if degraded:
         yield f"data: {json.dumps({'type': 'degraded', 'message': degraded_message})}\n\n"
     if final.get("review_required"):
-        yield f"data: {json.dumps({'type': 'review', 'status': 'required', 'reason_codes': final['review_reason_codes'], 'review_ticket_id': final.get('review_ticket_id'), 'message': '当前模型草稿未通过自动核验，已返回保守答复；如需实际决策请人工核验官方来源'})}\n\n"
+        yield f"data: {json.dumps({'type': 'review', 'status': 'required', 'reason_codes': final['review_reason_codes'], 'hallucination_flags': final.get('rejected_hallucination_flags') or [], 'quality_grade': final.get('quality_grade'), 'review_ticket_id': final.get('review_ticket_id'), 'message': '当前模型草稿未通过自动核验，已返回保守答复；如需实际决策请人工核验官方来源'})}\n\n"
     final_reply = final.get("reply") or ""
     for i in range(0, len(final_reply), 20):
         yield f"data: {json.dumps({'type': 'token', 'content': final_reply[i : i + 20]})}\n\n"
+
+    if final.get("research_request_intent"):
+        path = "EXPECTED_RESEARCH_ENTRY"
+    elif final.get("route_path") == "REFUSE":
+        path = "EXPECTED_REFUSAL"
+    elif final.get("route_path") == "CLARIFY":
+        path = "EXPECTED_CLARIFICATION"
+    elif deterministic_path:
+        path = "DETERMINISTIC_PATH"
+    elif is_template and llm_configured and not degraded:
+        path = "LLM_FIRST_PASS"
+    elif is_template and llm_configured and degraded:
+        path = "LLM_FALLBACK"
+    else:
+        path = "DETERMINISTIC_ONLY"
 
     done = {
         "type": "done",
@@ -569,6 +627,16 @@ async def _sse_generator(
         "session_token": create_session_token(session_id),
         "route": final.get("route_path"),
         "route_reason": final.get("route_reason"),
+        "path": path,
+        "engine": "llm_draft"
+        if (is_template and llm_configured and not degraded and not deterministic_path)
+        else "deterministic_template",
+        "degraded": bool(degraded),
+        "degraded_message": degraded_message,
+        "review_reason_codes": final.get("review_reason_codes") or [],
+        "quality_grade": final.get("quality_grade"),
+        "rejected_hallucination_flags": final.get("rejected_hallucination_flags") or [],
+        "llm": turn_budget.snapshot(),
     }
     if industrial_enabled():
         done["idempotency_supported"] = True

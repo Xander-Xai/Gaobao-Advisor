@@ -48,12 +48,14 @@ public class AdmissionImportWriteRepository {
             String createdBy,
             String validatedBy,
             String approvedBy,
+            String rejectedBy,
             String publishedBy,
             String rejectReason,
             String createdAt,
             String updatedAt,
             String validatedAt,
             String approvedAt,
+            String rejectedAt,
             String publishedAt) {
     }
 
@@ -78,11 +80,20 @@ public class AdmissionImportWriteRepository {
 
     // ---------------------------------------------------------------- requests
 
-    public Optional<RequestRow> findRequest(String idempotencyKey) {
+    /**
+     * Actor-scoped idempotency lookup. The existing database constraint is
+     * UNIQUE(idempotency_key) only, so a later migration should widen it to
+     * (idempotency_key, actor); this query already prevents one actor from
+     * replaying another actor's batch in the service layer.
+     */
+    public Optional<RequestRow> findRequest(String idempotencyKey, String actor) {
         List<RequestRow> rows = jdbc.query(
                 "SELECT id, idempotency_key, request_hash, batch_id, actor"
-                        + " FROM admission_import_requests WHERE idempotency_key = :key",
-                new MapSqlParameterSource("key", idempotencyKey),
+                        + " FROM admission_import_requests"
+                        + " WHERE idempotency_key = :key AND actor = :actor",
+                new MapSqlParameterSource()
+                        .addValue("key", idempotencyKey)
+                        .addValue("actor", actor),
                 (rs, n) -> new RequestRow(
                         rs.getLong("id"),
                         rs.getString("idempotency_key"),
@@ -389,12 +400,14 @@ public class AdmissionImportWriteRepository {
                 rs.getString("created_by"),
                 rs.getString("validated_by"),
                 rs.getString("approved_by"),
+                rs.getString("rejected_by"),
                 rs.getString("published_by"),
                 rs.getString("reject_reason"),
                 timestamp(rs, "created_at"),
                 timestamp(rs, "updated_at"),
                 timestamp(rs, "validated_at"),
                 timestamp(rs, "approved_at"),
+                timestamp(rs, "rejected_at"),
                 timestamp(rs, "published_at"));
     }
 

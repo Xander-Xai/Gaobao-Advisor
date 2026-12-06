@@ -133,7 +133,7 @@ class AdmissionImportMySqlIT {
     @Test
     void invalidFieldProducesIssuesAndCannotBeApproved() throws Exception {
         long id = createViaHttp(OP, "invalid-1", request(
-                row(1L, 10L, "示例省", 2025, "本科一批", "物理", 900, 910.0, 950, 1000, 5)));
+                row(1L, 10L, "示例省", 2025, "本科一批", "物理", 1100, 1110.0, 1200, 1000, 5)));
         JsonNode validated = validateViaHttp(OP, id).get("batch");
         assertEquals("VALIDATION_FAILED", validated.get("state").asString());
         assertEquals(1, validated.get("invalid_count").asInt());
@@ -312,7 +312,7 @@ class AdmissionImportMySqlIT {
     @Test
     void revalidateAfterValidationFailureUsesLegalRetryEdge() throws Exception {
         long id = createViaHttp(OP, "retry-1", request(
-                row(1L, 10L, "示例省", 2025, "本科一批", "物理", 900, 910.0, 950, 1000, 5)));
+                row(1L, 10L, "示例省", 2025, "本科一批", "物理", 1100, 1110.0, 1200, 1000, 5)));
         assertEquals("VALIDATION_FAILED", validateViaHttp(OP, id).get("batch").get("state").asString());
         assertEquals("VALIDATION_FAILED", validateViaHttp(OP, id).get("batch").get("state").asString());
         assertEquals(2, count("SELECT COUNT(*) FROM operation_audit_logs WHERE action = 'admission_import.validate'"));

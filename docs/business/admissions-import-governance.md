@@ -127,6 +127,69 @@ by test).
   connection, so existing tests and local profiles keep working. The read
   catalogue repositories never use the write pool.
 
+## Duplicate remediation for `admission_scores`
+
+Migration `20261206_0013` fails closed when duplicate business keys already
+exist. It never deletes or merges rows automatically: duplicates are a
+data-quality decision for an operator. The pre-flight check groups by
+`COALESCE(major_id, 0)`, so it covers **both** school-level (`major_id IS NULL`)
+and non-NULL-major duplicate business keys.
+
+### Read-only audit tool
+
+`scripts/admissions_duplicate_audit.py` reports duplicate groups without
+writing to the database. It only issues `SELECT` statements and works with
+SQLite or MySQL through a SQLAlchemy URL.
+
+```bash
+# Human summary (default read-only)
+python scripts/admissions_duplicate_audit.py --db-url "$DATABASE_URL"
+
+# Machine-readable report, inspect at most 50 groups
+python scripts/admissions_duplicate_audit.py --db-url "$DATABASE_URL" --json --limit 50
+
+# Write a proposed survivor/merge plan for review only (no DB writes)
+python scripts/admissions_duplicate_audit.py --db-url "$DATABASE_URL" --plan dup-plan.json
+```
+
+The report distinguishes:
+
+* `identical` groups: every business/payload field matches; the plan proposes
+  one survivor and lists the redundant candidate ids;
+* `conflicting` groups: at least one field differs; the plan lists the
+  conflicting fields and values and requires a manual merge decision.
+
+`--dry-run` is accepted for clarity but the tool is always read-only. The
+survivor choice is only a proposal; applying any merge is a manual database
+change.
+
+### Manual recovery flow
+
+1. **Backup** the database (logical dump plus a restorable snapshot).
+2. **Audit** with the tool above; keep the `--json` report and optional
+   `--plan` file as review evidence.
+3. **Manual merge** in a reviewed change set: choose the survivor, reconcile
+   conflicting fields, then remove or re-key the redundant rows. Prefer
+   explicit `UPDATE`/`DELETE ... WHERE id = ?` statements over bulk operations.
+4. **Rerun the migration** (`alembic upgrade head` or the project entrypoint).
+   `20261206_0013` re-checks the index definition and only then succeeds.
+
+### Migration robustness and MySQL DDL limits
+
+* `20261206_0012` is idempotent at object granularity: an existing table is
+  kept, its expected columns are verified, and any missing index is created
+  individually instead of skipping the whole table.
+* `20261206_0013` verifies that the existing index is `UNIQUE` and covers
+  `(school_id, province, year, batch, subject_type, COALESCE(major_id, 0))`.
+  An index with the same name but a wrong definition is rejected with an
+  explicit error.
+* MySQL performs an **implicit commit** around DDL (`CREATE TABLE`,
+  `CREATE INDEX`). A multi-statement Alembic upgrade therefore cannot be
+  rolled back as one atomic transaction. On failure, fix the reported condition
+  and re-run `upgrade`; the idempotent checks converge the schema. Always take
+  a backup first. SQLite DDL transaction semantics differ, so passing on SQLite
+  does not prove MySQL atomicity.
+
 ## Verification
 
 * Unit: `mvn -q -pl catalog -am test` (48 tests, no database).
