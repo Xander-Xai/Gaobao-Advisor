@@ -352,3 +352,68 @@ export interface AuthorizedResearchRun {
   created_at: number
   updated_at: number
 }
+
+export interface ImportRecordInput {
+  schoolId: number
+  majorId?: number | null
+  province: string
+  year: number
+  batch: string
+  subjectType: string
+  minScore?: number | null
+  avgScore?: number | null
+  maxScore?: number | null
+  minRank?: number | null
+  planCount?: number | null
+  standardizedBatch?: string | null
+}
+
+export interface ImportIssue {
+  code: string
+  field: string | null
+  message: string
+  severity: 'ERROR' | 'WARNING'
+}
+
+export interface ImportRecordView extends ImportRecordInput {
+  id: number
+  rowNo: number
+  validationStatus: string
+  issues: ImportIssue[]
+}
+
+export interface ImportBatchView {
+  id: number
+  title: string | null
+  sourceNote: string | null
+  state: string
+  version: number
+  recordCount: number
+  validCount: number
+  invalidCount: number
+  createdBy: string
+  validatedBy: string | null
+  approvedBy: string | null
+  rejectedBy: string | null
+  publishedBy: string | null
+  rejectReason: string | null
+  createdAt: string
+  updatedAt: string
+  validatedAt: string | null
+  approvedAt: string | null
+  rejectedAt: string | null
+  publishedAt: string | null
+}
+
+export interface ImportBatchDetail {
+  batch: ImportBatchView
+  records: ImportRecordView[]
+}
+
+export interface PublishOutcome {
+  batchId: number
+  state: string
+  publishedRecords: number
+  insertedCount: number
+  updatedCount: number
+}

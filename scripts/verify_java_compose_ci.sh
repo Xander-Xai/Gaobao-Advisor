@@ -134,6 +134,89 @@ print("Java admissions + provenance smoke: PASS")
 print("Java + MySQL/Redis + Python public API smoke: PASS")
 PY
 
+# Full admin write chain through Nginx -> Gateway -> Java Catalog -> MySQL.
+# The Java write domain uses a dedicated least-privilege token + writer account.
+python3 - <<'PY'
+import json
+import urllib.parse
+import urllib.request
+
+base = "http://127.0.0.1"
+
+
+def env_value(name):
+    for line in open(".env.full", encoding="utf-8"):
+        line = line.strip()
+        if line.startswith(name + "="):
+            value = line.split("=", 1)[1].strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+                value = value[1:-1]
+            return value
+    raise AssertionError(f"{name} missing from .env.full")
+
+
+tokens = json.loads(env_value("CATALOG_ADMIN_TOKENS"))
+token = next(iter(tokens))
+headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+
+with urllib.request.urlopen(base + "/api/v1/catalog/schools?limit=1", timeout=10) as response:
+    school_id = json.load(response)["items"][0]["id"]
+
+payload = {
+    "title": "CI synthetic write chain",
+    "sourceNote": "SYNTHETIC_DEMO",
+    "records": [
+        {
+            "schoolId": school_id,
+            "majorId": 1,
+            "province": "示例省·写入验证",
+            "year": 2025,
+            "batch": "本科批",
+            "subjectType": "物理类",
+            "minScore": 500,
+            "avgScore": 540,
+            "maxScore": 580,
+            "minRank": 12345,
+            "planCount": 30,
+        }
+    ],
+}
+
+
+def call(method, path, body=None, idem=None):
+    data = None if body is None else json.dumps(body).encode()
+    req_headers = dict(headers)
+    if idem:
+        req_headers["Idempotency-Key"] = idem
+    req = urllib.request.Request(base + path, data=data, headers=req_headers, method=method)
+    with urllib.request.urlopen(req, timeout=20) as response:
+        return json.load(response)
+
+
+detail = call("POST", "/api/v1/admin/admissions/import-batches", payload, idem="ci-write-chain-1")
+batch_id = detail["batch"]["id"]
+assert detail["batch"]["state"] == "DRAFT", detail
+detail = call("POST", f"/api/v1/admin/admissions/import-batches/{batch_id}/validate")
+assert detail["batch"]["state"] == "VALIDATED" and detail["batch"]["validCount"] == 1, detail
+
+# Unreviewed staged data must not be visible to the read API.
+with urllib.request.urlopen(
+    base + "/api/v1/catalog/admissions?province=" + urllib.parse.quote("示例省·写入验证") + "&year=2025", timeout=10
+) as response:
+    assert json.load(response)["total"] == 0, "staged row leaked before publish"
+
+detail = call("POST", f"/api/v1/admin/admissions/import-batches/{batch_id}/approve")
+assert detail["batch"]["state"] == "APPROVED", detail
+outcome = call("POST", f"/api/v1/admin/admissions/import-batches/{batch_id}/publish")
+assert outcome["publishedRecords"] == 1, outcome
+with urllib.request.urlopen(
+    base + "/api/v1/catalog/admissions?province=" + urllib.parse.quote("示例省·写入验证") + "&year=2025", timeout=10
+) as response:
+    page = json.load(response)
+assert page["total"] == 1 and page["items"][0]["minScore"] == 500, page
+print("Java admissions write chain (Nginx -> Gateway -> Catalog -> MySQL): PASS")
+PY
+
 # SSE and HMAC/session ownership across the real Nginx -> Java -> Python hop.
 python3 scripts/verify_java_distributed_ci.py sse
 # Compare Java read model with existing Python response semantics on live MySQL.

@@ -69,3 +69,20 @@ def test_formal_research_entrypoints_exist():
         "server/agent/admissions_deepagents.py",
     ):
         assert (ROOT / name).is_file(), name
+
+
+FORMAL_RESEARCH_MODULES = [
+    ROOT / "server/agent/research_supervisor.py",
+    ROOT / "server/agent/admissions_research_taskrun.py",
+    ROOT / "server/agent/admissions_deepagents.py",
+]
+
+
+def test_formal_research_engine_does_not_import_lab_assets():
+    """The real Deep Agents research chain must never depend on synthetic labs."""
+    for module_path in FORMAL_RESEARCH_MODULES:
+        assert module_path.exists(), module_path
+        for module in _imported_modules(module_path):
+            assert not module.startswith(LAB_PREFIXES), (module_path.name, module)
+            assert module != "scripts.seed_demo_data", module_path.name
+            assert module != "server.routes.agent_experiments", module_path.name

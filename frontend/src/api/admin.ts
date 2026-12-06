@@ -5,6 +5,10 @@ import type {
   AuthorizedResearchRun,
   AuditLog,
   FilterOptions,
+  ImportBatchDetail,
+  ImportBatchView,
+  ImportRecordInput,
+  PublishOutcome,
   JobQuery,
   Page,
   QualityJob,
@@ -196,6 +200,36 @@ export const adminApi = {
   authorizedResearchReport(runId: string, token: string): Promise<string> {
     return request<string>(`/admin/admissions-research/runs/${encodeURIComponent(runId)}/report`, {
       token, responseText: true,
+    })
+  },
+  createImportBatch(
+    payload: { title?: string; sourceNote?: string; records: ImportRecordInput[] },
+    javaToken: string,
+    idempotencyKey: string,
+  ): Promise<ImportBatchDetail> {
+    return request<ImportBatchDetail>('/admin/admissions/import-batches', {
+      method: 'POST', body: payload, token: javaToken, idempotencyKey,
+    })
+  },
+  listImportBatches(javaToken: string): Promise<ImportBatchView[]> {
+    return request<ImportBatchView[]>('/admin/admissions/import-batches', { token: javaToken })
+  },
+  getImportBatch(id: number, javaToken: string): Promise<ImportBatchDetail> {
+    return request<ImportBatchDetail>(`/admin/admissions/import-batches/${id}`, { token: javaToken })
+  },
+  validateImportBatch(id: number, javaToken: string): Promise<ImportBatchDetail> {
+    return request<ImportBatchDetail>(`/admin/admissions/import-batches/${id}/validate`, {
+      method: 'POST', token: javaToken,
+    })
+  },
+  approveImportBatch(id: number, javaToken: string): Promise<ImportBatchDetail> {
+    return request<ImportBatchDetail>(`/admin/admissions/import-batches/${id}/approve`, {
+      method: 'POST', token: javaToken,
+    })
+  },
+  publishImportBatch(id: number, javaToken: string): Promise<PublishOutcome> {
+    return request<PublishOutcome>(`/admin/admissions/import-batches/${id}/publish`, {
+      method: 'POST', token: javaToken,
     })
   },
   createSyntheticTaskRun(payload: SyntheticTaskRunCreate, token: string): Promise<SyntheticTaskRun> {

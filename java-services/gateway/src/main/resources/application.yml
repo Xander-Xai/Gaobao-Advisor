@@ -14,6 +14,14 @@ spring:
       server:
         webflux:
           routes:
+            # Admin admissions write surface must reach the Java catalog, not
+            # the Python catch-all below. It keeps the caller's bearer token;
+            # the catalog enforces its own least-privilege static role tokens.
+            - id: java-catalog-admin-admissions
+              order: -20
+              uri: ${JAVA_CATALOG_URI:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/admin/admissions/import-batches/**,/api/v1/admin/admissions/import-batches
             - id: java-catalog
               order: -10
               uri: ${JAVA_CATALOG_URI:http://localhost:8081}
