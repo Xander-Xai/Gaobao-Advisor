@@ -5,7 +5,7 @@ Date: 2026-12-06 (WSL2 / opencode)
 
 ## A. Final status
 
-**`REMEDIATION_COMPLETE_PENDING_FINAL_CI_AND_RELEASE`**
+**`RELEASED_AND_FROZEN_WITH_EXTERNAL_PRODUCTION_LIMITATIONS`**
 
 This supersedes the earlier `READY_FOR_HUMAN_ACCEPTANCE_WITH_EXTERNAL_BLOCKERS`
 label. The current authoritative ledger is
@@ -13,7 +13,8 @@ label. The current authoritative ledger is
 Internal engineering work is implemented and verified on synthetic data;
 production acceptance remains **HOLD** (external authorization / real data /
 provider contract / UAT-HA-SLO). The v3.3.0 tag/Release is created only after
-the exact PR head passes CI and is merged.
+the exact PR head passed CI and was merged as `7f0c0a2`; tag/Release `v3.3.0`
+point to that commit.
 
 ## B. Version and delivery
 

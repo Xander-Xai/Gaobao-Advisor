@@ -97,3 +97,10 @@ by this automation. Correct options for a repository administrator:
 
 Do not close CodeQL, hide field names, or narrow the scan to make the alert
 disappear.
+
+
+## Post-merge result (v3.3.0, 2026-12-06)
+
+After PR #255 merged to master (`7f0c0a2`), the default-branch CodeQL workflow
+re-scanned the changed data flow. Alert #33 is now `state=fixed` and the open
+code-scanning alert count is **0**. No manual dismissal was required.
