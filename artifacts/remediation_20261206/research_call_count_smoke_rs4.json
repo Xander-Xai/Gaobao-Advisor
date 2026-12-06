@@ -1,0 +1,84 @@
+{
+  "schema": "synthetic-research-eval/v1",
+  "generated_at": "2026-12-06T07:21:07Z",
+  "data_profile": "SYNTHETIC_EVAL_ONLY",
+  "model_id": "openai:MiniMax-M3.1-Flash",
+  "git_sha": "f35cadc9dfbbbc7bb43f2e4500f06006a0e7e458",
+  "git_tree_sha": "c233ddcd31e7a1fd1cbf47c6d1b9b3dd2207e6c4",
+  "git_dirty": true,
+  "sandbox_image": "sha256:c0f865c2cd477273b1cd728d22cc8108a2e9cc5ee5cb9b64bfe32d5455f91e26",
+  "dataset_ref": "eval-synthetic-research-20261206",
+  "governor_backend": "local",
+  "n": 1,
+  "complete_success": 1,
+  "partial": 0,
+  "expected_refusal": 0,
+  "failed": 0,
+  "transport_failure": 0,
+  "create_rejected": 0,
+  "sandbox_executed": 1,
+  "model_calls": 7,
+  "model_calls_attributed": 7,
+  "model_calls_unattributed": 0,
+  "model_calls_method": "unified LLM request-log boundary: one end/error row per logical call; per-task attribution by research journal created/updated window",
+  "input_tokens": 32385,
+  "output_tokens": 1390,
+  "wall_seconds": 37.1,
+  "tasks": [
+    {
+      "case_id": "RES-001",
+      "kind": "complete",
+      "scope": {
+        "school_ids": [
+          1,
+          7
+        ],
+        "major_id": 1,
+        "province": "示例省·甲",
+        "subject_type": "物理类",
+        "batch": "本科批",
+        "year_from": 2023,
+        "year_to": 2025
+      },
+      "form_http_status": 200,
+      "create_http_status": 201,
+      "run_id": "research_d3024686043ef93fa42dcacea67da001",
+      "status": "SUCCEEDED",
+      "failure": null,
+      "result_status": "VERIFIED_RESEARCH",
+      "analysis_groups": 6,
+      "coverage": {
+        "admission-history": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": []
+        },
+        "enrollment-plans": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": []
+        }
+      },
+      "provider_usage": {
+        "input_tokens": 32385,
+        "output_tokens": 1390
+      },
+      "receipt_ids": {
+        "admission-history": "0d201153e2e8f938d66266c1f04d2e68c944050456be8b411358732e39e2bd07",
+        "enrollment-plans": "078e867f721e175238e81be06947650f694d183678b69198b27dfab0b61988a7"
+      },
+      "analysis_sha256": "16cc397edd5449e5738eb8dd78525fc1449e3c772534dd228e5cf231b18aec09",
+      "evidence_sha256": "75a0feeb295c1c536a6e7d3c19fc083dfbd0af3161966cea90735a080424fcb4",
+      "report_http_status": 200,
+      "report_len": 1523,
+      "elapsed_s": 36.95,
+      "model_calls": 7
+    }
+  ],
+  "limitations": [
+    "Synthetic EVAL_SYNTHETIC_ONLY fixture; not real admissions data.",
+    "Provider usage is read from the run aggregate / request log; not a provider invoice.",
+    "model_calls is the per-run request-log total (one end/error row per logical call); per-task attribution uses the research journal window and any gap is reported, not hidden.",
+    "Production admission quality, real quota and data authorization remain out of scope."
+  ]
+}

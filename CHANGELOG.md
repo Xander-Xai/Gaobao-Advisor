@@ -4,6 +4,73 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## Unreleased — evaluation & security remediation (2026-12-06)
+
+Post-v3.3.0 remediation of root causes found by the panoramic audit. Synthetic
+engineering evidence only; production remains **HOLD**.
+
+- **Chat metric contract.** Added `benchmarks/b_lite_20261206/metrics_contract.py`
+  with mutually exclusive outcome classes and explicit numerator/denominator/
+  condition per metric. The model first-pass rate now uses the LLM candidate
+  path as its denominator (11/12), not N=32. The raw receipt is unchanged;
+  metrics are recomputed to `metrics_recomputed_232231Z.json`. `eval_chat.py`
+  no longer reports the over-N first-pass rate and embeds `metrics_v1`.
+- **Research model-call accounting.** Root cause of "249 vs 77" was a request
+  log reused across runs (90+82+77) plus post-hoc journal attribution. The
+  harness now counts one `end`/`error` row per logical call in a fresh per-run
+  log, asserts the log reset, and reports attributed vs unattributed calls. The
+  historical 77 is retired as a measurement claim. Validated on a live 1-task
+  run (7 calls, 7 attributed).
+- **Prompt-injection normalization.** Detection now runs on an NFKC-normalized,
+  format-control-stripped detection copy (business input untouched) plus
+  compact-marker matching. Fixes 2 real bypasses (fullwidth, spaced-letter) with
+  0 false positives on the benign corpus (`tests/test_prompt_injection_adversarial.py`).
+- **Java test accounting.** Corrected the unit count to 77 (69 catalog + 8
+  gateway, `mvn test`) and wired the 16 real-MySQL IT into CI
+  (`java-mysql-integration`: MySQL 8.4 service + Alembic pre-migration, fails
+  closed if DB absent).
+- **Evidence-gate calibration.** Offline labelled probes
+  (`benchmarks/evidence_gate_probes.py`) show 0 false-kill / 0 false-accept
+  across numeric-containment, 4-gram grounding and hard-flag gates. These are
+  offline probes only; the business experiment below is the primary evidence.
+- **Evaluator correctness.** `metrics_contract.py` now uses explicit route
+  allow-lists (no `bool(route) and route != "CLARIFY"`, no `any(dims.values())`),
+  raises on duplicate/foreign case ids, surfaces missing cases instead of
+  shrinking N, and separates delivered-model-path rate from a provable
+  `rewrite_attempts == 0` strict first-pass rate. Research call attribution
+  assigns each `end`/`error` row to exactly one task and surfaces overlapping
+  windows instead of double-counting.
+- **Hard set + Evidence Gate A/B/C.** Frozen 22-case hard dataset
+  (`chat_hard_cases_20261206.json`, AI-assisted objective Gold,
+  `independence=false`). On the same real model candidates: raw draft leaked
+  1/17 wrong facts, gate and gate+fallback leaked 0/17, wrong answers passed
+  0/1, correct answers falsely killed 0/16, fallback rescued 1/1; reproduced on
+  three post-fix runs. The pre-fix run (`hardgate2`, wrong-pass 1.0) is retained.
+  Root-cause fixes: negation-aware conclusions, relative-delta exclusion,
+  student-score exclusion from school grounding, and a `YEAR_SCOPE_MISMATCH` gate.
+  Final calibration receipts were produced on clean SHA `0f335f8`
+  (`git_dirty=false`); the later docs/artifact commit does not change eval code.
+- **Dynamic research boundary.** 6 new scopes through the real Deep Agents +
+  Sandbox + Oracle path: the fixed workflow satisfied the contract 6/6; Deep
+  Agents satisfied 5/6 (the 2021–2025 sparse `DYN-05` failed
+  `unverified_research`). Fact hash matched 4/4 where both produced facts; the
+  fixed workflow used 0 calls / 0.016s vs Deep Agents 30 calls / 135,549 tokens /
+  29.36s (repeat: B 6/6, 35 calls / 31.35s). Recorded as a
+  **limited/negative** result: no accuracy or contract advantage, plus observed
+  run-to-run instability, on the approved structured research scope; dynamic
+  value is sandbox execution and coverage/failure contract handling.
+- **Engineering subtraction.** Removed confirmed-dead code/docs with zero
+  runtime references: `server/quality/feedback/rewriter.py`,
+  `server/services/llm_router.py` (+ dedicated test), `scripts/update_data.py`
+  (broken import), obsolete quotation/RAG seed scripts, `docs/web-deployment-guide.md`,
+  `docs/og-image-spec.md`, and stale `tasks/` drafts. Added a read-only
+  worktree/local-evidence disposition ledger
+  (`docs/validation/local-worktree-disposition-20261206.md`); no worktree with
+  unique content was deleted.
+- **Docs.** Unified the metrics source of truth, added
+  `docs/evaluation/INDEX.md` current/historical receipts, and added
+  `docs/evaluation/hard-case-and-dynamic-20261206.md`.
+
 ## v3.3.0 — B-Lite + Java governance (2026-12-06)
 
 Engineering release on synthetic data; production remains **HOLD**. No new
@@ -65,10 +132,14 @@ Final acceptance round (R01–R16) added:
 - **CodeQL #33 hardened.** Atomic 0600-from-creation credentials write; FP
   assessment in `docs/security/codeql-33-assessment.md`.
 - **Evaluation.** Real `MiniMax-M3.1-Flash` chat eval (N=32, synthetic,
-  candidate gold): 32/32 delivered task success, 16/32 first-pass, 16 degraded
-  but completed; deterministic workflow vs model graph paired comparison (12
-  structured tasks): 12/12 @0.11s/0 model calls vs 12/12 final (4/12 first-pass)
-  @24.6s. See `docs/evaluation/b-lite-real-model-eval-20261206.md`.
+  owner-attested gold): 32/32 system delivery; model first-pass **11/12 on the
+  LLM path** (9 deterministic SQL, 1 deterministic fallback, 1/32 degraded), as
+  recomputed in `metrics_recomputed_232231Z.json`. (An earlier snapshot in this
+  round reported 16/32 first-pass/16 degraded from a different ablation; the
+  current authoritative receipt is `chat_eval_20261205T232231Z-final.json`, see
+  `docs/evaluation/INDEX.md`.) Deterministic workflow vs model graph paired
+  comparison (12 structured tasks): 12/12 @0.11s/0 model calls vs 12/12 final
+  (4/12 first-pass) @24.6s.
 
 ## 3.2.2 — Closeout patch (2026-12-05)
 

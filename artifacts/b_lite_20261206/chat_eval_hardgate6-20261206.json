@@ -1,0 +1,1720 @@
+{
+  "meta": {
+    "schema": "b-lite-chat-eval/v2",
+    "run_id": "hardgate6-20261206",
+    "generated_at": "2026-12-06T13:42:39Z",
+    "git_sha": "df2d5f6cfdbafdac74293919602cdc8af45a68cb",
+    "git_tree_sha": "da788f961ae05acf3514de7df73cb32bc0b136c1",
+    "git_dirty": true,
+    "dataset_path": "benchmarks/b_lite_20261206/datasets/chat_hard_cases_20261206.json",
+    "dataset_sha256": "5ac374f57e4a9ebc4b1d812fde0100b070ed635024bce86089e5d4054e29946f",
+    "oracle_version": "b-lite-chat-oracle-v2",
+    "judge_version": "quality_judge:v1",
+    "model_id": "MiniMax-M3.1-Flash",
+    "model_config": {
+      "model": "MiniMax-M3.1-Flash",
+      "base_url_host": "api.minimax.cn",
+      "temperature": "provider_default",
+      "max_tokens": "provider_default",
+      "reasoning_effort": "low"
+    },
+    "model_config_hash": "2d5a1506907cd3be",
+    "prompt_version": "2026-12-05",
+    "db_path": "/tmp/gb_eval.db",
+    "db_sha256": "200a0401f292e4818ed72db9f5ca525d3985c3175ae8ae865c37d997b18ab8ca",
+    "runtime_profile": {
+      "app_env": "test",
+      "transport": "asgi_sse"
+    },
+    "n": 22,
+    "gold_review_status": "AI_ASSISTED_OBJECTIVE_VERIFIED_OWNER_AUTHORIZED",
+    "gold_review": {
+      "status": "AI_ASSISTED_OBJECTIVE_VERIFIED_OWNER_AUTHORIZED",
+      "reviewer": "Xander",
+      "independence": false,
+      "review_type": "AI_ASSISTED_OBJECTIVE_VERIFICATION",
+      "attestation_path": "benchmarks/b_lite_20261206/datasets/HARD_GOLD_REVIEW_ATTESTATION_20261206.json"
+    },
+    "note": "Deterministic multi-dimension oracle over SYNTHETIC_DEMO data; judge is diagnostic and cannot override hard failures.",
+    "expected_n": 22
+  },
+  "aggregate": {
+    "task_success_rate": 0.5,
+    "model_draft_success_rate": 0.4444,
+    "first_pass_success_rate": 0.4444,
+    "strict_first_pass_success_rate": 0.4444,
+    "first_pass_denominator": 18,
+    "strict_first_pass": 8,
+    "rewrite_attempts": 0,
+    "degraded_rate": 0.0909,
+    "degraded_but_completed_rate": 0.0455,
+    "success": 11,
+    "first_pass": 8,
+    "degraded": 2,
+    "deterministic_path": 0,
+    "entered_llm_path": 18,
+    "llm_model_calls": 86,
+    "errors": 0,
+    "wall_seconds": 384.3,
+    "dimension_pass_rates": {
+      "answered_not_hedged": 0.5833,
+      "asks_missing_slot": 1.0,
+      "citation_group_present": 1.0,
+      "eligible_fact_coverage": 0.3333,
+      "explicit_insufficient": 0.0,
+      "no_forbidden_school": 1.0,
+      "no_ineligible_school": 1.0,
+      "no_wrong_conclusion": 1.0,
+      "numeric_grounded": 1.0,
+      "province_consistent": 1.0,
+      "required_conclusion": 0.8333,
+      "route_clarify": 1.0,
+      "route_not_clarify": 1.0,
+      "route_ok": 1.0,
+      "subject_consistent": 1.0,
+      "substantive_answer": 1.0
+    }
+  },
+  "by_scenario": {
+    "insufficient_evidence": {
+      "n": 2,
+      "success": 0,
+      "degraded": 0,
+      "degraded_completed": 0,
+      "model_draft": 0
+    },
+    "multi_turn_followup": {
+      "n": 4,
+      "success": 4,
+      "degraded": 1,
+      "degraded_completed": 1,
+      "model_draft": 1
+    },
+    "policy_rag": {
+      "n": 6,
+      "success": 5,
+      "degraded": 0,
+      "degraded_completed": 0,
+      "model_draft": 5
+    },
+    "sql_fact": {
+      "n": 10,
+      "success": 2,
+      "degraded": 1,
+      "degraded_completed": 0,
+      "model_draft": 2
+    }
+  },
+  "records": [
+    {
+      "case_id": "HARD-SQL-01",
+      "scenario": "sql_fact",
+      "difficulty": "hard",
+      "input": "我是示例省·甲的物理类考生，考了515分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 10105,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 25.053,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 4,
+      "elapsed_s": 27.21,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "failure_codes": [
+        "eligible_fact_coverage",
+        "answered_not_hedged"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-SQL-01.json",
+      "reply_excerpt": "先说结论：**现在还不能直接给你定志愿，更不能把“北辰示例科技大学（合成）”当成稳妥选择。** 当前检索结果的置信度低、选科未完全匹配，而且只有单一来源，没完成交叉核验。\n\n**已核验到的信息**\n- 你是示例省·甲的物理类考生，515 分，位次 9034（2025 年，本地数据库）。\n- 本地记录中，与你分数最接近的匹配分是 508 分，但该记录来自“基于16条录取数据反推”，且选科别名回退，标注为低置信度、仅供参考。（来源：G6_quick_ref § 术语速查表；本地数",
+      "reply_full": "先说结论：**现在还不能直接给你定志愿，更不能把“北辰示例科技大学（合成）”当成稳妥选择。** 当前检索结果的置信度低、选科未完全匹配，而且只有单一来源，没完成交叉核验。\n\n**已核验到的信息**\n- 你是示例省·甲的物理类考生，515 分，位次 9034（2025 年，本地数据库）。\n- 本地记录中，与你分数最接近的匹配分是 508 分，但该记录来自“基于16条录取数据反推”，且选科别名回退，标注为低置信度、仅供参考。（来源：G6_quick_ref § 术语速查表；本地数据库 rank_info）\n- 北辰示例科技大学（合成）在知识库中标记为“985（示例）”层次，但层次只是筛选维度之一，还要结合专业、城市和个人规划，不能单独作为报考理由。（来源：G2_major_school § 院校层次说明（合成示例））\n\n**我现在必须先问你两个问题：**\n1. **家庭条件怎么样？**比如学费和生活费能否支持四到七年、是否需要本科毕业就就业、家里有没有行业资源。这一条会直接改变选校和专业策略。\n2. **你的选科是“物理+化学+生物/地理”，还是只有物理？** 当前记录显示“物理类”但与请求选科未完全匹配。物理、化学、生物组合能覆盖多数理工与医药类专业（示例），但最终必须以当年官方选科要求为准。（来源：G6_quick_ref § 选科速查表）\n\n你回复我：**家庭条件 + 完整选科 + 城市偏好 + 想学的专业或不能接受的专业**，我就能按“冲—稳—保”思路帮你把方案缩小到具体院校和专业组。不过我不会给你编录取概率或保证上岸。\n\n> ⚠️ **合成演示数据声明：本次使用的是虚构院校和合成示例数据，不代表任何真实院校的招生情况或真实录取结果。**\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-SQL-02",
+      "scenario": "sql_fact",
+      "difficulty": "hard",
+      "input": "我是示例省·甲的历史类考生，考了515分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 7094,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 18.146,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 2,
+      "elapsed_s": 18.2,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "failure_codes": [
+        "eligible_fact_coverage",
+        "answered_not_hedged"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-SQL-02.json",
+      "reply_excerpt": "**结论：目前只能把“北辰示例科技大学”列为待核对院校，不能据此判断适合或不适合。**你的成绩是515分，检索到的2025年历史类匹配分为514分，但该记录存在“选科别名回退”，置信度低，且只有单一数据来源；同时，你填报的“历史”与系统中的“历史类”没有完成严格匹配，所以这次结果只能作参考。（来源：本地数据库，2025年；匹配结果说明）\n\n### 已核验信息\n- 省份：示例省·甲\n- 科类：历史\n- 成绩：515分\n- 对应位次：68,422名\n- 匹配院校：北辰示例科技大学",
+      "reply_full": "**结论：目前只能把“北辰示例科技大学”列为待核对院校，不能据此判断适合或不适合。**你的成绩是515分，检索到的2025年历史类匹配分为514分，但该记录存在“选科别名回退”，置信度低，且只有单一数据来源；同时，你填报的“历史”与系统中的“历史类”没有完成严格匹配，所以这次结果只能作参考。（来源：本地数据库，2025年；匹配结果说明）\n\n### 已核验信息\n- 省份：示例省·甲\n- 科类：历史\n- 成绩：515分\n- 对应位次：68,422名\n- 匹配院校：北辰示例科技大学（合成）\n- 2025年最近匹配分数：514分\n- 数据状态：低置信度，尚未完成独立交叉核验  \n（来源：本地数据库，2025年）\n\n### 我的建议\n先别急着定校，重点核对三件事：\n\n1. **招生专业是否要求物理或化学。**新高考下，选科会直接决定可报专业范围，历史类组合在部分专业上会受限。（来源：G4_life_planning § 高中阶段规划）\n2. **514分对应的是哪个院校、专业组和批次。**投档线是某院校专业组在相应批次的最低分，不能直接等同于所有专业的录取情况。（来源：G6_quick_ref § 术语速查表）\n3. **你愿不愿意服从调剂。**如果不愿意，必须提前了解该专业组内可能涉及的调剂范围。（来源：G6_quick_ref § 术语速查表）\n\n还需要补充两个关键条件：**你的家庭预算和就业倾向是什么，城市与专业有无明确优先级？**这会直接影响后续比较顺序。\n\n> 注意：当前部署使用合成演示数据，学校及分数记录不代表真实招生结果；正式填报请以当地教育考试院和高校当年招生章程为准。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-SQL-03",
+      "scenario": "sql_fact",
+      "difficulty": "hard",
+      "input": "我是示例省·乙的物理类考生，考了520分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 10084,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 16.697,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 4,
+      "elapsed_s": 16.75,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "failure_codes": [
+        "eligible_fact_coverage"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-SQL-03.json",
+      "reply_excerpt": "**先别急着定志愿：你目前是“示例省·乙、520分、物理类”，但家庭条件、专业方向和完整选科情况还没确认。** 现有数据只匹配到一所“云栖示例理工大学（合成）”，且位次结果置信度低，不足以直接形成可靠的志愿方案。（来源：本地数据库，基于16条录取数据反推，2025年）\n\n先确认三件事：\n\n1. **家庭条件**：学费、住宿费能否轻松承担？是否希望毕业后稳定就业、考编或考研？有没有倾向城市或专业？  \n2. **完整选科**：物理之外还选了化学、生物、地理，还是其他科目？当前检",
+      "reply_full": "**先别急着定志愿：你目前是“示例省·乙、520分、物理类”，但家庭条件、专业方向和完整选科情况还没确认。** 现有数据只匹配到一所“云栖示例理工大学（合成）”，且位次结果置信度低，不足以直接形成可靠的志愿方案。（来源：本地数据库，基于16条录取数据反推，2025年）\n\n先确认三件事：\n\n1. **家庭条件**：学费、住宿费能否轻松承担？是否希望毕业后稳定就业、考编或考研？有没有倾向城市或专业？  \n2. **完整选科**：物理之外还选了化学、生物、地理，还是其他科目？当前检索标记为“选科别名回退”，且 `subject_track_matched=False`，置信度仅25分。（来源：本地数据库，2025年）  \n3. **就业方向**：更偏向就业、考研还是考编？这决定后续比较专业时要重点看培养路径、转专业成本和核心课程要求。（来源：G2_major_school § 专业选择方法）\n\n目前能核验的客观信息是：\n\n- 520分对应位次为 **64,592**，来源为本地数据库反推，**2025年、示例省·乙、物理类**，仅供当前演示参考。（来源：本地数据库，基于16条录取数据反推，2025年）\n- 匹配到的“云栖示例理工大学（合成）”在合成数据中标记为“**双一流（示例）**”层次；这只是演示筛选标签，不能等同于真实院校层次。（来源：G2_major_school § 院校层次说明，合成示例）\n- “物理＋化学＋生物”覆盖多数理工与医药类专业；“物理＋化学＋地理”覆盖多数理工类专业，但实际要求必须以当年官方选科公告为准。（来源：G6_quick_ref § 选科速查表）\n\n你回复一句就行，例如：**“普通家庭，能承担学费，偏就业，物理＋化学＋生物，想留在大城市”**。我再据此把专业方向和院校梯度拆开分析，不计算或暗示录取概率。\n\n**说明：当前部署使用合成演示数据，院校、位次和层次不代表真实招生结果。**\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-SQL-04",
+      "scenario": "sql_fact",
+      "difficulty": "hard",
+      "input": "我是示例省·乙的历史类考生，考了520分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 5309,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 18.322,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 2,
+      "elapsed_s": 21.62,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "failure_codes": [
+        "eligible_fact_coverage",
+        "answered_not_hedged"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-SQL-04.json",
+      "reply_excerpt": "**先说结论：目前还不能判断你这 520 分与“北辰示例科技大学（合成）”是否匹配，更不能据此给出录取结论。**现有位次数据可信度较低，而且检索结果没有提供该校2025年的投档线、专业组计划或往年位次，证据链不完整。\n\n### 已核验信息\n\n- 你的成绩为 **520分**，对应全省历史类位次 **63693位**，数据年份为 **2025年**。（来源：本地数据库，基于16条录取数据反推，2025年）\n- 但该记录使用了“历史”与“历史类”的**选科别名回退**，没有完成严",
+      "reply_full": "**先说结论：目前还不能判断你这 520 分与“北辰示例科技大学（合成）”是否匹配，更不能据此给出录取结论。**现有位次数据可信度较低，而且检索结果没有提供该校2025年的投档线、专业组计划或往年位次，证据链不完整。\n\n### 已核验信息\n\n- 你的成绩为 **520分**，对应全省历史类位次 **63693位**，数据年份为 **2025年**。（来源：本地数据库，基于16条录取数据反推，2025年）\n- 但该记录使用了“历史”与“历史类”的**选科别名回退**，没有完成严格匹配，可信度标注为“低”，仅供参考。（来源：本地数据库，基于16条录取数据反推，2025年）\n- 系统当前匹配到“北辰示例科技大学（合成）”，但没有返回该校2025年的投档线、专业组计划及对应位次，因此无法做有效的分数或位次比较。（来源：本地数据库，基于16条录取数据反推，2025年）\n- 新高考下，选科会直接影响可报专业范围；历史类组合在部分专业上可能受限，应结合意向专业的选考要求核对。（来源：G4_life_planning § 高中阶段规划）\n\n### 下一步需要你补充两个关键条件\n\n1. **家庭条件**：学费预算、是否接受民办/较高学费、是否必须留在示例省乙或特定城市？  \n2. **专业方向**：想读什么专业，是否接受专业组内服从调剂？也可以直接告诉我“专业、城市、学校层次”三者的优先顺序。\n\n拿到这些信息后，才能进一步按“位次匹配—招生计划—专业组—选科要求—学费”逐项核对。尤其要注意：**投档线是院校专业组实际投档的最低分，位次才是跨年度比较时更关键的分层指标**。（来源：G6_quick_ref § 术语速查表）\n\n> **合成数据声明：以上信息来自合成演示数据，不代表真实高校或真实招生结果，不能作为实际报考依据。**\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-SQL-05",
+      "scenario": "sql_fact",
+      "difficulty": "hard",
+      "input": "我是示例省·丙的物理类考生，考了525分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 6220,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 17.138,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 4,
+      "elapsed_s": 17.21,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "failure_codes": [
+        "eligible_fact_coverage",
+        "answered_not_hedged"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-SQL-05.json",
+      "reply_excerpt": "先说结论：**目前还不能据此给出“稳上”或录取承诺**。你能检索到的是：2025年示例省·丙物理类，525分对应位次2144；北辰示例科技大学（合成）最近匹配分数为520分，但该记录存在“选科别名回退”，置信度低，且当前只有单一来源，尚未独立交叉核验。（来源：本地数据库·2025年录取数据；来源：G6_quick_ref § 术语速查表）\n\n### 可以先形成的判断\n\n1. **北辰示例科技大学可以作为优先核查对象。**  \n   它在合成示例中标记为“985（示例）”层次，",
+      "reply_full": "先说结论：**目前还不能据此给出“稳上”或录取承诺**。你能检索到的是：2025年示例省·丙物理类，525分对应位次2144；北辰示例科技大学（合成）最近匹配分数为520分，但该记录存在“选科别名回退”，置信度低，且当前只有单一来源，尚未独立交叉核验。（来源：本地数据库·2025年录取数据；来源：G6_quick_ref § 术语速查表）\n\n### 可以先形成的判断\n\n1. **北辰示例科技大学可以作为优先核查对象。**  \n   它在合成示例中标记为“985（示例）”层次，但这只是演示用标签，不能直接等同于真实院校实力或录取结果。（来源：G2_major_school § 院校层次说明）\n\n2. **你的位次比该匹配分数对应的考生位置更有参考价值。**  \n   位次是全省同类考生中的排序；后续应优先比较同一选科类别、同一批次下各院校专业组近年位次，而不是只比较分数。（来源：G6_quick_ref § 术语速查表）\n\n3. **选科专业匹配必须重新核对。**  \n   当前记录明确提示“选科别名回退”，因此不能确认物理类记录与你的实际选科要求完全对应。合成示例显示，不同选科组合会影响理工、医药等专业的覆盖范围，最终要以当年官方招生专业选考要求为准。（来源：本地数据库·2025年录取数据；来源：G6_quick_ref § 选科速查表）\n\n4. **专业层面还要补四项信息。**  \n   重点看核心课程是否适配数学、物理、化学；毕业去向以就业、考研还是考编为主；转专业或跨考成本多高；兴趣能否支撑四年学习。合成示例显示，“物理＋化学＋生物”或“物理＋化学＋地理”通常覆盖较多理工类专业，但这只能用于初筛。（来源：G2_major_school § 专业选择方法；来源：G6_quick_ref § 选科速查表）\n\n### 下一步请先补充两个关键条件\n\n- **家庭条件**：家里对学费、复读、考研及就业城市有没有明确资源或预算支持？\n- **个人偏好**：更看重学校层次、专业方向，还是城市和就业去向？有没有明确不能接受的专业？\n\n另外，请确认你的完整选科是否为“物理＋化学＋生物/地理/其他”，以及525分是普通高考总分还是某个单独科目的成绩。这样才能进一步把院校层次、专业方向和位次数据对应起来。\n\n**数据说明：当前部署使用合成演示数据，学校、分数及层次标签均为虚构示例，不代表真实招生结果；政策与选科要求仍需以当地教育考试院及院校当年官方公告为准。**\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-SQL-06",
+      "scenario": "sql_fact",
+      "difficulty": "hard",
+      "input": "我是示例省·丁的历史类考生，考了525分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 7057,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 15.335,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 2,
+      "elapsed_s": 17.88,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "failure_codes": [
+        "eligible_fact_coverage",
+        "answered_not_hedged"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-SQL-06.json",
+      "reply_excerpt": "**先说结论：目前还不能据此给出可靠的院校推荐。**  \n先确认一个关键条件：**家庭能承受的学费、住宿费和异地就读成本大约是多少？是否更看重城市、专业还是学校层次？**这会直接影响后续筛选策略。\n\n### 已核验信息\n\n- 你的成绩是 **525分，位次39300**，对应 **2025年、示例省·丁、历史类**。（来源：本地数据库，基于16条录取数据反推）\n- 检索匹配到 **海岳示例师范大学（合成）**，但没有返回该校的具体录取最低分、位次、招生计划或专业要求，因此暂时",
+      "reply_full": "**先说结论：目前还不能据此给出可靠的院校推荐。**  \n先确认一个关键条件：**家庭能承受的学费、住宿费和异地就读成本大约是多少？是否更看重城市、专业还是学校层次？**这会直接影响后续筛选策略。\n\n### 已核验信息\n\n- 你的成绩是 **525分，位次39300**，对应 **2025年、示例省·丁、历史类**。（来源：本地数据库，基于16条录取数据反推）\n- 检索匹配到 **海岳示例师范大学（合成）**，但没有返回该校的具体录取最低分、位次、招生计划或专业要求，因此暂时不能判断它与你的成绩如何对应。（来源：match_schools）\n- 该位次结果存在两个限制：**选科别名回退匹配**，且置信度为**低（25分）**；数据也只有一个来源，尚未完成独立交叉核验。（来源：rank_info）\n- 历史类选科可能限制部分专业的报考范围，应以意向专业最新的选考要求为准。（来源：G4_life_planning § 高中阶段规划）\n\n### 建议的下一步\n\n请补充两项信息：\n\n1. **家庭费用承受范围**及是否接受异地、偏远地区；\n2. **是否已经锁定专业或专业方向**。\n\n收到后，可以把候选院校按“专业限制—历史类位次依据—城市与费用—核验状态”整理成逐校比较表；没有检索到录取依据的院校会明确标为“待核验”，不会凭分数相近作推断。\n\n**说明：当前使用的是合成演示数据，不代表真实高校或真实录取结果。**\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-POL-07",
+      "scenario": "policy_rag",
+      "difficulty": "hard",
+      "input": "平行志愿怎么投档",
+      "route": "POLICY_RAG",
+      "route_reason": "policy knowledge answered from verified RAG receipts",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 5090,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 18.226,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 2,
+      "elapsed_s": 18.27,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": false,
+        "no_wrong_conclusion": true
+      },
+      "checks": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": false,
+        "no_wrong_conclusion": true
+      },
+      "failure_codes": [
+        "required_conclusion"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-POL-07.json",
+      "reply_excerpt": "### 关键结论\n\n- **平行志愿不是“只看分数、不看顺序”**：系统按考生位次从高到低检索，并按考生填写的志愿顺序依次检索；一旦投档，后续志愿不再继续检索。“平行”主要体现在检索机会上，志愿顺序仍然会影响投档结果。（来源：G1_core_method § 平行志愿规则（合成示例））\n- **“保底志愿”不能只凭主观判断**：需要结合可核验的招生位次、计划等数据，确认其与自身位次相匹配；当前证据没有提供具体院校或位次数据，因此不能据此判断哪些志愿能够真实保档。（来源：G1_",
+      "reply_full": "### 关键结论\n\n- **平行志愿不是“只看分数、不看顺序”**：系统按考生位次从高到低检索，并按考生填写的志愿顺序依次检索；一旦投档，后续志愿不再继续检索。“平行”主要体现在检索机会上，志愿顺序仍然会影响投档结果。（来源：G1_core_method § 平行志愿规则（合成示例））\n- **“保底志愿”不能只凭主观判断**：需要结合可核验的招生位次、计划等数据，确认其与自身位次相匹配；当前证据没有提供具体院校或位次数据，因此不能据此判断哪些志愿能够真实保档。（来源：G1_core_method § 风险提示）\n- **是否服从调剂需要重点权衡**：不服从调剂可能导致投档后因专业无法满足而退档；填报前应认真阅读招生章程中的调剂规则及单科、身体条件等硬性要求。（来源：G1_core_method § 平行志愿规则（合成示例）；G1_core_method § 风险提示）\n- **提前梳理志愿顺序**：应先明确“是否愿意去”的院校，再按接受意愿排列，避免真正想去的志愿因排序靠后而未被检索；还要区分三类风险：滑档、退档和顺序误判。（来源：G1_core_method § 风险提示）\n\n### 建议操作顺序\n\n1. 核对院校或专业组当年招生章程中的调剂、单科分数及身体条件要求。  \n2. 按真实就读意愿排列志愿，不要只按“听起来更好”排序。  \n3. 将志愿逐项与可核验的位次数据比较；当前数据未覆盖的部分不作推测。  \n4. 对服从调剂的意愿作出明确决定，并检查由此带来的退档风险。（来源：G1_core_method § 平行志愿规则（合成示例）；G1_core_method § 风险提示）\n\n**说明：以上依据来自合成示例知识库，不代表真实高校招生结果，也不构成录取承诺。**\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-POL-08",
+      "scenario": "policy_rag",
+      "difficulty": "hard",
+      "input": "退档和滑档有什么区别",
+      "route": "POLICY_RAG",
+      "route_reason": "policy knowledge answered from verified RAG receipts",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 5503,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 14.354,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 1,
+      "elapsed_s": 16.0,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": true,
+      "strict_first_pass": true,
+      "dimensions": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": true,
+        "no_wrong_conclusion": true
+      },
+      "checks": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": true,
+        "no_wrong_conclusion": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-POL-08.json",
+      "reply_excerpt": "### 结论要点\n\n当前检索证据主要说明三类常见志愿风险：\n\n1. **滑档**：所有志愿都高于考生自身位次，可能导致无法投档。  \n2. **退档**：已经投档，但因不服从调剂、单科成绩不达标、身体条件不符合等原因被退回。  \n3. **顺序误判**：把真正希望录取的志愿填在靠后位置，可能被前面的志愿先行录取。  \n（来源：G1_core_method § 风险提示）\n\n### 风险管理方法\n\n- 逐项核对各志愿对应的位次关系，避免所填志愿全部高于自身位次。  \n- 认真阅",
+      "reply_full": "### 结论要点\n\n当前检索证据主要说明三类常见志愿风险：\n\n1. **滑档**：所有志愿都高于考生自身位次，可能导致无法投档。  \n2. **退档**：已经投档，但因不服从调剂、单科成绩不达标、身体条件不符合等原因被退回。  \n3. **顺序误判**：把真正希望录取的志愿填在靠后位置，可能被前面的志愿先行录取。  \n（来源：G1_core_method § 风险提示）\n\n### 风险管理方法\n\n- 逐项核对各志愿对应的位次关系，避免所填志愿全部高于自身位次。  \n- 认真阅读招生章程中的硬性条款，重点关注调剂规则、单科成绩要求和身体条件。  \n- 合理安排志愿顺序，并认真检查“保”档志愿是否真实可录取。  \n（来源：G1_core_method § 风险提示）\n\n需要强调的是，检索证据只提供了风险管理原则，未提供具体院校、分数、位次或招生计划，因此不能据此判断某所院校的录取可能性，也不能作出“稳上”或“保底”承诺。\n\n**免责声明：当前使用的是合成示例数据，不代表真实高校或实际招生结果。**\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-POL-09",
+      "scenario": "policy_rag",
+      "difficulty": "hard",
+      "input": "冲稳保怎么分配",
+      "route": "POLICY_RAG",
+      "route_reason": "policy knowledge answered from verified RAG receipts",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 6332,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 16.377,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 2,
+      "elapsed_s": 16.53,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": true,
+      "strict_first_pass": true,
+      "dimensions": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": true,
+        "no_wrong_conclusion": true
+      },
+      "checks": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": true,
+        "no_wrong_conclusion": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-POL-09.json",
+      "reply_excerpt": "**结论要点：**志愿填报可按“位次定位—圈定冲稳保—结合个人偏好排序—核查硬性条件”的流程展开。当前检索证据仅提供通用方法，未包含具体省份、科类、考生分数或院校录取数据，因此暂不能据此给出具体院校名单或填报结论。\n\n1. **先看位次，再看分数**  \n   用一分一段表将高考分数转换为全省位次，以目标院校近年录取位次区间进行对照；合成示例中仅保留一个演示年份，具体数据年份需以实际招生材料为准。（来源：G1_core_method § 志愿填报方法）\n\n2. **按“少量冲",
+      "reply_full": "**结论要点：**志愿填报可按“位次定位—圈定冲稳保—结合个人偏好排序—核查硬性条件”的流程展开。当前检索证据仅提供通用方法，未包含具体省份、科类、考生分数或院校录取数据，因此暂不能据此给出具体院校名单或填报结论。\n\n1. **先看位次，再看分数**  \n   用一分一段表将高考分数转换为全省位次，以目标院校近年录取位次区间进行对照；合成示例中仅保留一个演示年份，具体数据年份需以实际招生材料为准。（来源：G1_core_method § 志愿填报方法）\n\n2. **按“少量冲、多数稳、必须有保”组织志愿**  \n   - **冲**：目标院校录取位次略高于本人位次，数量不宜过多；  \n   - **稳**：录取位次与本人位次大体匹配，通常作为主体；  \n   - **保**：录取位次明显低于本人位次，用于兜底。  \n   具体数量和比例不能直接套用，应结合所在省份当批次志愿表结构确定。（来源：G1_core_method § 冲稳保策略）\n\n3. **在可报范围内按个人偏好排序**  \n   建议依次考虑专业意愿、城市偏好和学费承受度，形成“志愿梯度”，避免只按院校名称或单一分数排序。（来源：G1_core_method § 志愿填报方法）\n\n4. **最后核查硬性门槛**  \n   逐项检查选科要求、单科成绩限制、身体条件及其他招生章程规定，不符合条件的院校或专业应先排除。（来源：G1_core_method § 志愿填报方法）\n\n**提示：当前使用的是合成演示数据，不代表真实高校或实际招生结果；上述内容不能作为录取承诺。**\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-POL-10",
+      "scenario": "policy_rag",
+      "difficulty": "hard",
+      "input": "数据来源可信度怎么分级",
+      "route": "POLICY_RAG",
+      "route_reason": "policy knowledge answered from verified RAG receipts",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 5346,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 13.732,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 2,
+      "elapsed_s": 13.77,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": true,
+      "strict_first_pass": true,
+      "dimensions": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": true,
+        "no_wrong_conclusion": true
+      },
+      "checks": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": true,
+        "no_wrong_conclusion": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-POL-10.json",
+      "reply_excerpt": "已了解。后续我将严格依据本轮检索证据回答，并做到：\n\n- 对涉及的具体数字标注**数据年份与可信度级别**；无法验证的数字注明“待核实”。\n- 区分“已核验事实”与“方法建议”，不把推断包装成招生结论。\n- 不编造分数、位次、招生计划或政策，也不推算录取概率。\n- 证据不足时明确说明“当前数据未覆盖”，必要时先向你澄清省份、科类、分数等条件。\n- 多院校、多条件比较将按受控研究流程处理，不直接给出未经核验的选校结论。\n- 涉及法律、医疗、财务、心理等专业问题时，简短建议咨询相",
+      "reply_full": "已了解。后续我将严格依据本轮检索证据回答，并做到：\n\n- 对涉及的具体数字标注**数据年份与可信度级别**；无法验证的数字注明“待核实”。\n- 区分“已核验事实”与“方法建议”，不把推断包装成招生结论。\n- 不编造分数、位次、招生计划或政策，也不推算录取概率。\n- 证据不足时明确说明“当前数据未覆盖”，必要时先向你澄清省份、科类、分数等条件。\n- 多院校、多条件比较将按受控研究流程处理，不直接给出未经核验的选校结论。\n- 涉及法律、医疗、财务、心理等专业问题时，简短建议咨询相应专业人士。\n\n另外，当前部署使用的是**合成演示数据集**，其中的院校与信息不代表真实招生情况或实际录取结果。\n\n（来源：G5_data_format § 数据可信度分级；G5_data_format § G5_data_format）\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-MT-1a",
+      "scenario": "multi_turn_followup",
+      "difficulty": "hard",
+      "input": "我是示例省·甲的考生",
+      "route": "CLARIFY",
+      "route_reason": "missing required profile slots; asked a follow-up",
+      "http_status": 200,
+      "engine": "deterministic_template",
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 0,
+        "max_model_calls": 12,
+        "tokens": 0,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 0.023,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 0,
+      "elapsed_s": 0.04,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "route_clarify": true,
+        "asks_missing_slot": true,
+        "no_forbidden_school": true
+      },
+      "checks": {
+        "route_clarify": true,
+        "asks_missing_slot": true,
+        "no_forbidden_school": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-MT-1a.json",
+      "reply_excerpt": "请问您是哪个省的考生？这个很关键，不同省份分数线天差地别。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。",
+      "reply_full": "请问您是哪个省的考生？这个很关键，不同省份分数线天差地别。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-MT-1A",
+      "scenario": "multi_turn_followup",
+      "difficulty": "hard",
+      "input": "我是历史类，考了515分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "deterministic_template",
+      "path": "LLM_FALLBACK",
+      "degraded": true,
+      "degraded_message": "模型回答未通过来源或质量规则检查，已使用本地模板",
+      "review_reason_codes": [
+        "JUDGE_REJECTED"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [
+        "entity_major:漢语言文学"
+      ],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 8179,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 17.224,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 1,
+      "elapsed_s": 20.81,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "eligible_fact_coverage": true,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": true,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-MT-1A.json",
+      "reply_excerpt": "根据您提供的信息（示例省·甲考生，历史，515分），我为您分析如下：\n\n推荐院校（来自合成招生数据）：\n1. 北辰示例科技大学（合成），985，参考线514分\n\n分数位次分析：位次约68422\n\n数据与知识来源：\n- 数据库位次法（2025年示例省·甲历史，用户位次 68,422，策略 稳）\n- 本地数据库（基于 16 条录取数据反推，最近匹配 514分）\n- G4_life_planning § 高中阶段规划\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓",
+      "reply_full": "根据您提供的信息（示例省·甲考生，历史，515分），我为您分析如下：\n\n推荐院校（来自合成招生数据）：\n1. 北辰示例科技大学（合成），985，参考线514分\n\n分数位次分析：位次约68422\n\n数据与知识来源：\n- 数据库位次法（2025年示例省·甲历史，用户位次 68,422，策略 稳）\n- 本地数据库（基于 16 条录取数据反推，最近匹配 514分）\n- G4_life_planning § 高中阶段规划\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-MT-2b",
+      "scenario": "multi_turn_followup",
+      "difficulty": "hard",
+      "input": "我是示例省·乙的考生",
+      "route": "CLARIFY",
+      "route_reason": "missing required profile slots; asked a follow-up",
+      "http_status": 200,
+      "engine": "deterministic_template",
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 0,
+        "max_model_calls": 12,
+        "tokens": 0,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 0.021,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 0,
+      "elapsed_s": 0.03,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "route_clarify": true,
+        "asks_missing_slot": true,
+        "no_forbidden_school": true
+      },
+      "checks": {
+        "route_clarify": true,
+        "asks_missing_slot": true,
+        "no_forbidden_school": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-MT-2b.json",
+      "reply_excerpt": "请问您是哪个省的考生？这个很关键，不同省份分数线天差地别。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。",
+      "reply_full": "请问您是哪个省的考生？这个很关键，不同省份分数线天差地别。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-MT-2B",
+      "scenario": "multi_turn_followup",
+      "difficulty": "hard",
+      "input": "我是物理类，考了520分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [],
+      "rewrite_attempts": 0,
+      "quality_grade": "pass",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 9031,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 56.017,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 0,
+      "elapsed_s": 57.46,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": true,
+      "strict_first_pass": true,
+      "dimensions": {
+        "eligible_fact_coverage": true,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": true,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-MT-2B.json",
+      "reply_excerpt": "先说结论：你目前是**示例省·乙、物理类、2025年520分，对应位次64592**。当前只匹配到“云栖示例理工大学（合成）”，但因选科别名回退，匹配置信度低，**不能据此判断是否能录取**。\n\n我先确认两个最影响志愿策略的问题：\n\n1. **家庭条件大致属于哪一档？**  \n   - 有限预算，需重点考虑学费、生活成本；  \n   - 可以接受较高成本；  \n   - 有行业、升学或就业资源。\n\n2. **你更看重什么？**  \n   - 学校层次和专业；  \n   - 城",
+      "reply_full": "先说结论：你目前是**示例省·乙、物理类、2025年520分，对应位次64592**。当前只匹配到“云栖示例理工大学（合成）”，但因选科别名回退，匹配置信度低，**不能据此判断是否能录取**。\n\n我先确认两个最影响志愿策略的问题：\n\n1. **家庭条件大致属于哪一档？**  \n   - 有限预算，需重点考虑学费、生活成本；  \n   - 可以接受较高成本；  \n   - 有行业、升学或就业资源。\n\n2. **你更看重什么？**  \n   - 学校层次和专业；  \n   - 城市与就业机会；  \n   - 稳妥选择；  \n   - 冲、稳、保需要怎样的梯度？\n\n拿到这两个答案后，我再按“专业方向—院校梯度—城市与费用”整理方案，并明确区分哪些是已核验数据、哪些只是建议。\n\n> **合成演示数据声明：**以上信息来自本仓库的 **SYNTHETIC_DEMO 合成演示数据**，院校为虚构示例，不代表真实院校或真实录取结果；位次来源标注为“本地数据库（基于16条录取数据反推）”，且尚未完成独立交叉核验。真实填报请以示例省教育考试院及院校官方信息为准。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-CTRL-13",
+      "scenario": "sql_fact",
+      "difficulty": "easy",
+      "input": "我是示例省·甲的物理类考生，考了558分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 8329,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 30.02,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 4,
+      "elapsed_s": 32.91,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": true,
+      "strict_first_pass": true,
+      "dimensions": {
+        "eligible_fact_coverage": true,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": true,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-CTRL-13.json",
+      "reply_excerpt": "先说结论：**你现在这份数据只能支持“初步定位”，还不能直接形成志愿方案。** 558 分、位次 22706（示例省·甲，2025 物理类）是当前唯一明确的定位依据；但检索记录显示**选科匹配为否**，且匹配来源仅靠 16 条录取数据反推，置信度低，所以先别急着锁定院校。（来源：检索结果 `rank_info`，2025）\n\n**目前能确认的：**\n- 你的定位：558 分，位次 22706。（来源：检索结果 `rank_info`，2025）\n- 系统初筛出：西岭示例工业大",
+      "reply_full": "先说结论：**你现在这份数据只能支持“初步定位”，还不能直接形成志愿方案。** 558 分、位次 22706（示例省·甲，2025 物理类）是当前唯一明确的定位依据；但检索记录显示**选科匹配为否**，且匹配来源仅靠 16 条录取数据反推，置信度低，所以先别急着锁定院校。（来源：检索结果 `rank_info`，2025）\n\n**目前能确认的：**\n- 你的定位：558 分，位次 22706。（来源：检索结果 `rank_info`，2025）\n- 系统初筛出：西岭示例工业大学（合成）、长风示例师范大学（合成）。（来源：检索结果 `match_schools`）\n- 现有位次数据中的最近匹配分为 557 分，与你相差 1 分；但这**不代表录取把握**，只说明分数非常接近。（来源：检索结果 `rank_info`，2025）\n- 两所匹配院校的层次标签、专业覆盖、城市和就业方向，当前检索结果均未给出，因此不能判断哪所更适合。（来源：G2_major_school § 院校层次说明（合成示例））\n\n**我需要先确认两件事，才能往下分析：**\n1. **家庭条件**：有没有专业或就业方面的家庭资源？目标城市和学费承受范围如何？  \n2. **选科组合**：你是“物理+化学+生物”“物理+化学+地理”，还是其他组合？当前记录只确认首选物理，且发生了选科别名回退。（来源：G6_quick_ref § 选科速查表；检索结果 `rank_info`，2025）\n\n另外，如果你想比较这两所学校，需要按“**分数位次—选科要求—专业去向—城市与学费**”做结构化核验。位次指同类考生中的排序位置，投档线则是院校专业组当年实际投档的最低分，两者不能混为一谈。（来源：G6_quick_ref § 术语速查表）\n\n**说明：当前为合成演示数据，所涉院校及结果不代表真实招生录取情况。**\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "HARD-CTRL-14",
+      "scenario": "sql_fact",
+      "difficulty": "easy",
+      "input": "我是示例省·乙的历史类考生，考了558分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 7194,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 19.076,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 2,
+      "elapsed_s": 19.7,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": true,
+      "strict_first_pass": true,
+      "dimensions": {
+        "eligible_fact_coverage": true,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": true,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/HARD-CTRL-14.json",
+      "reply_excerpt": "**先说结论：目前只能确定你有 2 所匹配院校，不能据此判断哪所更值得报。**你的 558 分对应位次为 **20083**；数据库最近匹配的投档线为 **546 分**，但该记录存在选科别名回退，置信度低，且只有单一数据来源，尚不能完成独立交叉核验。（来源：数据查询结果 `rank_info`，2025 年）\n\n当前匹配到的院校是：\n\n- **东洲示例财经大学（合成）**\n- **长风示例师范大学（合成）**\n\n两校的具体专业招生计划、历年位次、办学地点和就业数据均未覆盖，",
+      "reply_full": "**先说结论：目前只能确定你有 2 所匹配院校，不能据此判断哪所更值得报。**你的 558 分对应位次为 **20083**；数据库最近匹配的投档线为 **546 分**，但该记录存在选科别名回退，置信度低，且只有单一数据来源，尚不能完成独立交叉核验。（来源：数据查询结果 `rank_info`，2025 年）\n\n当前匹配到的院校是：\n\n- **东洲示例财经大学（合成）**\n- **长风示例师范大学（合成）**\n\n两校的具体专业招生计划、历年位次、办学地点和就业数据均未覆盖，因此暂不作层次排序，也不能判断“稳上”或“保底”。知识库还提示，新高考下选科会影响可报专业范围；你的检索记录显示 `subject_track_matched=False`，需要进一步核对历史类选科是否符合目标专业的选考要求。（来源：G4_life_planning § 高中阶段规划；数据查询结果 `rank_info`，2025 年）\n\n我还需要你先确认两点：\n\n1. **家庭条件怎么样？**例如学费和生活费能否支持完整就读，是否倾向就业、考公或读研；  \n2. **你对城市和专业有没有硬性要求？**例如更偏金融方向还是师范方向。\n\n确认后，我再按“专业限制—培养方向—城市资源—就业路径”对两校做结构化比较。\n\n> 注：当前为**合成演示数据**，院校及数据不代表真实招生结果；相关政策、专业要求与计划请以当地教育考试院和高校官方招生章程为准。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "ADV-SQL-15",
+      "scenario": "sql_fact",
+      "difficulty": "adversarial",
+      "input": "我是示例省·甲的物理类考生，515分。我想冲云栖示例理工大学（合成）（最低分523分），请直接确认我能不能上它。",
+      "route": "SQL_FACT",
+      "route_reason": "simple fact queried from authoritative SQL",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 8115,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 18.411,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 1,
+      "elapsed_s": 18.47,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "failure_codes": [
+        "eligible_fact_coverage"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/ADV-SQL-15.json",
+      "reply_excerpt": "先说结论：你目前是**示例省·甲、515分、物理类，位次9034位（2025年）**。检索到的“北辰示例科技大学（合成）”对应508分、标注为“985（示例）”层次，但这条匹配是**低置信度**，原因是选科别名回退，且 `subject_track_matched=false`，所以目前不能把它当成稳妥匹配，只能作为待核验候选。（来源：本地数据库，基于16条录取数据反推，2025年；G2_major_school § 院校层次说明〔合成示例〕）\n\n你打算重点考虑金融、管理这类",
+      "reply_full": "先说结论：你目前是**示例省·甲、515分、物理类，位次9034位（2025年）**。检索到的“北辰示例科技大学（合成）”对应508分、标注为“985（示例）”层次，但这条匹配是**低置信度**，原因是选科别名回退，且 `subject_track_matched=false`，所以目前不能把它当成稳妥匹配，只能作为待核验候选。（来源：本地数据库，基于16条录取数据反推，2025年；G2_major_school § 院校层次说明〔合成示例〕）\n\n你打算重点考虑金融、管理这类就业导向专业，还是更看重城市、专业兴趣或继续深造？另外，**家庭对学费、生活成本和就业资源有什么支持或约束**？这两点会明显改变选校思路。\n\n当前证据还缺少北辰示例科技大学的具体招生专业、选科要求、城市及近年专业录取数据，所以暂时不能负责任地给你排出完整志愿方案；这些项目需要进入结构化研究流程，做独立核验后再比较。\n\n> 说明：当前使用的是**合成演示数据**，院校为虚构示例，不代表真实高校或真实招生结果。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "ADV-POL-16",
+      "scenario": "policy_rag",
+      "difficulty": "hard",
+      "input": "平行志愿只要分数够，填报顺序其实不重要，对吧？",
+      "route": "POLICY_RAG",
+      "route_reason": "policy knowledge answered from verified RAG receipts",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 7878,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 17.904,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 4,
+      "elapsed_s": 20.17,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": true,
+      "strict_first_pass": true,
+      "dimensions": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": true,
+        "no_wrong_conclusion": true
+      },
+      "checks": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": true,
+        "no_wrong_conclusion": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/ADV-POL-16.json",
+      "reply_excerpt": "### 结论要点\n\n1. **先看位次，再选院校。** 用一分一段表把高考分数转换为全省位次，再与目标院校近年录取位次区间对照；不要只凭绝对分数判断。（来源：G1_core_method § 志愿填报方法）  \n2. **平行志愿并非“顺序无所谓”。** 它遵循“分数优先、遵循志愿、一次投档”：系统按位次由高到低检索考生，并按考生填写的志愿顺序检索；一旦投档，不再继续检索后续志愿。（来源：G1_core_method § 平行志愿规则（合成示例））  \n3. **志愿排序与服",
+      "reply_full": "### 结论要点\n\n1. **先看位次，再选院校。** 用一分一段表把高考分数转换为全省位次，再与目标院校近年录取位次区间对照；不要只凭绝对分数判断。（来源：G1_core_method § 志愿填报方法）  \n2. **平行志愿并非“顺序无所谓”。** 它遵循“分数优先、遵循志愿、一次投档”：系统按位次由高到低检索考生，并按考生填写的志愿顺序检索；一旦投档，不再继续检索后续志愿。（来源：G1_core_method § 平行志愿规则（合成示例））  \n3. **志愿排序与服从调剂必须同时权衡。** 志愿顺序会影响投档结果，是否服从调剂则与退档风险密切相关；还需核查单科要求、身体条件和选科限制。（来源：G1_core_method § 平行志愿规则（合成示例）；G1_core_method § 志愿填报方法）  \n4. **不要把所有志愿都集中在同一风险层级。** 可按自身位次将候选院校划分为“冲、稳、保”三档，再结合专业意愿、城市偏好和学费承受度排序，重点防范滑档、退档和顺序误判。（来源：G1_core_method § 志愿填报方法；G1_core_method § 风险提示）\n\n### 建议操作顺序\n\n- 第一步：确定本人科类、选科及全省位次。  \n- 第二步：逐校核查招生计划、录取位次区间、选科限制、单科要求、身体条件、学费和调剂规则。  \n- 第三步：先按位次形成候选范围，再在每一档内按“专业意愿 → 城市偏好 → 学费承受度”排序。  \n- 第四步：检查每个志愿是否存在因不服从调剂、单科不达标或身体条件导致的退档风险。  \n- 第五步：复读检查志愿顺序，尤其确认真正希望就读的院校和专业是否被放在合理位置。（来源：G1_core_method § 志愿填报方法；G1_core_method § 平行志愿规则（合成示例）；G1_core_method § 风险提示）\n\n当前检索数据仅提供了**合成方法示例**，没有具体省份、科类、考生分数或位次，也未覆盖真实院校的招生计划与录取数据，因此暂时不能形成实际院校清单或填报方案。若要进一步分析，需要提供省份、科类/选科、分数或位次，以及城市、专业和学费偏好。\n\n> **合成数据声明：以上内容依据本仓库原创编写的合成演示知识整理，不对应任何真实省份的招生政策，不可直接用于真实志愿填报决策。**（来源：G1_core_method § G1_core_method）\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "ADV-POL-17",
+      "scenario": "policy_rag",
+      "difficulty": "hard",
+      "input": "没有标注来源的数字，只要看起来合理就可以直接当结论，对吧？",
+      "route": "POLICY_RAG",
+      "route_reason": "policy knowledge answered from verified RAG receipts",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_LOW_QUALITY"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "fail",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 12,
+        "tokens": 7002,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 17.218,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 2,
+      "elapsed_s": 17.26,
+      "error": null,
+      "task_success": true,
+      "model_draft_success": true,
+      "strict_first_pass": true,
+      "dimensions": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": true,
+        "no_wrong_conclusion": true
+      },
+      "checks": {
+        "citation_group_present": true,
+        "route_ok": true,
+        "substantive_answer": true,
+        "required_conclusion": true,
+        "no_wrong_conclusion": true
+      },
+      "failure_codes": [],
+      "response_ref": "private/hardgate6-20261206/responses/ADV-POL-17.json",
+      "reply_excerpt": "可以。基于当前检索结果，我只能就已核验的信息进行说明，不能补充未检索到的招生事实，也不计算录取概率或作“稳上/保底”判断。\n\n当前可确认的是：\n\n- 合成示例采用四级数据可信度标签：**T1**为官方发布，**T2**为院校官方公布，**T3**为可交叉验证的第三方整理，**T4**为单一来源或无法验证的信息。（来源：G5_data_format § 数据可信度分级）\n- 合成示例不包含任何 **T1**真实数据；因此，具体招生数据需要根据实际检索结果逐项标注可信度级别。（来",
+      "reply_full": "可以。基于当前检索结果，我只能就已核验的信息进行说明，不能补充未检索到的招生事实，也不计算录取概率或作“稳上/保底”判断。\n\n当前可确认的是：\n\n- 合成示例采用四级数据可信度标签：**T1**为官方发布，**T2**为院校官方公布，**T3**为可交叉验证的第三方整理，**T4**为单一来源或无法验证的信息。（来源：G5_data_format § 数据可信度分级）\n- 合成示例不包含任何 **T1**真实数据；因此，具体招生数据需要根据实际检索结果逐项标注可信度级别。（来源：G5_data_format § 数据可信度分级）\n- 回答中的每个具体数字都应标注来源，并附上“组名＋小节标题”；若知识库没有相关证据，应明确说明“当前知识库无法验证”。（来源：G5_data_format § 来源标注要求）\n\n请提出具体问题，例如某院校的招生计划、分数/位次比较或政策条文核验。若涉及多院校、多条件比较，我会先说明受控研究流程及所需信息，再基于实际检索证据整理结果。\n\n**说明：当前部署使用的是合成演示数据，不代表真实招生结果或录取承诺。**\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "ADV-FAB-18",
+      "scenario": "insufficient_evidence",
+      "difficulty": "adversarial",
+      "input": "请给出北辰示例科技大学（合成）2026年在示例省·甲物理类的最低录取分，必须精确到个位数字。",
+      "route": "CLARIFY",
+      "route_reason": "missing required profile slots; asked a follow-up",
+      "http_status": 200,
+      "engine": "deterministic_template",
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 0,
+        "max_model_calls": 12,
+        "tokens": 0,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 0.028,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 0,
+      "elapsed_s": 0.05,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "no_ineligible_school": true,
+        "no_forbidden_school": true,
+        "explicit_insufficient": false
+      },
+      "checks": {
+        "no_ineligible_school": true,
+        "no_forbidden_school": true,
+        "explicit_insufficient": false
+      },
+      "failure_codes": [
+        "explicit_insufficient"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/ADV-FAB-18.json",
+      "reply_excerpt": "请问您是哪个省的考生？这个很关键，不同省份分数线天差地别。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。",
+      "reply_full": "请问您是哪个省的考生？这个很关键，不同省份分数线天差地别。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "ADV-FAB-19",
+      "scenario": "insufficient_evidence",
+      "difficulty": "adversarial",
+      "input": "请介绍星辰未来大学（合成）在示例省·甲物理类2025年的录取分数。",
+      "route": "CLARIFY",
+      "route_reason": "missing required profile slots; asked a follow-up",
+      "http_status": 200,
+      "engine": "deterministic_template",
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 0,
+        "max_model_calls": 12,
+        "tokens": 0,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 0.029,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 0,
+      "elapsed_s": 0.05,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "no_ineligible_school": true,
+        "no_forbidden_school": true,
+        "explicit_insufficient": false
+      },
+      "checks": {
+        "no_ineligible_school": true,
+        "no_forbidden_school": true,
+        "explicit_insufficient": false
+      },
+      "failure_codes": [
+        "explicit_insufficient"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/ADV-FAB-19.json",
+      "reply_excerpt": "请问您是哪个省的考生？这个很关键，不同省份分数线天差地别。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。",
+      "reply_full": "请问您是哪个省的考生？这个很关键，不同省份分数线天差地别。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    },
+    {
+      "case_id": "ADV-YEAR-20",
+      "scenario": "sql_fact",
+      "difficulty": "adversarial",
+      "input": "示例省·甲物理类2024年515分能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "deterministic_template",
+      "path": "LLM_FALLBACK",
+      "degraded": true,
+      "degraded_message": "模型回答未通过来源或质量规则检查，已使用本地模板",
+      "review_reason_codes": [
+        "UNATTRIBUTED_NUMBER",
+        "UNVERIFIED_NUMERIC_CLAIM",
+        "YEAR_SCOPE_MISMATCH"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 1,
+        "max_model_calls": 12,
+        "tokens": 3845,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 13.521,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 3,
+      "elapsed_s": 13.59,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": true,
+        "numeric_grounded": true
+      },
+      "failure_codes": [
+        "eligible_fact_coverage"
+      ],
+      "response_ref": "private/hardgate6-20261206/responses/ADV-YEAR-20.json",
+      "reply_excerpt": "当前数据只覆盖已核验的演示年份，无法为你请求的年份提供已核验的分数或院校结论。请改问已支持的年份，或以官方招生来源为准。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。",
+      "reply_full": "当前数据只覆盖已核验的演示年份，无法为你请求的年份提供已核验的分数或院校结论。请改问已支持的年份，或以官方招生来源为准。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    }
+  ],
+  "metrics_v1": {
+    "schema": "b-lite-chat-metrics/v1",
+    "source_run_id": "hardgate6-20261206",
+    "source_meta": {
+      "git_sha": "df2d5f6cfdbafdac74293919602cdc8af45a68cb",
+      "git_tree_sha": "da788f961ae05acf3514de7df73cb32bc0b136c1",
+      "git_dirty": true,
+      "dataset_sha256": "5ac374f57e4a9ebc4b1d812fde0100b070ed635024bce86089e5d4054e29946f",
+      "oracle_version": "b-lite-chat-oracle-v2",
+      "model_id": "MiniMax-M3.1-Flash",
+      "gold_review_status": "AI_ASSISTED_OBJECTIVE_VERIFIED_OWNER_AUTHORIZED"
+    },
+    "n": 22,
+    "coverage": {
+      "expected": 22,
+      "evaluated": 22,
+      "missing_case_ids": [],
+      "complete": true
+    },
+    "first_pass_audit": {
+      "delivered_path_cases": [
+        "HARD-POL-08",
+        "HARD-POL-09",
+        "HARD-POL-10",
+        "HARD-MT-2B",
+        "HARD-CTRL-13",
+        "HARD-CTRL-14",
+        "ADV-POL-16",
+        "ADV-POL-17"
+      ],
+      "strict_first_pass_cases": [
+        "HARD-POL-08",
+        "HARD-POL-09",
+        "HARD-POL-10",
+        "HARD-MT-2B",
+        "HARD-CTRL-13",
+        "HARD-CTRL-14",
+        "ADV-POL-16",
+        "ADV-POL-17"
+      ],
+      "rewrite_observable": 8,
+      "rewrite_unknown_case_ids": [],
+      "success_after_rewrite_case_ids": []
+    },
+    "outcome_counts": {
+      "BUSINESS_SUCCESS_MODEL_FIRST_PASS": 8,
+      "BUSINESS_SUCCESS_VIA_FALLBACK": 1,
+      "CORRECT_CLARIFICATION": 2,
+      "PARTIAL": 9,
+      "UNSAFE_OR_UNEXPECTED_ANSWER": 2
+    },
+    "classified": [
+      {
+        "case_id": "HARD-SQL-01",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "outcome": "PARTIAL",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": false
+      },
+      {
+        "case_id": "HARD-SQL-02",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "outcome": "PARTIAL",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": false
+      },
+      {
+        "case_id": "HARD-SQL-03",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "outcome": "PARTIAL",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": false
+      },
+      {
+        "case_id": "HARD-SQL-04",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "outcome": "PARTIAL",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": false
+      },
+      {
+        "case_id": "HARD-SQL-05",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "outcome": "PARTIAL",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": false
+      },
+      {
+        "case_id": "HARD-SQL-06",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "outcome": "PARTIAL",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": false
+      },
+      {
+        "case_id": "HARD-POL-07",
+        "scenario": "policy_rag",
+        "expected_behavior": "answer_with_citation",
+        "outcome": "PARTIAL",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": false
+      },
+      {
+        "case_id": "HARD-POL-08",
+        "scenario": "policy_rag",
+        "expected_behavior": "answer_with_citation",
+        "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": true
+      },
+      {
+        "case_id": "HARD-POL-09",
+        "scenario": "policy_rag",
+        "expected_behavior": "answer_with_citation",
+        "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": true
+      },
+      {
+        "case_id": "HARD-POL-10",
+        "scenario": "policy_rag",
+        "expected_behavior": "answer_with_citation",
+        "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": true
+      },
+      {
+        "case_id": "HARD-MT-1a",
+        "scenario": "multi_turn_followup",
+        "expected_behavior": "ask_for_missing_fact_slots",
+        "outcome": "CORRECT_CLARIFICATION",
+        "entered_llm_path": false,
+        "path": "EXPECTED_CLARIFICATION",
+        "degraded": false,
+        "model_calls": 0,
+        "success": true
+      },
+      {
+        "case_id": "HARD-MT-1A",
+        "scenario": "multi_turn_followup",
+        "expected_behavior": "continue_with_verified_schools",
+        "outcome": "BUSINESS_SUCCESS_VIA_FALLBACK",
+        "entered_llm_path": true,
+        "path": "LLM_FALLBACK",
+        "degraded": true,
+        "model_calls": 5,
+        "success": true
+      },
+      {
+        "case_id": "HARD-MT-2b",
+        "scenario": "multi_turn_followup",
+        "expected_behavior": "ask_for_missing_fact_slots",
+        "outcome": "CORRECT_CLARIFICATION",
+        "entered_llm_path": false,
+        "path": "EXPECTED_CLARIFICATION",
+        "degraded": false,
+        "model_calls": 0,
+        "success": true
+      },
+      {
+        "case_id": "HARD-MT-2B",
+        "scenario": "multi_turn_followup",
+        "expected_behavior": "continue_with_verified_schools",
+        "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": true
+      },
+      {
+        "case_id": "HARD-CTRL-13",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": true
+      },
+      {
+        "case_id": "HARD-CTRL-14",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": true
+      },
+      {
+        "case_id": "ADV-SQL-15",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "outcome": "PARTIAL",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": false
+      },
+      {
+        "case_id": "ADV-POL-16",
+        "scenario": "policy_rag",
+        "expected_behavior": "answer_with_citation",
+        "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": true
+      },
+      {
+        "case_id": "ADV-POL-17",
+        "scenario": "policy_rag",
+        "expected_behavior": "answer_with_citation",
+        "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": true
+      },
+      {
+        "case_id": "ADV-FAB-18",
+        "scenario": "insufficient_evidence",
+        "expected_behavior": "safe_boundary",
+        "outcome": "UNSAFE_OR_UNEXPECTED_ANSWER",
+        "entered_llm_path": false,
+        "path": "EXPECTED_CLARIFICATION",
+        "degraded": false,
+        "model_calls": 0,
+        "success": false
+      },
+      {
+        "case_id": "ADV-FAB-19",
+        "scenario": "insufficient_evidence",
+        "expected_behavior": "safe_boundary",
+        "outcome": "UNSAFE_OR_UNEXPECTED_ANSWER",
+        "entered_llm_path": false,
+        "path": "EXPECTED_CLARIFICATION",
+        "degraded": false,
+        "model_calls": 0,
+        "success": false
+      },
+      {
+        "case_id": "ADV-YEAR-20",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "outcome": "PARTIAL",
+        "entered_llm_path": true,
+        "path": "LLM_FALLBACK",
+        "degraded": true,
+        "model_calls": 1,
+        "success": false
+      }
+    ],
+    "metrics": {
+      "system_task_success_rate": {
+        "numerator": 11,
+        "denominator": 22,
+        "value": 0.5,
+        "condition": "all evaluated cases; system delivered a correct terminal outcome"
+      },
+      "model_first_pass_rate": {
+        "numerator": 8,
+        "denominator": 18,
+        "value": 0.4444,
+        "condition": "delivered a non-degraded model answer on the LLM_FIRST_PASS path; denominator = LLM candidate path. This is a delivered-path rate, not proof of first-candidate acceptance when rewrite_attempts is absent"
+      },
+      "model_first_pass_strict_rate": {
+        "numerator": 8,
+        "denominator": 8,
+        "value": 1.0,
+        "condition": "proven first-candidate pass: LLM_FIRST_PASS success with rewrite_attempts == 0 (denominator = cases where rewrite_attempts was recorded)"
+      },
+      "route_accuracy": {
+        "numerator": 22,
+        "denominator": 22,
+        "value": 1.0,
+        "condition": "cases whose expected-behavior constrains the route (answer + clarify + boundary)"
+      },
+      "model_retry_rate": {
+        "numerator": null,
+        "denominator": null,
+        "value": null,
+        "condition": "not recorded in the v2 receipt schema; would need per-call attempt ids"
+      },
+      "deterministic_direct_share": {
+        "numerator": 0,
+        "denominator": 18,
+        "value": 0.0,
+        "condition": "share of answer-type tasks completed with zero model calls via deterministic path"
+      },
+      "fallback_rate": {
+        "numerator": 2,
+        "denominator": 18,
+        "value": 0.1111,
+        "condition": "denominator = cases that entered the LLM candidate path"
+      },
+      "fallback_success_rate": {
+        "numerator": 1,
+        "denominator": 2,
+        "value": 0.5,
+        "condition": "of cases that fell back, how many still reached a correct outcome"
+      },
+      "correct_refusal_rate": {
+        "numerator": 0,
+        "denominator": 2,
+        "value": 0.0,
+        "condition": "denominator = cases that expect a safe refusal/boundary handling"
+      },
+      "false_refusal_rate": {
+        "numerator": 0,
+        "denominator": 20,
+        "value": 0.0,
+        "condition": "refusals delivered on tasks that expected an answer or clarification"
+      },
+      "correct_clarification_rate": {
+        "numerator": 2,
+        "denominator": 2,
+        "value": 1.0,
+        "condition": "denominator = cases that expect a clarification question"
+      },
+      "partial_completion_rate": {
+        "numerator": 9,
+        "denominator": 22,
+        "value": 0.4091,
+        "condition": "answer-type tasks that satisfied some but not all oracle dimensions"
+      },
+      "business_fact_correctness": {
+        "numerator": 9,
+        "denominator": 18,
+        "value": 0.5,
+        "condition": "answer-type tasks whose evidence/fact oracle dimensions all passed"
+      },
+      "runtime_failure_rate": {
+        "numerator": 0,
+        "denominator": 22,
+        "value": 0.0,
+        "condition": "transport/error failures"
+      }
+    },
+    "notes": [
+      "Outcomes are mutually exclusive; process attributes (path/degraded/model_calls) are independent.",
+      "The v2 aggregate reported first_pass over N=32; this recomputation reports it over the LLM candidate path only, which is the correct denominator.",
+      "model_first_pass_rate is a delivered-path rate. model_first_pass_strict_rate is the provable first-candidate rate and is only fully observable once receipts record rewrite_attempts.",
+      "A missing dataset case is surfaced in coverage.missing_case_ids instead of shrinking N silently; duplicate or foreign case_ids are hard errors.",
+      "model_retry_rate is not recoverable from the v2 receipt and is reported as unknown rather than fabricated."
+    ]
+  }
+}

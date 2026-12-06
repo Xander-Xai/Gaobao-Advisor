@@ -65,6 +65,122 @@ def _git_dirty() -> bool:
         return True
 
 
+def _read_log_events(path: Path) -> list[dict]:
+    """Read the metadata-only LLM request log; ignore malformed lines."""
+    if not path.exists():
+        return []
+    events = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return events
+
+
+def _journal_windows(journal_path: str) -> dict[str, tuple[float, float]]:
+    """Map run_id -> (created, updated) unix timestamps from the research journal."""
+    windows: dict[str, tuple[float, float]] = {}
+    if journal_path and Path(journal_path).exists():
+        conn = sqlite3.connect(journal_path)
+        try:
+            for rid, created, updated in conn.execute("SELECT id, created, updated FROM authorized_research_runs"):
+                windows[rid] = (float(created), float(updated))
+        finally:
+            conn.close()
+    return windows
+
+
+def _overlapping_run_pairs(windows: dict[str, tuple[float, float]]) -> list[list[str]]:
+    """Return sorted run-id pairs whose [created, updated] windows overlap."""
+    items = sorted(windows.items(), key=lambda kv: (kv[1][0], kv[1][1], kv[0]))
+    overlaps: list[list[str]] = []
+    for index, (rid, (lo, hi)) in enumerate(items):
+        for rid2, (lo2, hi2) in items[index + 1 :]:
+            if lo2 <= hi and lo <= hi2:
+                overlaps.append(sorted([rid, rid2]))
+    return overlaps
+
+
+def _attribute_model_calls(
+    tasks: list[dict],
+    events: list[dict],
+    windows: dict[str, tuple[float, float]],
+    *,
+    stats: dict | None = None,
+) -> int:
+    """Attach per-task logical model-call counts via the run's journal window.
+
+    A logical model call is exactly one ``end`` or ``error`` row written by the
+    LLM request-log callback (streaming is aggregated by LangChain, so one row
+    per invocation).
+
+    The eval executes tasks serially, but a timed-out client can leave a worker
+    run open while the next task starts, so windows can overlap. An event is
+    therefore assigned to exactly one task (the most recently created matching
+    window), never double counted. Overlap pairs and ambiguous events are
+    surfaced through ``stats`` rather than silently inflating per-task counts.
+    """
+    call_events = [(index, ev) for index, ev in enumerate(events) if ev.get("event") in ("end", "error")]
+    overlap_pairs = _overlapping_run_pairs(windows)
+    counts: dict[str | None, int] = {task.get("run_id"): 0 for task in tasks}
+    assigned = 0
+    ambiguous = 0
+    for _index, event in call_events:
+        at = float(event.get("at", 0))
+        matches = [
+            task for task in tasks if (window := windows.get(task.get("run_id"))) and window[0] <= at <= window[1] + 1.0
+        ]
+        if not matches:
+            continue
+        chosen = matches[0]
+        if len(matches) > 1:
+            ambiguous += 1
+            chosen = max(matches, key=lambda task: windows[task.get("run_id")][0])
+        counts[chosen.get("run_id")] = counts.get(chosen.get("run_id"), 0) + 1
+        assigned += 1
+    for task in tasks:
+        task["model_calls"] = counts.get(task.get("run_id"), 0)
+    if stats is not None:
+        stats.update(
+            {
+                "model_calls_ambiguous_events": ambiguous,
+                "model_calls_window_overlaps": overlap_pairs,
+                "model_calls_serial_only": True,
+            }
+        )
+    return assigned
+
+
+def _unified_call_summary(tasks: list[dict], events: list[dict], journal_path: str) -> dict:
+    """Produce a self-describing, auditable model-call summary.
+
+    ``model_calls`` is the total number of ``end``/``error`` rows in *this run's*
+    request log (configure() deletes the log first, so it cannot include a prior
+    run). ``model_calls_attributed`` is the subset that falls inside a task's
+    journal window; any gap is surfaced instead of being silently folded in.
+    Each event is attributed to exactly one task, so overlapping windows cannot
+    inflate the per-task sum; the overlap pairs are surfaced explicitly.
+    """
+    run_total = sum(1 for ev in events if ev.get("event") in ("end", "error"))
+    stats: dict = {}
+    attributed = _attribute_model_calls(tasks, events, _journal_windows(journal_path), stats=stats)
+    return {
+        "model_calls": run_total,
+        "model_calls_attributed": attributed,
+        "model_calls_unattributed": run_total - attributed,
+        "model_calls_method": (
+            "unified LLM request-log boundary: one end/error row per logical call; "
+            "each row is attributed once by research journal created/updated window; "
+            "serial execution only, overlapping windows are surfaced not double-counted"
+        ),
+        **stats,
+    }
+
+
 def _load_key() -> str:
     key = os.getenv("MINIMAX_API_KEY", "").strip()
     if key:
@@ -226,6 +342,11 @@ def configure(work_dir: Path, image_id: str) -> None:
     for stale in (journal, work_dir / "research.sqlite.worker.lock", work_dir / "llm-requests.jsonl"):
         if stale.exists():
             stale.unlink()
+    # A reused request log would let one run count another run's calls (this is
+    # exactly how a historical "249" was produced from 90+82+77 cumulative
+    # lines). Assert the log is genuinely fresh before the run starts.
+    if (work_dir / "llm-requests.jsonl").exists():
+        raise SystemExit("LLM request log was not reset; refusing to count cross-run calls")
     os.environ.update(
         {
             "DATABASE_URL": f"sqlite:///{work_dir / 'synthetic.sqlite'}",
@@ -404,6 +525,7 @@ def main() -> int:
     parser.add_argument("--out", default="artifacts/research_eval_20261206")
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--reclassify", default=None, help="reuse a raw receipt; enrich failure from journal")
+    parser.add_argument("--scopes", default=None, help="load task scopes from a JSON file instead of build_scopes()")
     args = parser.parse_args()
 
     if args.reclassify:
@@ -411,33 +533,15 @@ def main() -> int:
         data = json.loads(src.read_text(encoding="utf-8"))
         tasks = data.get("tasks") or []
         journal_path = os.getenv("ADMISSIONS_RESEARCH_JOURNAL", "")
-        windows: dict[str, tuple[float, float]] = {}
-        if journal_path and Path(journal_path).exists():
-            conn = sqlite3.connect(journal_path)
-            try:
-                for rid, created, updated in conn.execute("SELECT id, created, updated FROM authorized_research_runs"):
-                    windows[rid] = (float(created), float(updated))
-            finally:
-                conn.close()
+        windows = _journal_windows(journal_path)
         log_path = Path(args.work_dir) / "llm-requests.jsonl"
-        log_events = []
-        if log_path.exists():
-            for line in log_path.read_text().splitlines():
-                try:
-                    log_events.append(json.loads(line))
-                except json.JSONDecodeError:
-                    continue
+        log_events = _read_log_events(log_path)
         for task in tasks:
             if not task.get("failure"):
                 task["failure"] = journal_failure(task.get("run_id"))
-            window = windows.get(task.get("run_id"))
-            if window:
-                lo, hi = window
-                task["model_calls"] = sum(
-                    1
-                    for ev in log_events
-                    if ev.get("event") in ("end", "error") and lo <= float(ev.get("at", 0)) <= hi + 1.0
-                )
+        attributed = _attribute_model_calls(tasks, log_events, windows)
+        log_total = sum(1 for ev in log_events if ev.get("event") in ("end", "error"))
+        overlap_pairs = _overlapping_run_pairs(windows)
 
         def _c(pred) -> int:
             return sum(1 for r in tasks if pred(r))
@@ -464,7 +568,22 @@ def main() -> int:
                 "transport_failure": _c(lambda r: r.get("status") in ("TRANSPORT_ERROR", "TIMEOUT", "CHAT_NO_DONE")),
                 "create_rejected": _c(lambda r: r.get("status") == "CREATE_REJECTED"),
                 "sandbox_executed": _c(lambda r: (r.get("analysis_groups") or 0) > 0),
-                "model_calls": sum(int(r.get("model_calls") or 0) for r in tasks),
+                # model_calls is the per-task attributed sum. When the retained
+                # log was shared across runs it is larger than the attributed
+                # subset; that gap is reported, not hidden. Reproducibility is
+                # only claimed if no unattributed lines remain.
+                "model_calls": attributed,
+                "model_calls_log_total": log_total,
+                "model_calls_attributed": attributed,
+                "model_calls_unattributed": max(0, log_total - attributed),
+                "model_calls_reproducible": log_total == attributed and log_total > 0,
+                "model_calls_window_overlaps": overlap_pairs,
+                "model_calls_serial_only": True,
+                "model_calls_method": (
+                    "each end/error row on the retained LLM request log is attributed to exactly one "
+                    "research journal created/updated window (serial execution; overlaps surfaced, "
+                    "not double-counted); model_calls_log_total is the whole retained log"
+                ),
                 "raw_artifact": str(src),
                 "reclassified_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
@@ -495,7 +614,10 @@ def main() -> int:
     readiness = research_execution_readiness()
     if not readiness.enabled:
         raise SystemExit(f"research not ready: {readiness.reasons}")
-    tasks = build_scopes()
+    if args.scopes:
+        tasks = json.loads(Path(args.scopes).read_text(encoding="utf-8"))
+    else:
+        tasks = build_scopes()
     if args.limit:
         tasks = tasks[: args.limit]
 
@@ -539,8 +661,11 @@ def main() -> int:
         tin += usage.get("input_tokens") or 0
         tout += usage.get("output_tokens") or 0
     log = work_dir / "llm-requests.jsonl"
-    if log.exists():
-        calls = len([ln for ln in log.read_text().splitlines() if ln.strip()])
+    events = _read_log_events(log)
+    call_summary = _unified_call_summary(
+        results, events, os.environ.get("ADMISSIONS_RESEARCH_JOURNAL", str(work_dir / "research.sqlite"))
+    )
+    calls = call_summary["model_calls"]
 
     summary = {
         "schema": "synthetic-research-eval/v1",
@@ -562,6 +687,9 @@ def main() -> int:
         "create_rejected": rejected,
         "sandbox_executed": sandbox_runs,
         "model_calls": calls,
+        "model_calls_attributed": call_summary["model_calls_attributed"],
+        "model_calls_unattributed": call_summary["model_calls_unattributed"],
+        "model_calls_method": call_summary["model_calls_method"],
         "input_tokens": tin,
         "output_tokens": tout,
         "wall_seconds": round(time.time() - started, 1),
@@ -569,6 +697,8 @@ def main() -> int:
         "limitations": [
             "Synthetic EVAL_SYNTHETIC_ONLY fixture; not real admissions data.",
             "Provider usage is read from the run aggregate / request log; not a provider invoice.",
+            "model_calls is the per-run request-log total (one end/error row per logical call); "
+            "per-task attribution uses the research journal window and any gap is reported, not hidden.",
             "Production admission quality, real quota and data authorization remain out of scope.",
         ],
     }

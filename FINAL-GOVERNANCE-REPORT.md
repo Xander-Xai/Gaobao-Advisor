@@ -1,5 +1,14 @@
 # FINAL GOVERNANCE REPORT — B-Lite + Java
 
+> **HISTORICAL PRE-MERGE SNAPSHOT (superseded).** This report was written
+> before the v3.3.0 merge/tag. Its "do not tag before human merge" status and
+> its Java/test counts (48/85) are pre-merge and **not current**. The current
+> authoritative ledgers are [`docs/evaluation/final-acceptance-20261206.md`](docs/evaluation/final-acceptance-20261206.md),
+> [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) and
+> [`docs/evaluation/INDEX.md`](docs/evaluation/INDEX.md). Numbers in this file
+> are preserved as history and must not be cited as current.
+
+
 Task code: `GAOBAO_FINAL_GOVERNANCE_B_LITE_JAVA`
 Date: 2026-12-06 (WSL2 / opencode)
 

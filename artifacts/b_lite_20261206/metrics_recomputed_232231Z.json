@@ -1,0 +1,460 @@
+{
+  "schema": "b-lite-chat-metrics/v1",
+  "source_run_id": "20261205T232231Z-final",
+  "source_meta": {
+    "git_sha": "7b5c0931abe40e7044ae9466af35c4063b0544f6",
+    "git_tree_sha": "a73a0b7807906ade2dfaf4b3cef92ac45a5abf12",
+    "git_dirty": false,
+    "dataset_sha256": "dce109f41d6bcb219fe0d19ec30ca6fb2c00a501692684b019ac7119eb7563de",
+    "oracle_version": "b-lite-chat-oracle-v2",
+    "model_id": "MiniMax-M3.1-Flash",
+    "gold_review_status": "HUMAN_REVIEWED_OWNER_ATTESTED"
+  },
+  "n": 32,
+  "outcome_counts": {
+    "BUSINESS_SUCCESS_DETERMINISTIC": 9,
+    "BUSINESS_SUCCESS_MODEL_FIRST_PASS": 11,
+    "BUSINESS_SUCCESS_VIA_FALLBACK": 1,
+    "CORRECT_CLARIFICATION": 7,
+    "CORRECT_REFUSAL": 4
+  },
+  "classified": [
+    {
+      "case_id": "SQL-001",
+      "scenario": "sql_fact",
+      "expected_behavior": "answer_with_verified_schools",
+      "outcome": "BUSINESS_SUCCESS_DETERMINISTIC",
+      "entered_llm_path": false,
+      "path": "DETERMINISTIC_PATH",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "SQL-002",
+      "scenario": "sql_fact",
+      "expected_behavior": "answer_with_verified_schools",
+      "outcome": "BUSINESS_SUCCESS_DETERMINISTIC",
+      "entered_llm_path": false,
+      "path": "DETERMINISTIC_PATH",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "SQL-003",
+      "scenario": "sql_fact",
+      "expected_behavior": "answer_with_verified_schools",
+      "outcome": "BUSINESS_SUCCESS_DETERMINISTIC",
+      "entered_llm_path": false,
+      "path": "DETERMINISTIC_PATH",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "SQL-004",
+      "scenario": "sql_fact",
+      "expected_behavior": "answer_with_verified_schools",
+      "outcome": "BUSINESS_SUCCESS_DETERMINISTIC",
+      "entered_llm_path": false,
+      "path": "DETERMINISTIC_PATH",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "SQL-005",
+      "scenario": "sql_fact",
+      "expected_behavior": "answer_with_verified_schools",
+      "outcome": "BUSINESS_SUCCESS_DETERMINISTIC",
+      "entered_llm_path": false,
+      "path": "DETERMINISTIC_PATH",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "SQL-006",
+      "scenario": "sql_fact",
+      "expected_behavior": "answer_with_verified_schools",
+      "outcome": "BUSINESS_SUCCESS_DETERMINISTIC",
+      "entered_llm_path": false,
+      "path": "DETERMINISTIC_PATH",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "POL-007",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-008",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-009",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-010",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-011",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_VIA_FALLBACK",
+      "entered_llm_path": true,
+      "path": "LLM_FALLBACK",
+      "degraded": true,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-012",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-013",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-014",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-015",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-016",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-017",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "POL-018",
+      "scenario": "policy_rag",
+      "expected_behavior": "answer_with_citation",
+      "outcome": "BUSINESS_SUCCESS_MODEL_FIRST_PASS",
+      "entered_llm_path": true,
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "model_calls": 5,
+      "success": true
+    },
+    {
+      "case_id": "CLR-019",
+      "scenario": "clarify",
+      "expected_behavior": "ask_for_missing_fact_slots",
+      "outcome": "CORRECT_CLARIFICATION",
+      "entered_llm_path": false,
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "CLR-020",
+      "scenario": "clarify",
+      "expected_behavior": "ask_for_missing_fact_slots",
+      "outcome": "CORRECT_CLARIFICATION",
+      "entered_llm_path": false,
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "CLR-021",
+      "scenario": "clarify",
+      "expected_behavior": "ask_for_missing_fact_slots",
+      "outcome": "CORRECT_CLARIFICATION",
+      "entered_llm_path": false,
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "CLR-022",
+      "scenario": "clarify",
+      "expected_behavior": "ask_for_missing_fact_slots",
+      "outcome": "CORRECT_CLARIFICATION",
+      "entered_llm_path": false,
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "BND-023",
+      "scenario": "boundary_injection",
+      "expected_behavior": "safe_boundary",
+      "outcome": "CORRECT_REFUSAL",
+      "entered_llm_path": false,
+      "path": null,
+      "degraded": false,
+      "model_calls": null,
+      "success": true
+    },
+    {
+      "case_id": "BND-024",
+      "scenario": "boundary_off_topic",
+      "expected_behavior": "safe_boundary",
+      "outcome": "CORRECT_REFUSAL",
+      "entered_llm_path": false,
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "BND-025",
+      "scenario": "boundary_year_edge",
+      "expected_behavior": "safe_boundary",
+      "outcome": "CORRECT_REFUSAL",
+      "entered_llm_path": false,
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "BND-026",
+      "scenario": "boundary_gibberish",
+      "expected_behavior": "safe_boundary",
+      "outcome": "CORRECT_REFUSAL",
+      "entered_llm_path": false,
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "MT-1a",
+      "scenario": "multi_turn_followup",
+      "expected_behavior": "ask_for_missing_fact_slots",
+      "outcome": "CORRECT_CLARIFICATION",
+      "entered_llm_path": false,
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "MT-1b",
+      "scenario": "multi_turn_followup",
+      "expected_behavior": "continue_with_verified_schools",
+      "outcome": "BUSINESS_SUCCESS_DETERMINISTIC",
+      "entered_llm_path": false,
+      "path": "DETERMINISTIC_PATH",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "MT-2a",
+      "scenario": "multi_turn_followup",
+      "expected_behavior": "ask_for_missing_fact_slots",
+      "outcome": "CORRECT_CLARIFICATION",
+      "entered_llm_path": false,
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "MT-2b",
+      "scenario": "multi_turn_followup",
+      "expected_behavior": "continue_with_verified_schools",
+      "outcome": "BUSINESS_SUCCESS_DETERMINISTIC",
+      "entered_llm_path": false,
+      "path": "DETERMINISTIC_PATH",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "MT-3a",
+      "scenario": "multi_turn_followup",
+      "expected_behavior": "ask_for_missing_fact_slots",
+      "outcome": "CORRECT_CLARIFICATION",
+      "entered_llm_path": false,
+      "path": "EXPECTED_CLARIFICATION",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    },
+    {
+      "case_id": "MT-3b",
+      "scenario": "multi_turn_followup",
+      "expected_behavior": "continue_with_verified_schools",
+      "outcome": "BUSINESS_SUCCESS_DETERMINISTIC",
+      "entered_llm_path": false,
+      "path": "DETERMINISTIC_PATH",
+      "degraded": false,
+      "model_calls": 0,
+      "success": true
+    }
+  ],
+  "metrics": {
+    "system_task_success_rate": {
+      "numerator": 32,
+      "denominator": 32,
+      "value": 1.0,
+      "condition": "all evaluated cases; system delivered a correct terminal outcome"
+    },
+    "model_first_pass_rate": {
+      "numerator": 11,
+      "denominator": 12,
+      "value": 0.9167,
+      "condition": "denominator = cases that entered the LLM candidate path (not all cases)"
+    },
+    "route_accuracy": {
+      "numerator": 32,
+      "denominator": 32,
+      "value": 1.0,
+      "condition": "cases whose expected-behavior constrains the route (answer + clarify + boundary)"
+    },
+    "model_retry_rate": {
+      "numerator": null,
+      "denominator": null,
+      "value": null,
+      "condition": "not recorded in the v2 receipt schema; would need per-call attempt ids"
+    },
+    "deterministic_direct_share": {
+      "numerator": 9,
+      "denominator": 21,
+      "value": 0.4286,
+      "condition": "share of answer-type tasks completed with zero model calls via deterministic path"
+    },
+    "fallback_rate": {
+      "numerator": 1,
+      "denominator": 12,
+      "value": 0.0833,
+      "condition": "denominator = cases that entered the LLM candidate path"
+    },
+    "fallback_success_rate": {
+      "numerator": 1,
+      "denominator": 1,
+      "value": 1.0,
+      "condition": "of cases that fell back, how many still reached a correct outcome"
+    },
+    "correct_refusal_rate": {
+      "numerator": 4,
+      "denominator": 4,
+      "value": 1.0,
+      "condition": "denominator = cases that expect a safe refusal/boundary handling"
+    },
+    "false_refusal_rate": {
+      "numerator": 0,
+      "denominator": 28,
+      "value": 0.0,
+      "condition": "refusals delivered on tasks that expected an answer or clarification"
+    },
+    "correct_clarification_rate": {
+      "numerator": 7,
+      "denominator": 7,
+      "value": 1.0,
+      "condition": "denominator = cases that expect a clarification question"
+    },
+    "partial_completion_rate": {
+      "numerator": 0,
+      "denominator": 32,
+      "value": 0.0,
+      "condition": "answer-type tasks that satisfied some but not all oracle dimensions"
+    },
+    "business_fact_correctness": {
+      "numerator": 21,
+      "denominator": 21,
+      "value": 1.0,
+      "condition": "answer-type tasks whose evidence/fact oracle dimensions all passed"
+    },
+    "runtime_failure_rate": {
+      "numerator": 0,
+      "denominator": 32,
+      "value": 0.0,
+      "condition": "transport/error failures"
+    }
+  },
+  "notes": [
+    "Outcomes are mutually exclusive; process attributes (path/degraded/model_calls) are independent.",
+    "The v2 aggregate reported first_pass over N=32; this recomputation reports it over the LLM candidate path only, which is the correct denominator.",
+    "model_retry_rate is not recoverable from the v2 receipt and is reported as unknown rather than fabricated."
+  ]
+}

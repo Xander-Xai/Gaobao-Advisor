@@ -192,8 +192,8 @@ change.
 
 ## Verification
 
-* Unit: `mvn -q -pl catalog -am test` (48 tests, no database).
+* Unit: `mvn -q -pl catalog -am test` (69 catalog + 8 gateway = 77 unit tests, no database).
 * MySQL 8.4 integration:
   `docker run --rm --network host ... mvn -q -pl catalog -Dtest=AdmissionImportMySqlIT test`
-  (15 tests covering the required legal/invalid/idempotency/auth/concurrency/
+  (16 tests covering the required legal/invalid/idempotency/auth/concurrency/
   rollback/visibility/audit/restart cases).
