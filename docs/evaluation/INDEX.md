@@ -16,7 +16,10 @@ number — recompute from it, or supersede it.
   row per logical model call in a **fresh per-run** request log
   (`artifacts/remediation_20261206/research_call_count_*.json`).
 
-## Current (v3.3.0 baseline + 2026-12-06 remediation)
+## Current (2026-12-07 final calibration)
+
+Final hard/dynamic runs are on clean SHA `d0528b8` (`git_dirty=false`). The
+2026-12-06 hard/dynamic rows are retained in the historical table below.
 
 | Area | Receipt | Status | Notes |
 |---|---|---|---|
@@ -27,18 +30,27 @@ number — recompute from it, or supersede it.
 | Research paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T010559Z.json` | CURRENT (with `git_dirty=true`) | contract 12/12 both; fact hash 11/11. |
 | Research call-count smoke | `artifacts/remediation_20261206/research_call_count_smoke_rs4.json` | CURRENT | 1 task, 7 calls, 7 attributed, 0 unattributed. |
 | Research transient-fail | `artifacts/remediation_20261206/research_call_count_transient_fail_rs3.json` | CURRENT | 1 task, 8 calls incl. 1 `error` row (not hidden). |
-| Evidence-gate probes | `artifacts/remediation_20261206/evidence_gate_probes.json` | CURRENT | 15 offline probes; 0 false-kill / 0 false-accept. Offline only — not the business experiment. |
-| Hard chat set (22) | `artifacts/b_lite_20261206/chat_eval_hardgate-final-0f335f8.json` | CURRENT (separate dataset) | N=22 `chat_hard_cases_20261206.json` sha `5ac374f5…`; AI-assisted objective Gold (`independence=false`). success 12/22, first-pass 10/18, 82 calls, 357.1s, 0 errors, `git_dirty=false`. Distinct from the 32-case baseline. |
-| Evidence Gate A/B/C | `artifacts/b_lite_20261206/evidence_gate_abc_20261206T145946Z.json` | CURRENT | same real candidates: A 1/17 wrong leak → B/C 0/17; wrong-pass 0/1; false-kill 0/16; rescue 1/1; C 17/17. Repeats: `hardgate4`, `hardgate5`, `hardgate6`. Pre-fix negative: `evidence_gate_abc_…114529Z` (wrong-pass 1.0, retained). |
-| Dynamic research (6) | `artifacts/research_eval_20261206/research_eval_20261206T150333Z.json` | CURRENT | 3 complete / 1 partial / 1 refusal / 1 failed (`DYN-05`); 30 calls, 30 attributed, 0 unattributed; 4 sandbox; `git_dirty=false`. Repeat: `…122931Z` (3/2/1, 35/35). Scopes `benchmarks/research_dynamic_scopes_20261206.json`. |
-| Dynamic paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json` | CURRENT | contract A 6/6 vs B 5/6; fact 4/4; A 0 calls/0.016s vs B 30 calls/135,549 tokens/29.4s. **No accuracy/contract advantage and observed instability** for dynamic Agent on this scope. |
+| Evidence-gate probes | `artifacts/remediation_20261207/evidence_gate_probes.json` | CURRENT | **29 offline probes** (5 numeric, 3 4-gram, 7 hard-flag, 6 structured-association, 8 policy-conclusion); 0 false-kill / 0 false-accept. |
+| Hard chat set, default product config | `artifacts/remediation_20261207/chat_eval_hard-default-clean2-20261207.json` | CURRENT | N=22 sha `5ac374f5…`; **22/22**, 12 det, 6 LLM, 6/6 first-pass, 0 degraded, 30 calls, 93.9s, 0 errors, clean SHA. |
+| Hard chat set, model path | `artifacts/remediation_20261207/chat_eval_hard-model-clean-20261207.json` | CURRENT | `DETERMINISTIC_FIRST=0`: **22/22**, 16/18 first-pass, 2 degraded, 90 calls, 298.9s, 0 errors, clean SHA. Earlier repeats 21/22 (13/18, 15/18) retained. |
+| Evidence Gate A/B/C, clean | `artifacts/remediation_20261207/evidence_gate_abc_20261206T185029Z.json` | CURRENT | same real candidates: 18/18 correct in A/B/C, 0 leak, 0 false-kill, 0 gate reject. |
+| Evidence Gate A/B/C, adversarial catch | `artifacts/remediation_20261207/evidence_gate_abc_20261206T172006Z.json` | CURRENT (pre-final `git_dirty=true`) | A 16/18, 1 wrong-conclusion leak (`ADV-POL-16`) → B/C 0/18; wrong-pass 0/1; false-kill 0/16; rescue 1/1; C 17/18. |
+| Dynamic research (6) | `artifacts/remediation_20261207/research_eval_20261206T185307Z.json` | CURRENT | **6/6**: 3 complete / 2 `partial_missing_year` / 1 expected refusal; 0 failed, 0 transport; 36 calls, 36 attributed, 0 unattributed; 5 sandbox; 164,052/7,097 tokens; 141.8s; clean SHA. DYN-05 succeeded after the transport-retry fix. |
+| Dynamic paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json` + clean dynamic above | CURRENT | fixed workflow 6/6 @0 calls/0.0159s; Deep Agents 6/6 @36 calls/141.8s. **No accuracy/contract advantage; cost/latency materially higher.** |
 | Java unit | `mvn test` (catalog 69 + gateway 8) | CURRENT | 77 unit; no DB. |
 | Java MySQL IT | `AdmissionImportMySqlIT` | CURRENT | 16 IT; CI job `java-mysql-integration`; MySQL 8.4 @ head `20261206_0013`. |
 
 ## Historical (do not cite as current)
 
+## Historical (do not cite as current)
+
 | Receipt | Why historical |
 |---|---|
+| `artifacts/b_lite_20261206/chat_eval_hardgate-final-0f335f8.json` | 2026-12-06 hard run: 12/22, 10/18; superseded by the 2026-12-07 clean runs. |
+| `artifacts/b_lite_20261206/evidence_gate_abc_20261206T145946Z.json` | 2026-12-06 A/B/C: 16/17 → B/C 0/17; superseded by the 2026-12-07 runs. |
+| `artifacts/research_eval_20261206/research_eval_20261206T150333Z.json` | 2026-12-06 dynamic: DYN-05 failed `unverified_research` due to an unretried transport error; fixed and rerun 6/6 on 2026-12-07. |
+| `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json` | 2026-12-06 paired: B 5/6; the failure cause was transport retry, not sparse data. |
+| `artifacts/remediation_20261206/evidence_gate_probes.json` | 2026-12-06 offline probes: 15 across 3 gates; superseded by 29 probes across 5 gates. |
 | `chat_eval_20261205T193522Z.json` | Early run (16/32 first-pass, 16 degraded). Superseded by `232231Z-final`. |
 | `chat_eval_20261205T223550Z-f36da3.json` | Intermediate ablation. |
 | `chat_eval_20261205T225557Z-strict.json` | LLM-first ablation (25/32 model-draft, 7 degraded). Kept for the deterministic-first comparison only. |

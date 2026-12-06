@@ -34,31 +34,36 @@ that separates delivered success from first-pass success."
    substring/length checks into independent deterministic dimensions plus
    versioned receipts with MiniMax-M3.1-Flash (N=32): 32/32 task success,
    9 deterministic-path, 11 model first-pass, 1 fallback, 1/32 degraded; 60
-   calls / 78.6k tokens. 17 probes prove the oracle rejects the failure modes
+   calls / 79,942 tokens. 17 probes prove the oracle rejects the failure modes
    the old scorer accepted.
 4. **Evidence-gate correctness, measured on real drafts** — Replaced the loose
-   route/boundary checks with explicit allow-lists and fixed a denominator that
-   silently shrank on missing/duplicate cases. Built a frozen 22-case hard set
-   (fact traps, conclusion traps, multi-turn, adversarial) and paired A (raw
-   model draft) / B (evidence-gated) / C (gate+fallback) on the **same** real
-   candidates: A leaked 1/17 wrong facts, B/C leaked 0; wrong answers passed
-   0/1, correct answers falsely killed 0/16, fallback rescued 1/1, reproduced
-   across post-fix runs (pre-fix run retained with wrong-pass 1.0).
-   Gold is AI-assisted/objectively verified, owner-authorized, not blind.
+   route/boundary checks with explicit allow-lists, clause-level fact association
+   (school/score/year/province/subject/major), and an evidence-anchored
+   conclusion-contradiction check. Built a frozen 22-case hard set (fact traps,
+   conclusion traps, multi-turn, adversarial) and paired A (raw model draft) /
+   B (evidence-gated) / C (gate+fallback) on the **same** real candidates. The
+   adversarial run caught a real citation-correct but inverted conclusion
+   (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill
+   0/16, rescue 1/1. The final clean run had 18/18 correct on all three arms,
+   0 leak, 0 false-kill. 29 offline probes (6 association, 8 conclusion) show
+   0 false-kill / 0 false-accept. Gold is AI-assisted/objectively verified,
+   owner-authorized, not blind.
 5. **Real Deep Agents research evidence** — Ran 12 formal synthetic research
    tasks through the product endpoints → supervisor → Deep Agents → fixed SQL →
    Docker sandbox → host oracle: 10 complete, 1 partial, 1 expected refusal, 0
    system/transport failures, 11 real sandbox executions, 347k input / 14k output
-   tokens. A second 6-scope dynamic set (sparse/no-data/combinatorial) gave the
-   fixed workflow contract 6/6 vs Deep Agents 5/6 (a 2021–2025 sparse scope
-   failed `unverified_research`), fact 4/4 where both produced facts, at
-   0 calls / 0.016s vs 30 calls / 135,549 tokens / 29.36s. A repeat had B 6/6
-   (35 calls), so the honest claim is **no accuracy/contract advantage and
-   observed instability on the approved structured scope**; dynamic value is
-   limited to sandbox execution and coverage/failure handling.
+   tokens. A second 6-scope set (3 complete, 2 `partial_missing_year`, 1
+   `no_data`) now satisfies the contract **6/6** for both the fixed workflow and
+   Deep Agents. The earlier Deep Agents 5/6 failure was an unretried
+   `OpenAIConnectionError`, not sparse data (fixed in this round). Final clean
+   Deep Agents: 36 attributed calls, 164,052 input / 7,097 output tokens, 141.8s,
+   5 sandbox executions, 0 transport failures. Fixed workflow: 6/6, 0 calls,
+   0.0159s. The honest claim remains **no accuracy/contract advantage on the
+   approved structured scope**, at materially higher cost/latency; dynamic value
+   is sandbox execution and coverage/failure handling.
    (The historical "77 calls" figure is retired; the count is now taken at a
    single per-run request-log boundary, each row attributed once, validated at
-   35/35 attributed with 0 overlaps on the 6-scope run.)
+   36/36 attributed with 0 overlaps on the final 6-scope run.)
 
 ## 3. Core metrics ledger (from receipts)
 
@@ -76,10 +81,11 @@ that separates delivered success from first-pass success."
 | Research formal tasks | 10 complete / 1 partial / 1 refusal | synthetic EVAL_SYNTHETIC_ONLY |
 | Research sandbox executions | 11 | real Docker sandbox, 347k input tokens; historical call count retired |
 | Workflow vs Deep Agents (research) | contract 12/12 both; fact match 11/11; A 0 calls vs B many | same snapshot/oracle; per-run call count now unified |
-| Hard set (2026-12-06) | 22 cases, AI-assisted objective Gold, `independence=false` | separate from N=32; not a replacement |
-| Evidence Gate A/B/C (real drafts) | A 1/17 wrong leak → B/C 0/17; wrong-pass 0/1; false-kill 0/16; rescue 1/1; C 17/17 | same candidates shared by A/B/C; multiple post-fix runs |
-| Dynamic research (6 new scopes) | contract A 6/6 vs B 5/6; fact 4/4; A 0 calls/0.016s vs B 30 calls/29.36s/135,549 tokens | synthetic; no accuracy/contract advantage and observed instability; repeat B 6/6, 35 calls |
-| Research call attribution | 30/30 attributed, 0 unattributed, 0 overlap ambiguity | fresh per-run log; serial-only; repeat 35/35 |
+| Hard set, default product config (2026-12-07) | 22/22; 12 deterministic, 6 LLM path, 6/6 first-pass, 0 degraded; 30 calls / 93.9s | frozen 22-case set, AI-assisted objective Gold, `independence=false` |
+| Hard set, model path (`DETERMINISTIC_FIRST=0`) | 22/22; 16/18 first-pass; 2 degraded; 90 calls / 298.9s | final clean run; earlier repeats 21/22 (13/18, 15/18) retained |
+| Evidence Gate A/B/C (real drafts) | adversarial: A 16/18, 1 leak → B/C 0; wrong-pass 0/1; false-kill 0/16; rescue 1/1; clean: 18/18 all arms | same candidates shared by A/B/C; `ADV-POL-16` catch |
+| Dynamic research (6 scopes) | contract A 6/6 vs B 6/6; B 36 calls / 164,052+7,097 tokens / 141.8s / 5 sandbox; A 0 calls / 0.0159s | synthetic; no accuracy advantage; earlier B 5/6 was an unretried connection error, now fixed |
+| Research call attribution | 36/36 attributed, 0 unattributed, 0 overlap ambiguity | final clean 6-scope run; historical 30/30 retained |
 
 Never present 32/32 as model accuracy, real admissions accuracy, blind
 generalization or production validation.

@@ -878,7 +878,7 @@ def _write_markdown(path: Path, summary: dict) -> None:
         f"- oracle: `{meta['oracle_version']}`  judge: `{meta['judge_version']}`",
         f"- N: {meta['n']}  | gold: {meta['gold_review_status']}",
         f"- strict task success: {agg['success']}/{meta['n']} = {agg['task_success_rate']}",
-        f"- model-draft success (not degraded): {agg['first_pass']}/{meta['n']} = {agg['model_draft_success_rate']}",
+        f"- model first-pass (LLM path): {agg['first_pass']}/{agg.get('first_pass_denominator') or meta['n']} = {agg['model_draft_success_rate']}",
         f"- degraded: {agg['degraded']} ({agg['degraded_rate']}); degraded-but-completed: {agg['degraded_but_completed_rate']}",
         f"- errors: {agg['errors']}  | wall: {agg['wall_seconds']}s",
         "",

@@ -4,7 +4,55 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
-## Unreleased — evaluation & security remediation (2026-12-06)
+## Unreleased — final hard-case calibration (2026-12-07)
+
+Final clean SHA `d0528b8` (`git_dirty=false`); synthetic engineering evidence
+only, production remains **HOLD**.
+
+- **Enumeration completeness.** `query_eligible_schools` now returns every
+  school whose lowest observed score is reachable for the exact
+  province/subject/year scope. The old `稳` rank band returned only the narrow
+  core and made "能上哪些大学" answers incomplete.
+- **Year/entity boundaries.** Unsupported years, multi-year comparison and
+  non-existent schools now return an explicit scoped refusal instead of asking
+  for an unrelated profile slot. The data query is year-aware, so a 2024 request
+  that exists in the dataset is answered from 2024, not refused.
+- **Evidence Gate association + conclusion checks.** Clause-level binding for
+  school-score, province, subject and major claims; an evidence-anchored
+  conclusion-contradiction check catches "citation correct, conclusion
+  inverted". Generic score prose is not treated as a school-bound claim. Offline
+  probes are now **29** (6 association, 8 conclusion) with 0 false-kill /
+  0 false-accept (`artifacts/remediation_20261207/evidence_gate_probes.json`).
+- **Default product config:** 22/22 strict success (12 deterministic, 6 LLM
+  path, 6/6 first-pass, 0 degraded, 30 calls, 93.9 s, 0 errors).
+- **Model-path ablation:** 22/22, 16/18 first-pass, 2 degraded but completed,
+  90 calls, 298.9 s. Earlier repeats were 21/22 with 13/18 and 15/18 first-pass;
+  model variability is retained.
+- **Evidence Gate A/B/C:** clean run 18/18 all arms, 0 leak, 0 false-kill. The
+  adversarial pre-final run caught a real wrong conclusion (`ADV-POL-16`):
+  A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill 0/16, rescue 1/1.
+- **DYN-05 root cause corrected.** The 2026-12-06 failure was an unretried
+  `OpenAIConnectionError`, not sparse data. The clean rerun satisfies 6/6
+  (3 complete, 2 `partial_missing_year`, 1 expected refusal, 0 failed, 0
+  transport, 36 calls, 164,052/7,097 tokens, 141.8 s, 5 sandbox).
+- **Fixed workflow vs dynamic Agent:** both 6/6; A 0 calls / 0.0159 s, B 36
+  calls / 141.8 s. No accuracy or contract advantage on the structured scope;
+  dynamic value is sandbox execution and coverage/failure-contract handling.
+- **CI regression wiring.** The benchmark metric/scorer/research-call tests and
+  the offline gate probes are now executed by the existing CI `test` job. Full
+  local regression: **2251 passed, 56 skipped, 3 xfailed**.
+- **Execution credential limit.** The container chat key returned HTTP 402
+  `insufficient_balance`; the final Chat runs used the separately configured
+  MiniMax-M3.1-Flash key (same model/endpoint family). Provider billing remains
+  NOT_MEASURED.
+- Write-up: `docs/evaluation/final-hard-case-20261207.md`.
+
+## Historical — evaluation & security remediation (2026-12-06)
+
+The 2026-12-06 composition "4 complete + 2 sparse + 1 no-data" and the
+DYN-05 "sparse-data" label are superseded: the scope set is 3 complete +
+2 `partial_missing_year` + 1 `no_data`, and DYN-05 was a transport-retry failure.
+
 
 Post-v3.3.0 remediation of root causes found by the panoramic audit. Synthetic
 engineering evidence only; production remains **HOLD**.

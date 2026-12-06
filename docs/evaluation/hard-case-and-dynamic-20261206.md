@@ -1,5 +1,13 @@
 # Hard-case evaluator, Evidence Gate A/B/C, and dynamic-research boundary (2026-12-06)
 
+> **Historical round (2026-12-06).** This page records the root-cause
+> narrative and the first A/B/C/dynamic experiments. The authoritative final
+> calibration is [`final-hard-case-20261207.md`](final-hard-case-20261207.md).
+> Corrections made in the final round: the 6-scope set is **3 complete +
+> 2 `partial_missing_year` + 1 `no_data`** (not 4+2+1), and `DYN-05` failed
+> because an `OpenAIConnectionError` was not retried, not because sparse data
+> defeated the Agent. The 2026-12-06 numbers below are retained as history.
+
 Status: synthetic `SYNTHETIC_DEMO` engineering evidence. Not real admissions
 data, not a production accuracy claim, not an independent blind human review.
 All numbers below come from receipts in `artifacts/` on the PR #258 branch.

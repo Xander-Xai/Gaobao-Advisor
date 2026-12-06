@@ -91,7 +91,44 @@ master CI is green. Production remains HOLD. The current acceptance ledger is
   Do **not** read these as model accuracy, blind generalization or production
   readiness.
 
-### Hard-case, Evidence Gate A/B/C and dynamic-research boundary (2026-12-06)
+### Final hard-case calibration (2026-12-07)
+
+Final clean SHA `d0528b8` (`git_dirty=false`). The 2026-12-06 round found the
+root causes; this subsection is the authoritative final calibration.
+
+- **Default product config:** 22/22 strict success; 12 deterministic, 6 LLM
+  path, 6/6 first-pass, 0 degraded, 30 calls, 93.9 s, 0 errors
+  (`artifacts/remediation_20261207/chat_eval_hard-default-clean2-20261207.json`).
+- **Model path (`GAOBAO_DETERMINISTIC_FIRST=0`):** 22/22, 16/18 first-pass,
+  2 degraded but completed, 90 calls, 298.9 s, 0 errors
+  (`chat_eval_hard-model-clean-20261207.json`). Earlier repeats produced 21/22
+  with 13/18 and 15/18 first-pass; model variability is retained, not hidden.
+- **Evidence Gate A/B/C:** clean run 18/18 all arms, 0 leak, 0 false-kill. The
+  adversarial pre-final run caught a real citation-correct but inverted
+  conclusion (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1,
+  false-kill 0/16, rescue 1/1
+  (`evidence_gate_abc_20261206T172006Z.json`).
+- **Offline probes:** 29 probes, 0 false-kill / 0 false-accept, including 6
+  structured-association and 8 policy-conclusion probes
+  (`artifacts/remediation_20261207/evidence_gate_probes.json`).
+- **DYN-05:** the 2026-12-06 failure was an unretried `OpenAIConnectionError`,
+  not sparse data. Clean rerun is 6/6 (3 complete, 2 partial, 1 expected
+  refusal, 0 failed, 0 transport, 36 calls, 164,052/7,097 tokens, 141.8 s, 5
+  sandbox; `research_eval_20261206T185307Z.json`).
+- **Fixed workflow vs dynamic Agent:** both 6/6; A 0 calls / 0.0159 s, B 36
+  calls / 141.8 s. No accuracy or contract advantage for the dynamic Agent on
+  this structured scope; its demonstrated value is sandbox execution and
+  coverage/failure-contract handling.
+- Full Python regression: **2251 passed, 56 skipped, 3 xfailed**.
+- Write-up: `docs/evaluation/final-hard-case-20261207.md`.
+
+### Historical hard-case round (2026-12-06, superseded by 2026-12-07)
+
+The numbers below are retained as the historical root-cause round. Its
+"4 complete + 2 sparse + 1 no-data" composition and the DYN-05 "sparse-data"
+causal label were corrected in the 2026-12-07 calibration (the actual scope set
+is 3 complete + 2 `partial_missing_year` + 1 `no_data`; DYN-05 was a
+transport-retry failure).
 
 This round is additive evidence on PR #258 (candidate `df2d5f6`); it does not
 replace the 32-case baseline above.
@@ -223,8 +260,14 @@ Agent/Java/RAG/Memory capability.
 | Redis governor two-process | 5/15/0 | v3.2.1 `34c9fac` | local test quota | not provider contract |
 | **This round research** | **1/1 VERIFIED_RESEARCH** | **v3.2.2 candidate `ecf93f8` tree** | synthetic, MiniMax-M3.1-Flash | single approved cohort |
 | **This round chat smoke** | **3/3 rubric** | **v3.2.2 candidate `ecf93f8` tree** | synthetic, MiniMax-M3.1-Flash | smoke only; F08 caveat |
+| **Final hard set / default** | **22/22** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 12 det / 6 LLM, 6/6 first-pass; not real accuracy |
+| **Final hard set / model path** | **22/22, 16/18 first-pass** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 2 degraded; earlier repeats 21/22 |
+| **Final Evidence Gate A/B/C** | **A 16/18, 1 leak → B/C 0; 0/1, 0/16, 1/1** | 2026-12-07 pre-final dirty + clean | synthetic, same candidates | `ADV-POL-16` real wrong-conclusion catch |
+| **Final dynamic research (6)** | **6/6; 3/2/1; 0 transport** | 2026-12-07 `d0528b8` | synthetic, MiniMax + sandbox | DYN-05 transport retry fixed |
+| **Final full Python suite** | **2251 passed / 56 skipped / 3 xfailed** | 2026-12-07 `d0528b8` | pytest | not a production claim |
 
-Full receipts live outside Git under `/home/dev/private/closeout-20261205/`.
+Full receipts live outside Git under `/home/dev/private/closeout-20261205/` and
+in `artifacts/remediation_20261207/` for the 2026-12-07 calibration.
 
 
 
