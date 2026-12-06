@@ -96,10 +96,14 @@ Final acceptance round (R01–R16) added:
 - **CodeQL #33 hardened.** Atomic 0600-from-creation credentials write; FP
   assessment in `docs/security/codeql-33-assessment.md`.
 - **Evaluation.** Real `MiniMax-M3.1-Flash` chat eval (N=32, synthetic,
-  candidate gold): 32/32 delivered task success, 16/32 first-pass, 16 degraded
-  but completed; deterministic workflow vs model graph paired comparison (12
-  structured tasks): 12/12 @0.11s/0 model calls vs 12/12 final (4/12 first-pass)
-  @24.6s. See `docs/evaluation/b-lite-real-model-eval-20261206.md`.
+  owner-attested gold): 32/32 system delivery; model first-pass **11/12 on the
+  LLM path** (9 deterministic SQL, 1 deterministic fallback, 1/32 degraded), as
+  recomputed in `metrics_recomputed_232231Z.json`. (An earlier snapshot in this
+  round reported 16/32 first-pass/16 degraded from a different ablation; the
+  current authoritative receipt is `chat_eval_20261205T232231Z-final.json`, see
+  `docs/evaluation/INDEX.md`.) Deterministic workflow vs model graph paired
+  comparison (12 structured tasks): 12/12 @0.11s/0 model calls vs 12/12 final
+  (4/12 first-pass) @24.6s.
 
 ## 3.2.2 — Closeout patch (2026-12-05)
 
