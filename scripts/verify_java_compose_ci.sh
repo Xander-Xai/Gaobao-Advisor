@@ -159,8 +159,14 @@ tokens = json.loads(env_value("CATALOG_ADMIN_TOKENS"))
 token = next(iter(tokens))
 headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
 
-with urllib.request.urlopen(base + "/api/v1/catalog/schools?limit=1", timeout=10) as response:
-    school_id = json.load(response)["items"][0]["id"]
+# Use a real (school, major) pair from the seeded admissions data so import
+# validation proves the write path, not a fixture mismatch.
+with urllib.request.urlopen(base + "/api/v1/catalog/admissions?year=2025&limit=50", timeout=10) as response:
+    admissions = json.load(response)
+pairs = [row for row in admissions["items"] if row.get("majorId") is not None]
+assert pairs, admissions
+school_id = pairs[0]["schoolId"]
+major_id = pairs[0]["majorId"]
 
 payload = {
     "title": "CI synthetic write chain",
@@ -168,7 +174,7 @@ payload = {
     "records": [
         {
             "schoolId": school_id,
-            "majorId": 1,
+            "majorId": major_id,
             "province": "示例省·写入验证",
             "year": 2025,
             "batch": "本科批",
@@ -189,8 +195,11 @@ def call(method, path, body=None, idem=None):
     if idem:
         req_headers["Idempotency-Key"] = idem
     req = urllib.request.Request(base + path, data=data, headers=req_headers, method=method)
-    with urllib.request.urlopen(req, timeout=20) as response:
-        return json.load(response)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as exc:
+        raise AssertionError(f"{method} {path} -> {exc.code}: {exc.read().decode()[:500]}") from exc
 
 
 detail = call("POST", "/api/v1/admin/admissions/import-batches", payload, idem="ci-write-chain-1")

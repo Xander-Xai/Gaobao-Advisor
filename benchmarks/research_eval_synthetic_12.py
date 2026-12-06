@@ -56,7 +56,11 @@ def _git(*args: str) -> str | None:
 
 def _git_dirty() -> bool:
     try:
-        return bool(subprocess.check_output(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"], text=True).strip())
+        return bool(
+            subprocess.check_output(
+                ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"], text=True
+            ).strip()
+        )
     except Exception:
         return True
 
@@ -219,7 +223,7 @@ def configure(work_dir: Path, image_id: str) -> None:
         if name.startswith(("MINIMAX_", "RESEARCH_LLM_", "OPENAI_", "LLM_")) and name != "MINIMAX_API_KEY":
             os.environ.pop(name, None)
     journal = work_dir / "research.sqlite"
-    for stale in (journal, work_dir / "research.sqlite.worker.lock"):
+    for stale in (journal, work_dir / "research.sqlite.worker.lock", work_dir / "llm-requests.jsonl"):
         if stale.exists():
             stale.unlink()
     os.environ.update(

@@ -508,7 +508,9 @@ def _git(*args: str) -> str | None:
 
 def _git_dirty() -> bool:
     try:
-        out = subprocess.check_output(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"], text=True)
+        out = subprocess.check_output(
+            ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"], text=True
+        )
         return bool(out.strip())
     except Exception:
         return True

@@ -22,8 +22,8 @@ reports remain historical snapshots.
 | R01 | `FIXED_AND_VERIFIED` | `benchmarks/b_lite_20261206/datasets/GOLD_REVIEW_ATTESTATION.json`; dataset bytes unchanged, sha256 `dce109f4…63de`, 32 case ids, reviewer Xander, owner-attested (not independent blind). |
 | R02 | `FIXED_AND_VERIFIED` | Strict multi-dimension oracle in `benchmarks/b_lite_20261206/eval_chat.py`; 17 positive/negative probes in `test_scorer_probes.py` (all pass). Rejects off-topic policy answers, wrong school/score/province/subject, empty boundary replies, false year equality, hedge-only answers. |
 | R03 | `FIXED_AND_VERIFIED` | Systemic `entity_major` false positive (generic “…专业” prose) fixed in `quality/judge/hallucination.py` + regression tests. Deterministic-first path for complete structured queries (`server/routes/chat.py`). Strict Chat run: 32/32 task success, 9 deterministic-path, 11 model first-pass, 1 fallback, 1/32 degraded (residual `POL-011` common-major name not verbatim in retrieved chunk). |
-| R04 | `FIXED_AND_VERIFIED` | 12 formal synthetic research tasks through `/api/v1/chat` → `/chat/research-runs` → supervisor → Deep Agents → fixed SQL → Docker sandbox → host oracle: 10 `VERIFIED_RESEARCH`, 1 `VERIFIED_PARTIAL_RESEARCH`, 1 expected `no_admission_history`; 0 system/transport failures; 11 sandbox executions. Receipt: `artifacts/research_eval_20261206/research_eval_20261205T235915Z_reclassified.json`. |
-| R05 | `FIXED_AND_VERIFIED` | Paired deterministic workflow vs Deep Agents over the same 12 scopes: contract satisfied 12/12 both; fact-hash match 11/11 where both produced facts; A = 0 calls / 0 tokens / 0 sandbox / 0.009s; B = 82 calls / 380,670 tokens / 11 sandbox / 26.05s. `research_workflow_vs_deepagents_20261206T000200Z.json`. |
+| R04 | `FIXED_AND_VERIFIED` | 12 formal synthetic research tasks through `/api/v1/chat` → `/chat/research-runs` → supervisor → Deep Agents → fixed SQL → Docker sandbox → host oracle: 10 `VERIFIED_RESEARCH`, 1 `VERIFIED_PARTIAL_RESEARCH`, 1 expected `no_admission_history`; 0 system/transport failures; 11 sandbox executions. Receipt: `artifacts/research_eval_20261206/research_eval_20261206T010547Z_reclassified.json`. |
+| R05 | `FIXED_AND_VERIFIED` | Paired deterministic workflow vs Deep Agents over the same 12 scopes: contract satisfied 12/12 both; fact-hash match 11/11 where both produced facts; A = 0 calls / 0 tokens / 0 sandbox / 0.009s; B = 77 calls / 361,573 tokens / 11 sandbox / 32.25s. `research_workflow_vs_deepagents_20261206T010559Z.json`. |
 | R06 | `FIXED_AND_VERIFIED` | Chat receipt schema `b-lite-chat-eval/v2` (run_id, git sha/tree, dataset sha, oracle/judge version, model config hash, prompt version, DB hash); explicit `--eval`, strict pair-set equality, no mtime selection, B re-scored from full reply. |
 | R07 | `FIXED_AND_VERIFIED` | Per-case route/path/degraded/flags/quality/`llm` (calls, tokens); full responses and events under ignored `artifacts/**/private/`; async usage settled after stream. |
 | R08 | `FIXED_AND_VERIFIED` | `CatalogDataSourceConfig` no longer falls back to reader; explicit opt-in only; partial config fails fast; `deploy/java/provision-writer.sh` least-privilege writer; compose injects writer + admin tokens and no root app account. 85 Java unit tests pass. |
@@ -39,7 +39,8 @@ reports remain historical snapshots.
 ## 2. Chat evaluation (synthetic, real MiniMax-M3.1-Flash)
 
 Final run `artifacts/b_lite_20261206/chat_eval_20261205T232231Z-final.json`
-(dataset sha `dce109f4…63de`, oracle `b-lite-chat-oracle-v2`):
+(dataset sha `dce109f4…63de`, oracle `b-lite-chat-oracle-v2`, `git_sha`
+`7b5c093`, tracked tree clean):
 
 | Metric | Value |
 |---|---|
@@ -51,8 +52,8 @@ Final run `artifacts/b_lite_20261206/chat_eval_20261205T232231Z-final.json`
 | Expected clarification/boundary | 11 |
 | Degraded | 1/32 (3.1%) |
 | Model calls | 60 |
-| Tokens (budget snapshot) | 78,571 |
-| Wall | 183.0s |
+| Tokens (budget snapshot) | 79,942 |
+| Wall | 226.7s |
 
 All deterministic dimensions pass 100%: eligible coverage, numeric grounding,
 forbidden/ineligible schools, province/subject consistency, citation presence,
@@ -68,7 +69,10 @@ calls; B final 12/12, first-pass 7/12, 25 calls, 51,516 tokens, 12.85s.
 ## 3. Research evaluation (synthetic `EVAL_SYNTHETIC_ONLY`)
 
 Model `openai:MiniMax-M3.1-Flash`; sandbox `sha256:c0f865c2…f91e26`; governor
-backend Redis; dataset ref `eval-synthetic-research-20261206`.
+backend Redis; dataset ref `eval-synthetic-research-20261206`; `git_sha`
+`7b5c093`, tracked tree clean. Receipt
+`research_eval_20261206T010547Z_reclassified.json` (raw
+`research_eval_20261206T010527Z.json`).
 
 | Metric | Value |
 |---|---|
@@ -78,10 +82,10 @@ backend Redis; dataset ref `eval-synthetic-research-20261206`.
 | Reasonable refusal (`no_admission_history`) | 1 |
 | System failures / transport / timeouts | 0 / 0 / 0 |
 | Sandbox executed | 11 |
-| Model calls | 82 |
-| Input tokens | 366,580 |
-| Output tokens | 14,090 |
-| Wall | 312.6s |
+| Model calls | 77 |
+| Input tokens | 347,295 |
+| Output tokens | 14,278 |
+| Wall | 387.2s |
 
 The run used the real product entrypoints; the host oracle verifies the sandbox
 analysis (`analysis` groups + `analysis_sha256`). This is synthetic engineering
@@ -97,10 +101,10 @@ Same 12 scopes, same snapshot, same oracle. Arm A = fixed SQL + host oracle
 | Complete / partial / refusal | 10 / 1 / 1 | 10 / 1 / — |
 | Contract satisfied | 12/12 | 12/12 |
 | Fact hash match | — | 11/11 |
-| Model calls | 0 | 82 |
-| Tokens | 0 | 380,670 |
+| Model calls | 0 | 77 |
+| Tokens | 0 | 361,573 |
 | Sandbox runs | 0 | 11 |
-| Mean latency | 0.009s | 26.05s |
+| Mean latency | 0.0098s | 32.25s |
 
 Conclusion: for unambiguous structured cohorts the deterministic workflow
 matches Deep Agents fact-for-fact at near-zero cost. Deep Agents adds planning,
@@ -133,8 +137,8 @@ research, not structured fact retrieval.
 - `artifacts/b_lite_20261206/chat_eval_20261205T232231Z-final.json`
 - `artifacts/b_lite_20261206/chat_eval_20261205T225557Z-strict.json`
 - `artifacts/b_lite_20261206/workflow_vs_agent_v2_20261205T230413Z.json`
-- `artifacts/research_eval_20261206/research_eval_20261205T235915Z_reclassified.json`
-- `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T000200Z.json`
+- `artifacts/research_eval_20261206/research_eval_20261206T010547Z_reclassified.json`
+- `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T010559Z.json`
 - Private full responses/traces: `artifacts/**/private/` (gitignored).
 - Research work dir: `/home/dev/projects/gaobao/private-validation/research-eval-20261206/`
   (private, not committed).

@@ -165,7 +165,9 @@ def main() -> int:
         "schema": "research-workflow-vs-deepagents/v1",
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "git_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL).strip(),
-        "git_dirty": bool(subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], text=True).strip()),
+        "git_dirty": bool(
+            subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], text=True).strip()
+        ),
         "arm_b_receipt": str(args.arm_b),
         "n_pairs": n,
         "arm_a": "fixed SQL projections + independent host oracle (no model, no sandbox)",

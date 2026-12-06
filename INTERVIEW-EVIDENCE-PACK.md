@@ -42,7 +42,7 @@ that separates delivered success from first-pass success."
 5. **Real Deep Agents research evidence** — Ran 12 formal synthetic research
    tasks through the product endpoints → supervisor → Deep Agents → fixed SQL →
    Docker sandbox → host oracle: 10 complete, 1 partial, 1 expected refusal, 0
-   system/transport failures, 11 real sandbox executions, 82 calls / 380k
+   system/transport failures, 11 real sandbox executions, 77 calls / 361k
    tokens. Paired workflow arm matched fact-for-fact (11/11) at near-zero cost.
 
 ## 3. Core metrics ledger (from receipts)
@@ -59,8 +59,8 @@ that separates delivered success from first-pass success."
 | Chat fallback / degraded | 1 / 1 of 32 | model error caught by deterministic gate |
 | Workflow vs model (structured) | 12/12 @0.08s/0 calls vs 12/12 final (7/12 first-pass) @12.85s | explicit-receipt pairing |
 | Research formal tasks | 10 complete / 1 partial / 1 refusal | synthetic EVAL_SYNTHETIC_ONLY |
-| Research sandbox executions | 11 | real Docker sandbox |
-| Workflow vs Deep Agents (research) | contract 12/12 both; fact match 11/11; A 0 calls vs B 82 | same snapshot/oracle |
+| Research sandbox executions | 11 | real Docker sandbox, 77 calls / 347k input tokens |
+| Workflow vs Deep Agents (research) | contract 12/12 both; fact match 11/11; A 0 calls vs B 77 | same snapshot/oracle |
 
 Never present 32/32 as model accuracy, real admissions accuracy, blind
 generalization or production validation.
