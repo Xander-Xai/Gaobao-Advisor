@@ -26,16 +26,13 @@ class HallucinationDetector:
     ]
 
     # ── 学校名称模式 ────────────────────────────────────────────────
+    # Require an explicit school suffix. A bare category token (e.g. "理工",
+    # "师范") matched ordinary prose such as "覆盖多数理工和医药类" and then
+    # treated that phrase as a fabricated school, rejecting valid answers.
     _SCHOOL_PATTERNS: list[re.Pattern[str]] = [
         re.compile(r"([一-鿿]{2,6}大学)"),
         re.compile(r"([一-鿿]{2,6}学院)"),
-        re.compile(r"([一-鿿]{2,4}师范[一-鿿]{0,4})"),
-        re.compile(r"([一-鿿]{2,4}理工[一-鿿]{0,4})"),
-        re.compile(r"([一-鿿]{2,4}工业[一-鿿]{0,2}大学)"),
-        re.compile(r"([一-鿿]{2,4}农业[一-鿿]{0,2}大学)"),
-        re.compile(r"([一-鿿]{2,4}医科[一-鿿]{0,2}大学)"),
-        re.compile(r"([一-鿿]{2,4}财经[一-鿿]{0,2}大学)"),
-        re.compile(r"([一-鿿]{2,4}政法[一-鿿]{0,2}大学)"),
+        re.compile(r"([一-鿿]{2,4}(?:师范|理工|医科|财经|政法|工业|农业)(?:大学|学院))"),
     ]
 
     # ── 学校名中不应出现的动词/修饰词/连词 ─────────────────────────
@@ -69,8 +66,16 @@ class HallucinationDetector:
     )
 
     # ── 专业名称模式 ────────────────────────────────────────────────
+    # Only strong, unambiguous major suffixes are treated as entities. A broad
+    # ``…专业`` pattern matched ordinary prose ("具体专业", "可报专业",
+    # "先按专业") and rejected otherwise-correct SQL/policy answers; a missed
+    # fabricated bare major is far cheaper than discarding a valid answer.
     _MAJOR_PATTERNS: list[re.Pattern[str]] = [
-        re.compile(r"(?<![一-鿿])([一-鿿]{2,6}(?:工程|科学|技术|管理|经济|教育|医学|法学|文学|艺术|学))"),
+        re.compile(
+            r"(?<![一-鿿])([一-鿿]{2,6}(?:科学与技术|工程|医学|法学|经济学|管理学|"
+            r"文学|数学|物理学|化学|历史学|哲学|教育学|心理学|统计学|会计学|金融学|"
+            r"建筑学|艺术学|自动化))"
+        ),
     ]
 
     # ── 通用措辞片段（不是具体专业名，不应触发实体幻觉） ─────────────
@@ -137,6 +142,10 @@ class HallucinationDetector:
         "支持",
         "提升",
         "了解",
+        "擅长",
+        "若",
+        "更",
+        "偏好",
         "评估",
         "判断",
         "确认",
@@ -157,6 +166,20 @@ class HallucinationDetector:
         "以及",
         "相对",
         "相对而言",
+        # Quantifier / summary prose that the broad "…专业" alternative glues
+        # together, e.g. "覆盖较多理工类专业" is a sentence fragment, not a
+        # major entity.
+        "覆盖",
+        "包括",
+        "涉及",
+        "较多",
+        "多数",
+        "主要",
+        "常见",
+        "通常",
+        "一般",
+        "门类",
+        "类",
     )
 
     # ── 来源引用模式 ────────────────────────────────────────────────

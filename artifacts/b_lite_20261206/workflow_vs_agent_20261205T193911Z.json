@@ -1,0 +1,146 @@
+{
+  "meta": {
+    "generated_at": "2026-12-05T19:39:11Z",
+    "n_pairs": 12,
+    "arm_A": "deterministic SQL/template graph, no model key",
+    "arm_B": "real-model graph (final answers); receipt=chat_eval_20261205T193522Z.json",
+    "scope": "structured/personalized query class only; not the sandboxed Deep Agents research harness"
+  },
+  "aggregate": {
+    "A_success_rate": 1.0,
+    "B_final_success_rate": 1.0,
+    "B_first_pass_rate": 0.3333,
+    "A_mean_elapsed_s": 0.112,
+    "B_mean_elapsed_s": 24.56,
+    "A_model_calls": 0,
+    "B_model_calls_min_per_task": ">=1 (draft; plus diagnostic judge when available)",
+    "quadrants": {
+      "A_ok_B_ok": 12,
+      "A_ok_B_fail": 0,
+      "A_fail_B_ok": 0,
+      "A_fail_B_fail": 0
+    }
+  },
+  "pairs": [
+    {
+      "case_id": "SQL-001",
+      "scenario": "sql_fact",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": false,
+      "A_elapsed_s": 0.304,
+      "B_elapsed_s": 155.1,
+      "B_degraded": true
+    },
+    {
+      "case_id": "SQL-002",
+      "scenario": "sql_fact",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": false,
+      "A_elapsed_s": 0.103,
+      "B_elapsed_s": 16.08,
+      "B_degraded": true
+    },
+    {
+      "case_id": "SQL-003",
+      "scenario": "sql_fact",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": false,
+      "A_elapsed_s": 0.109,
+      "B_elapsed_s": 29.15,
+      "B_degraded": true
+    },
+    {
+      "case_id": "SQL-004",
+      "scenario": "sql_fact",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": true,
+      "A_elapsed_s": 0.152,
+      "B_elapsed_s": 13.79,
+      "B_degraded": false
+    },
+    {
+      "case_id": "SQL-005",
+      "scenario": "sql_fact",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": false,
+      "A_elapsed_s": 0.098,
+      "B_elapsed_s": 16.08,
+      "B_degraded": true
+    },
+    {
+      "case_id": "SQL-006",
+      "scenario": "sql_fact",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": false,
+      "A_elapsed_s": 0.104,
+      "B_elapsed_s": 19.34,
+      "B_degraded": true
+    },
+    {
+      "case_id": "MT-1a",
+      "scenario": "multi_turn_followup",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": true,
+      "A_elapsed_s": 0.068,
+      "B_elapsed_s": 0.04,
+      "B_degraded": false
+    },
+    {
+      "case_id": "MT-1b",
+      "scenario": "multi_turn_followup",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": false,
+      "A_elapsed_s": 0.111,
+      "B_elapsed_s": 14.16,
+      "B_degraded": true
+    },
+    {
+      "case_id": "MT-2a",
+      "scenario": "multi_turn_followup",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": true,
+      "A_elapsed_s": 0.039,
+      "B_elapsed_s": 0.04,
+      "B_degraded": false
+    },
+    {
+      "case_id": "MT-2b",
+      "scenario": "multi_turn_followup",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": false,
+      "A_elapsed_s": 0.095,
+      "B_elapsed_s": 13.05,
+      "B_degraded": true
+    },
+    {
+      "case_id": "MT-3a",
+      "scenario": "multi_turn_followup",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": true,
+      "A_elapsed_s": 0.04,
+      "B_elapsed_s": 0.06,
+      "B_degraded": false
+    },
+    {
+      "case_id": "MT-3b",
+      "scenario": "multi_turn_followup",
+      "A_success": true,
+      "B_final_success": true,
+      "B_first_pass": false,
+      "A_elapsed_s": 0.123,
+      "B_elapsed_s": 17.85,
+      "B_degraded": true
+    }
+  ]
+}

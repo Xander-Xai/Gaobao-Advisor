@@ -76,7 +76,7 @@ flowchart LR
     Worker --> MySQL
 ```
 
-普通咨询由现有确定性 LangGraph 工作流处理。`classify_request` 给出七条互斥路径（SQL_FACT / POLICY_RAG / PERSONALIZED_GRAPH / DETERMINISTIC_STAT / DYNAMIC_RESEARCH / CLARIFY / REFUSE）；只有 `DYNAMIC_RESEARCH` 真正改变调度，`REFUSE` 抑制模型草稿，其余路径主要是可观测标签；`CLARIFY` 由分类器支持，但当前 `/api/v1/chat` 调用传入的 `profile_complete` 恒为真，正式 Chat 路径不会产出该标签。RAG 无证据时走 REFUSE，不会升级为研究。命中研究意图时，Chat 只执行安全扫描并显示结构化请求入口，不在该轮运行 SQL/RAG、模型或付费 Judge；提交请求仍不会启动模型。标准运行时在完成授权数据、模型、固定 Sandbox 镜像与审批策略配置后默认开放该能力：`research_gate()` 缺配置时返回显式原因而非伪造成果；`research_authorization.py` 对满足全部低风险条件的请求自动授权，并在同一事务写入审计，否则保留独立运营审批；进程内 Supervisor 只领取已批准任务，通过既有 `execute_approved` 路径执行，保留租约/隔离与超时契约。原生只读 Harness 与 Coding Sandbox 基准是回归/评测资产，不是第二个默认聊天引擎。
+普通咨询由现有确定性 LangGraph 工作流处理。`classify_request` 给出七条互斥路径（SQL_FACT / POLICY_RAG / PERSONALIZED_GRAPH / DETERMINISTIC_STAT / DYNAMIC_RESEARCH / CLARIFY / REFUSE）；只有 `DYNAMIC_RESEARCH` 真正改变调度，`REFUSE` 抑制模型草稿，其余路径主要是可观测标签；`CLARIFY` 由 `profile_check` 的真实缺失槽位驱动——当结构化事实或个性化咨询缺少省份、分数/位次或科类时，图返回追问且本轮有效路径记为 `CLARIFY`，补齐信息后继续原任务；政策/知识问题不会因画像不全被强制追问。RAG 无证据时走 REFUSE，不会升级为研究。命中研究意图时，Chat 只执行安全扫描并显示结构化请求入口，不在该轮运行 SQL/RAG、模型或付费 Judge；提交请求仍不会启动模型。标准运行时在完成授权数据、模型、固定 Sandbox 镜像与审批策略配置后默认开放该能力：`research_gate()` 缺配置时返回显式原因而非伪造成果；`research_authorization.py` 对满足全部低风险条件的请求自动授权，并在同一事务写入审计，否则保留独立运营审批；进程内 Supervisor 只领取已批准任务，通过既有 `execute_approved` 路径执行，保留租约/隔离与超时契约。原生只读 Harness 与 Coding Sandbox 基准是回归/评测资产，不是第二个默认聊天引擎。
 
 ## 业务流程
 
@@ -289,6 +289,8 @@ python -m pytest tests/test_research_default_governance.py tests/test_chat_resea
 | Java / FastAPI / Vue 全栈 | IMPLEMENTED / INTEGRATED / MERGED | 主线 CI 含 Python、Vue、MySQL、Redis、Compose smoke；Java 招生历史与多条件筛选 `/catalog/screen` 在真实 MySQL 8.4 本地联调通过（`total=3048`，provenance 1.1.0） | 真实业务部署、容量/SLO 未验证；只读单机，非 Java 平台宣称 |
 
 唯一动态状态入口为 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)，其中记录当前边界、证据链接及实时 GitHub 查询方式。当前分支、Issue、PR、CI、Release 等可能变化的信息请以 GitHub 为准。
+
+2026-12-06 v3.3.0 治理轮（PR #255，基线 `8e91f74`）：正式 Chat 的 `CLARIFY` 由真实缺失槽位驱动；修复证据门对数据库已绑定数字/实体及“...专业”通用措辞的误杀；新增 Java 招生**导入→质检→审核→事务发布**写闭环（读写数据源分离、最小权限 writer、幂等键+规范哈希、乐观并发、服务端 token→角色鉴权、审计；85 个 Java 单元 + 16 个真实 MySQL 集成用例）；完整结构化查询优先确定性路径（9/32，0 模型调用）；真实 MiniMax Chat 严格评测 N=32：32/32 任务完成、11 模型首次通过、9 确定性路径、1/32 降级；12 条正式合成 Research Eval：10 完整、1 部分、1 合理拒答、0 系统失败，11 次真实 Sandbox；Workflow 与 Deep Agents 对照事实 11/11 一致、契约 12/12。合成数据 + 业主审核 Gold（**非**独立盲测、**非**模型准确率、**非**生产验证）。边界见 [`docs/evaluation/final-acceptance-20261206.md`](docs/evaluation/final-acceptance-20261206.md)。
 
 2026-12-05 v3.2.1 补丁：研究 Worker 镜像已在锁文件中固定 `redis==8.1.0` 并通过构建期导入检查，与 API 使用同一 `REDIS_URL` 和 `gaobao:llm:v1:<provider>` 配额命名空间；Redis 必需或 `fail_closed` 时启动/运行不可用不会再静默退回 LocalBackend，开发环境 `local_fallback` 仍可用且可观测。低配额两进程验证为 5 准入 / 15 拒绝 / 0 违规且租约释放；一次正式入口真实 MiniMax + Deep Agents + Sandbox 研究任务在 `RedisBackend` 上达到 `VERIFIED_RESEARCH`，8 次真实模型调用全部按 Redis 配额准入并完成 usage 结算。v3.2.0 的复杂研究证据是历史 LocalBackend 结果，两者不合并计算。详见 [`docs/validation/harness-e2e-20261205.md`](docs/validation/harness-e2e-20261205.md)。
 

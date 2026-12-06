@@ -7,6 +7,7 @@ spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
   datasource:
+    # Reader pool: least-privilege, never used for writes.
     url: ${CATALOG_JDBC_URL:jdbc:mysql://localhost:3306/gaobao?useUnicode=true&characterEncoding=utf8}
     username: ${CATALOG_DB_USER:gaobao_reader}
     password: ${CATALOG_DB_PASSWORD:}
@@ -14,6 +15,20 @@ spring:
       read-only: true
       maximum-pool-size: 5
       connection-timeout: 3000
+# Dedicated admin write pool (admissions import only), authenticated as the
+# least-privilege gaobao_writer account. Writer credentials are NEVER silently
+# borrowed from the reader. Configure all three:
+#   CATALOG_WRITE_JDBC_URL / CATALOG_WRITE_USER / CATALOG_WRITE_PASSWORD
+# Optional:
+#   CATALOG_WRITE_POOL_SIZE (default 5)
+#   CATALOG_WRITE_ENABLED (default: true whenever any CATALOG_WRITE_* value is set)
+#   CATALOG_WRITE_ALLOW_READER_FALLBACK (default false; explicit, insecure opt-in
+#     for throwaway local tests only — never enable in a deployed environment)
+# If the write domain is enabled but the config is incomplete, startup fails
+# closed instead of running writes with reader privileges. When no writer
+# config is supplied the write pool is bound to an unusable URL, so admin write
+# endpoints fail rather than silently falling back to the reader.
+
 management:
   endpoint:
     health:

@@ -15,6 +15,7 @@ from typing import Any
 from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 
+from server.agent.llm_reliability import retry_api_call, retry_call
 from server.llm_usage import provider_label
 from server.services.llm_call_guard import amodel_call, model_call
 
@@ -47,7 +48,7 @@ class GovernedChatOpenAI(ChatOpenAI):
     def _model(self) -> str:
         return getattr(self, "model_name", None) or getattr(self, "model", "unknown")
 
-    def _generate(self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **kwargs: Any):
+    def _generate_once(self, messages: list[BaseMessage], stop: Any, run_manager: Any, kwargs: dict[str, Any]):
         with model_call(
             self._provider(),
             self._model(),
@@ -58,7 +59,7 @@ class GovernedChatOpenAI(ChatOpenAI):
             call.settle(_usage_from_result(result))
             return result
 
-    async def _agenerate(self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **kwargs: Any):
+    async def _agenerate_once(self, messages: list[BaseMessage], stop: Any, run_manager: Any, kwargs: dict[str, Any]):
         async with amodel_call(
             self._provider(),
             self._model(),
@@ -68,6 +69,24 @@ class GovernedChatOpenAI(ChatOpenAI):
             result = await super()._agenerate(messages, stop=stop, run_manager=run_manager, **kwargs)
             call.settle(_usage_from_result(result))
             return result
+
+    def _generate(self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **kwargs: Any):
+        # Each retry re-enters model_call, so a transient 429/5xx or connection
+        # error is admitted again instead of bypassing the shared governor.
+        return retry_call(
+            lambda: self._generate_once(messages, stop, run_manager, kwargs),
+            logger_name=__name__,
+            model=self._model(),
+            provider=self._provider(),
+        )
+
+    async def _agenerate(self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **kwargs: Any):
+        return await retry_api_call(
+            lambda: self._agenerate_once(messages, stop, run_manager, kwargs),
+            logger_name=__name__,
+            model=self._model(),
+            provider=self._provider(),
+        )
 
     def _stream(self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **kwargs: Any):
         with model_call(

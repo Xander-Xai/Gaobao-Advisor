@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import time
 from collections.abc import Callable, Coroutine
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -28,11 +29,34 @@ logger = logging.getLogger(__name__)
 
 # ── Constants ──────────────────────────────────────────────────────
 MAX_RETRIES = 2
-RETRYABLE_STATUS_CODES = {429, 500, 502, 503}
+# A hard ceiling on retries regardless of the caller-supplied budget. A provider
+# outage or a misconfigured caller must never turn into an unbounded retry loop.
+HARD_MAX_RETRIES = 4
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 MAX_HISTORY_ROUNDS = 20  # Keep system + recent 20 rounds (40 messages)
 SUMMARY_TOKEN_BUDGET = 2000  # Trigger LLM summary if older messages exceed this
 DEFAULT_MAX_RETRY_AFTER_SECONDS = 30.0
 MAX_RETRY_AFTER_SECONDS = 120.0
+DEFAULT_MAX_RETRY_ELAPSED_SECONDS = 60.0
+MAX_RETRY_ELAPSED_SECONDS = 600.0
+
+# Transient transport errors carry no HTTP status. They are named rather than
+# imported so this module works without the optional OpenAI/httpx clients.
+_TRANSIENT_ERROR_NAMES = frozenset(
+    {
+        "APIConnectionError",
+        "APITimeoutError",
+        "ConnectError",
+        "ConnectTimeout",
+        "NetworkError",
+        "PoolTimeout",
+        "ReadTimeout",
+        "RemoteProtocolError",
+        "TimeoutException",
+        "TransportError",
+        "WriteTimeout",
+    }
+)
 
 T = TypeVar("T")
 
@@ -51,6 +75,44 @@ def max_retry_after_seconds() -> float:
         logger.warning("GAOBAO_LLM_MAX_RETRY_AFTER_SECONDS is outside 1..120; using the default bound")
         return DEFAULT_MAX_RETRY_AFTER_SECONDS
     return value
+
+
+def max_retry_elapsed_seconds() -> float:
+    """Operator-bounded wall-clock budget for a single retry sequence.
+
+    Retries stop when the next attempt would cross this deadline, so a slow
+    provider cannot keep a worker inside one call beyond the configured budget.
+    """
+    raw = os.getenv("GAOBAO_LLM_RETRY_MAX_ELAPSED_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_MAX_RETRY_ELAPSED_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        logger.warning("GAOBAO_LLM_RETRY_MAX_ELAPSED_SECONDS is not a number; using the default bound")
+        return DEFAULT_MAX_RETRY_ELAPSED_SECONDS
+    if not 1.0 <= value <= MAX_RETRY_ELAPSED_SECONDS:
+        logger.warning(
+            "GAOBAO_LLM_RETRY_MAX_ELAPSED_SECONDS is outside 1..%s; using the default bound",
+            MAX_RETRY_ELAPSED_SECONDS,
+        )
+        return DEFAULT_MAX_RETRY_ELAPSED_SECONDS
+    return value
+
+
+def is_retryable_error(exc: BaseException) -> bool:
+    """True for an HTTP 429/5xx or a transient transport error.
+
+    Only a bounded provider hint set (429/500/502/503/504) and connection or
+    timeout class errors are retried. Everything else is the caller's error and
+    must propagate unchanged — no silent local/mock fallback.
+    """
+    status = _status_code(exc)
+    if status is not None:
+        return status in RETRYABLE_STATUS_CODES
+    if isinstance(exc, (ConnectionError, TimeoutError)):
+        return True
+    return type(exc).__name__ in _TRANSIENT_ERROR_NAMES
 
 
 def _status_code(exc: BaseException) -> int | None:
@@ -144,6 +206,41 @@ def bounded_retry_delay(
 # ── Retry logic ────────────────────────────────────────────────────
 
 
+def _retry_budget(max_elapsed_seconds: float | None) -> float:
+    if max_elapsed_seconds is None:
+        return max_retry_elapsed_seconds()
+    try:
+        value = float(max_elapsed_seconds)
+    except (TypeError, ValueError):
+        return max_retry_elapsed_seconds()
+    if value <= 0:
+        return 0.0
+    return min(value, MAX_RETRY_ELAPSED_SECONDS)
+
+
+def _retry_cap(max_retries: int) -> int:
+    try:
+        requested = int(max_retries)
+    except (TypeError, ValueError):
+        requested = MAX_RETRIES
+    return max(0, min(requested, HARD_MAX_RETRIES))
+
+
+def _record_retry(exc: BaseException, model: str, provider: str, _log: logging.Logger) -> None:
+    try:
+        from server.metrics import record_llm_retry
+
+        status = _status_code(exc)
+        record_llm_retry(
+            model,
+            provider,
+            status if status is not None else type(exc).__name__,
+            retry_after_used=retry_after_seconds(exc) is not None,
+        )
+    except Exception:
+        _log.debug("Failed to record LLM retry metrics", exc_info=True)
+
+
 async def retry_api_call(
     coro_factory: Callable[[], Coroutine[Any, Any, T]],
     max_retries: int = MAX_RETRIES,
@@ -152,55 +249,100 @@ async def retry_api_call(
     *,
     model: str = "unknown",
     provider: str = "unknown",
+    max_elapsed_seconds: float | None = None,
 ) -> T:
-    """Call *coro_factory* and retry on retryable status codes with
-    exponential backoff, honouring a bounded provider Retry-After hint.
+    """Call *coro_factory* and retry transient failures with bounded backoff.
+
+    Retries cover HTTP 429/500/502/503/504 and named connection/timeout errors.
+    A provider ``Retry-After`` hint is honoured up to an operator bound. The
+    loop is always finite: at most :data:`HARD_MAX_RETRIES` retries and never
+    past a wall-clock budget, so a provider outage cannot become a retry storm.
 
     Args:
         coro_factory: Factory that returns a new coroutine each call.
             Must be a callable, not a coroutine — each retry needs
             a fresh API call object.
-        max_retries: Maximum number of retries (0 = no retry).
+        max_retries: Requested retries (clamped to ``HARD_MAX_RETRIES``).
         base_delay: Base delay in seconds (doubles each retry).
         logger_name: Logger name for warnings.
+        max_elapsed_seconds: Optional wall-clock retry budget.
 
     Returns:
         The coroutine result.
 
     Raises:
-        The last exception if max retries exceeded or a non-retryable error.
+        The last exception if retries are exhausted, the budget is spent, or
+        the error is not retryable. Never substitutes a fallback result.
     """
     _log = logging.getLogger(logger_name)
-    last_exc: Exception | None = None
+    retries = _retry_cap(max_retries)
+    budget = _retry_budget(max_elapsed_seconds)
+    started = time.monotonic()
 
-    for attempt in range(max_retries + 1):
+    for attempt in range(retries + 1):
         try:
             return await coro_factory()
         except Exception as e:
-            status = _extract_status(e)
-            if status in RETRYABLE_STATUS_CODES and attempt < max_retries:
-                hinted = retry_after_seconds(e) is not None
-                delay = bounded_retry_delay(e, attempt, base_delay=base_delay)
-                _log.warning(
-                    "API call failed (status=%s), retry %d/%d in %.1fs...",
-                    status,
-                    attempt + 1,
-                    max_retries,
-                    delay,
-                )
-                try:
-                    from server.metrics import record_llm_retry
-
-                    record_llm_retry(model, provider, status, retry_after_used=hinted)
-                except Exception:
-                    _log.debug("Failed to record LLM retry metrics", exc_info=True)
-                await asyncio.sleep(delay)
-                last_exc = e
-            else:
+            if attempt >= retries or not is_retryable_error(e):
                 raise
+            delay = bounded_retry_delay(e, attempt, base_delay=base_delay)
+            if time.monotonic() - started + delay > budget:
+                _log.warning("API call failed (%s); retry budget exhausted", type(e).__name__)
+                raise
+            _log.warning(
+                "API call failed (%s), retry %d/%d in %.1fs...",
+                type(e).__name__,
+                attempt + 1,
+                retries,
+                delay,
+            )
+            _record_retry(e, model, provider, _log)
+            await asyncio.sleep(delay)
 
-    # Should not reach here, but keep the type checker happy
-    raise last_exc  # type: ignore[misc]
+    raise AssertionError("unreachable retry loop")  # pragma: no cover
+
+
+def retry_call(
+    call_factory: Callable[[], T],
+    max_retries: int = MAX_RETRIES,
+    base_delay: float = 1.0,
+    logger_name: str = __name__,
+    *,
+    model: str = "unknown",
+    provider: str = "unknown",
+    max_elapsed_seconds: float | None = None,
+) -> T:
+    """Synchronous counterpart to :func:`retry_api_call`.
+
+    Used by the synchronous LangChain provider path so its model attempts get
+    the same bounded transient-error retry rather than a single raw call.
+    """
+    _log = logging.getLogger(logger_name)
+    retries = _retry_cap(max_retries)
+    budget = _retry_budget(max_elapsed_seconds)
+    started = time.monotonic()
+
+    for attempt in range(retries + 1):
+        try:
+            return call_factory()
+        except Exception as e:
+            if attempt >= retries or not is_retryable_error(e):
+                raise
+            delay = bounded_retry_delay(e, attempt, base_delay=base_delay)
+            if time.monotonic() - started + delay > budget:
+                _log.warning("API call failed (%s); retry budget exhausted", type(e).__name__)
+                raise
+            _log.warning(
+                "API call failed (%s), retry %d/%d in %.1fs...",
+                type(e).__name__,
+                attempt + 1,
+                retries,
+                delay,
+            )
+            _record_retry(e, model, provider, _log)
+            time.sleep(delay)
+
+    raise AssertionError("unreachable retry loop")  # pragma: no cover
 
 
 def _extract_status(exc: Exception) -> int | None:

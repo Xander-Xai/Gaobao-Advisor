@@ -18,6 +18,7 @@ methodology and the quotation corpus are not redistributed.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from typing import Any
@@ -89,17 +90,38 @@ def _is_safe_number(sentence: str, match: re.Match) -> bool:
     return False
 
 
-def _has_unattributed_data(sentence: str) -> bool:
-    """综合判断:句中是否含未带来源的具体数据数字。"""
+def _has_unattributed_data(sentence: str, evidence_numbers: set[str] | None = None) -> bool:
+    """综合判断:句中是否含未带来源的具体数据数字。
+
+    ``evidence_numbers`` contains digits that are already present in the turn's
+    deterministic evidence (SQL rows / slots / retrieved chunks). A number that
+    is directly bound to that evidence is not an unverifiable claim, so it must
+    not be flagged — otherwise valid, DB-grounded answers are degraded for a
+    missing inline marker even though the row exists. Numbers absent from the
+    evidence are still flagged.
+    """
     match = _NUMBER_WITH_UNIT.search(sentence)
     if not match:
         return False
     if _is_safe_number(sentence, match):
         return False
+    if evidence_numbers is not None:
+        tokens = re.findall(r"\d+(?:\.\d+)?", match.group(0).replace(",", ""))
+        if tokens and all(token in evidence_numbers for token in tokens):
+            return False
     return True
 
 
-def validate_source_attribution(reply: str) -> str:
+def _evidence_number_set(state: dict[str, Any]) -> set[str]:
+    """Collect numeric tokens already present in this turn's deterministic evidence."""
+    raw = [str(state.get("input_text") or "")]
+    for key in ("slots", "data_query_results", "rag_chunks", "structured_result"):
+        raw.append(json.dumps(state.get(key) or {}, ensure_ascii=False, default=str))
+    text = "\n".join(raw).replace(",", "")
+    return {m.group(0) for m in re.finditer(r"\d+(?:\.\d+)?", text)}
+
+
+def validate_source_attribution(reply: str, evidence_numbers: set[str] | None = None) -> str:
     """检测回复中无来源标注的具体数字，自动追加警告。
 
     Args:
@@ -127,7 +149,7 @@ def validate_source_attribution(reply: str) -> str:
             annotated.append(sent)
             continue
         # 综合判定：是否有未带来源的具体数据
-        if _has_unattributed_data(sent):
+        if _has_unattributed_data(sent, evidence_numbers):
             stripped = sent.rstrip()
             if stripped and stripped[-1] in "。！？\n":
                 stripped = stripped[:-1]
@@ -147,7 +169,7 @@ def source_attribution_node(state: dict[str, Any]) -> dict[str, Any]:
     reply = state.get("reply", "")
     if reply:
         try:
-            reply = validate_source_attribution(reply)
+            reply = validate_source_attribution(reply, _evidence_number_set(state))
         except Exception as e:
             logger.warning("source_attribution failed: %s", e)
     trace = list(state.get("trace", []))

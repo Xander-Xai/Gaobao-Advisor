@@ -51,6 +51,7 @@
       </nav>
 
       <AdminDataPanel v-show="activeTab === 'data'" />
+      <AdminImportPanel v-if="admin.canWrite" v-show="activeTab === 'import'" />
       <AdminQualityPanel v-show="activeTab === 'quality'" />
       <AdminAgentResearchPanel v-if="admin.canWrite" v-show="activeTab === 'agent'" />
       <AdminDecisionCardPanel v-if="admin.canWrite" v-show="activeTab === 'agent'" />
@@ -69,12 +70,13 @@ import AdminDecisionCardPanel from '../components/admin/AdminDecisionCardPanel.v
 import AdminAuthorizedResearchPanel from '../components/admin/AdminAuthorizedResearchPanel.vue'
 import AdminTaskRunPanel from '../components/admin/AdminTaskRunPanel.vue'
 import AdminDataPanel from '../components/admin/AdminDataPanel.vue'
+import AdminImportPanel from '../components/admin/AdminImportPanel.vue'
 import AdminLoginPanel from '../components/admin/AdminLoginPanel.vue'
 import AdminQualityPanel from '../components/admin/AdminQualityPanel.vue'
 import AdminStatsCards from '../components/admin/AdminStatsCards.vue'
 import { useAdminStore } from '../stores/admin'
 
-type TabId = 'data' | 'quality' | 'agent' | 'audit'
+type TabId = 'data' | 'quality' | 'import' | 'agent' | 'audit'
 
 const admin = useAdminStore()
 const activeTab = ref<TabId>('data')
@@ -88,6 +90,7 @@ const visibleTabs = computed(() => {
     { id: 'data', label: '招生数据' },
     { id: 'quality', label: '质检任务' },
   ]
+  if (admin.canWrite) tabs.push({ id: 'import', label: '招生写入' })
   if (admin.canWrite) tabs.push({ id: 'agent', label: 'Agent 研究' })
   if (admin.isAdmin) tabs.push({ id: 'audit', label: '操作审计' })
   return tabs

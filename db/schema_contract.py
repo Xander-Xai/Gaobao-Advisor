@@ -50,6 +50,16 @@ SECURITY_TABLES: tuple[str, ...] = ("admin_token_revocations",)
 METADATA_TABLES: tuple[str, ...] = ("dataset_snapshots", "session_compaction_snapshots")
 USER_MEMORY_TABLES: tuple[str, ...] = ("user_memory_vaults", "user_memory_entries")
 SEMANTIC_MEMORY_TABLES: tuple[str, ...] = ("semantic_memory_entries",)
+# Java-owned write-domain tables (migration 20261206_0012). Python does not
+# write them, so they have no SQLAlchemy model; the database guard still owns
+# them (they are project tables), and verify_tables checks existence only. The
+# column contract is owned by the Alembic migration + Java integration tests.
+ADMISSION_IMPORT_TABLES: tuple[str, ...] = (
+    "admission_import_batches",
+    "admission_import_records",
+    "admission_import_requests",
+    "admission_publish_log",
+)
 
 # The legacy baseline that existed before 20261031_0003. ``adopt-existing``
 # must accept older create_all databases that lack the revocation and dataset
@@ -61,6 +71,7 @@ ALL_TABLES: tuple[str, ...] = (
     + METADATA_TABLES
     + USER_MEMORY_TABLES
     + SEMANTIC_MEMORY_TABLES
+    + ADMISSION_IMPORT_TABLES
     + ("chat_turn_receipts",)
 )
 
@@ -88,7 +99,12 @@ def _table_problems(
     *,
     ignore_indexes: frozenset[str] = frozenset(),
 ) -> list[str]:
-    expected = Base.metadata.tables[table_name]
+    expected = Base.metadata.tables.get(table_name)
+    if expected is None:
+        # Java-owned table without a Python model; existence is checked by the
+        # caller. Its column contract lives in the Alembic migration and the
+        # Java MySQL integration test.
+        return []
     problems: list[str] = []
     actual_columns = {column["name"]: column for column in inspector.get_columns(table_name)}
     expected_columns = {column.name: column for column in expected.columns}

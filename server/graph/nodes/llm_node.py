@@ -541,19 +541,22 @@ async def generate_chat_candidate(state: dict[str, Any]) -> tuple[str, bool]:
                         **_stream_usage_options(),
                         **({"extra_body": _extra} if _extra else {}),
                     )
-                    call.settle(getattr(stream, "usage", None))
-                chunks: list[str] = []
-                total_chars = 0
-                usage = None
-                async for chunk in stream:
-                    if getattr(chunk, "usage", None) is not None:
-                        usage = chunk.usage
-                    if chunk.choices and chunk.choices[0].delta.content:
-                        piece = chunk.choices[0].delta.content
-                        total_chars += len(piece)
-                        if total_chars > 16000:
-                            raise ValueError("LLM draft exceeds final-answer budget")
-                        chunks.append(piece)
+                    chunks: list[str] = []
+                    total_chars = 0
+                    usage = None
+                    async for chunk in stream:
+                        if getattr(chunk, "usage", None) is not None:
+                            usage = chunk.usage
+                        if chunk.choices and chunk.choices[0].delta.content:
+                            piece = chunk.choices[0].delta.content
+                            total_chars += len(piece)
+                            if total_chars > 16000:
+                                raise ValueError("LLM draft exceeds final-answer budget")
+                            chunks.append(piece)
+                    # Settle only after the stream is fully consumed: the async
+                    # OpenAI stream reports usage in later chunks, so settling
+                    # before iteration always recorded None and lost tokens.
+                    call.settle(usage)
                 observe_llm_usage(
                     model=cfg["model"],
                     provider=provider_label(cfg.get("base_url")),

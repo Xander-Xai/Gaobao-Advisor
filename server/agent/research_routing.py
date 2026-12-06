@@ -56,9 +56,14 @@ def classify_request(
     )
     if is_research_request and (explicit or not policy_comparison):
         return Route(DYNAMIC_RESEARCH, "explicit dynamic multi-stage research request")
-    if rag_evidence is False:
+    is_policy = bool(knowledge_query or _POLICY.search(message or ""))
+    # A missing RAG receipt blocks a *policy* answer, which has no other
+    # evidence source. It must NOT block a structured fact query: those rows
+    # come from the admissions database, so an empty RAG result is irrelevant
+    # (and treating it as REFUSE silently killed valid SQL answers).
+    if is_policy and rag_evidence is False:
         return Route(REFUSE, "no verifiable evidence; refuse or degrade instead of researching")
-    if knowledge_query or _POLICY.search(message or ""):
+    if is_policy:
         return Route(POLICY_RAG, "policy knowledge answered from verified RAG receipts")
     if _STAT.search(message or ""):
         return Route(DETERMINISTIC_STAT, "fixed statistics use deterministic SQL/tools")

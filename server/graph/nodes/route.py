@@ -6,8 +6,11 @@ from typing import Any
 
 # Required slot keys for each scene
 SCENE_CONFIGS: dict[str, dict[str, list[str]]] = {
+    # Fact-critical slots only. A structured admissions query depends on
+    # province + score/rank + subject; ``interest`` is a recommendation
+    # preference and must not block an answerable fact query with a follow-up.
     "gaokao": {
-        "required_slots": ["province", "score_rank", "subject", "interest"],
+        "required_slots": ["province", "score_rank", "subject"],
     },
     "kaoyan": {
         "required_slots": ["interest", "goal"],

@@ -94,7 +94,23 @@ class RagCache:
         if REDIS_AVAILABLE:
             redis_url = redis_url or os.getenv("REDIS_URL", "redis://localhost:6379/0")
             try:
-                self._redis = redis.from_url(redis_url, decode_responses=True)
+                # Fail fast: a missing/unreachable Redis must fall back to the
+                # in-memory cache immediately instead of blocking module import
+                # (this runs at import time via server.services.rag).
+                connect_kwargs: dict[str, Any] = {
+                    "decode_responses": True,
+                    "socket_connect_timeout": 0.5,
+                    "socket_timeout": 0.5,
+                }
+                try:
+                    from redis.backoff import NoBackoff
+                    from redis.retry import Retry
+
+                    connect_kwargs["retry"] = Retry(NoBackoff(), 0)
+                    connect_kwargs["retry_on_error"] = []
+                except Exception:  # pragma: no cover - older redis-py
+                    pass
+                self._redis = redis.from_url(redis_url, **connect_kwargs)
                 self._redis.ping()
                 logger.info("Connected to Redis at %s", redis_url)
             except Exception as e:
