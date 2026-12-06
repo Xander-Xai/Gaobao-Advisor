@@ -132,9 +132,7 @@ def _attribute_model_calls(
     for _index, event in call_events:
         at = float(event.get("at", 0))
         matches = [
-            task
-            for task in tasks
-            if (window := windows.get(task.get("run_id"))) and window[0] <= at <= window[1] + 1.0
+            task for task in tasks if (window := windows.get(task.get("run_id"))) and window[0] <= at <= window[1] + 1.0
         ]
         if not matches:
             continue

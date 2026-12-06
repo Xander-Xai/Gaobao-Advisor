@@ -155,7 +155,6 @@ def test_strict_first_pass_requires_zero_rewrites() -> None:
     assert repaired["first_pass_audit"]["success_after_rewrite_case_ids"] == ["X"]
 
 
-
 def test_clarify_and_boundary() -> None:
     assert classify_outcome(_clarify_case(), {"task_success": True}) == CORRECT_CLARIFICATION
     assert classify_outcome(_clarify_case(), {"task_success": False}) == CLARIFY_FAILURE

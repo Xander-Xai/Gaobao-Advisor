@@ -117,7 +117,10 @@ def _facts(case: dict, reply: str, route, http_status, payload) -> dict:
 
     scored = _score_case(case, {"reply": reply, "route": route, "http_status": http_status}, payload)
     dims = scored.get("dimensions") or {}
-    if scenario in ("sql_fact", "multi_turn_followup") and case.get("expected_behavior") != "ask_for_missing_fact_slots":
+    if (
+        scenario in ("sql_fact", "multi_turn_followup")
+        and case.get("expected_behavior") != "ask_for_missing_fact_slots"
+    ):
         correctness_dims = [
             "no_forbidden_school",
             "no_ineligible_school",

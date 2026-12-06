@@ -737,9 +737,7 @@ async def _run(
                 "error": error,
                 "task_success": scored["task_success"],
                 "model_draft_success": bool(
-                    scored["task_success"]
-                    and result.get("path") == "LLM_FIRST_PASS"
-                    and not result.get("degraded")
+                    scored["task_success"] and result.get("path") == "LLM_FIRST_PASS" and not result.get("degraded")
                 ),
                 "strict_first_pass": bool(
                     scored["task_success"]
