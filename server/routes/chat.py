@@ -456,7 +456,10 @@ async def _sse_generator(
             clarification = (
                 bool(missing_fields) and "question_generate" in trace_nodes and not result.get("knowledge_query")
             )
-            if clarification:
+            if result.get("boundary_reply"):
+                result["route_path"] = CLARIFY
+                result["route_reason"] = "safe boundary: unsupported scope or unknown entity"
+            elif clarification:
                 result["route_path"] = CLARIFY
                 result["route_reason"] = "missing required profile slots; asked a follow-up"
             else:

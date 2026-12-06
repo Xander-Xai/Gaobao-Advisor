@@ -30,7 +30,7 @@ def has_unbound_school_score(state: dict, candidate: str) -> bool:
             continue
         name = name.strip()
         value = row.get("min_score")
-        score = value if type(value) is int and 0 <= value <= 750 else None
+        score = value if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 750 else None
         for alias in {name, name.removesuffix("（合成）")}:
             if alias:
                 aliases.setdefault(alias, set()).add((name, score))
@@ -40,9 +40,23 @@ def has_unbound_school_score(state: dict, candidate: str) -> bool:
             continue
         match = _EXACT.fullmatch(sentence.strip())
         if match is None:
-            return True
+            # A generic "最近匹配分数线是 520 分" is not a school-bound claim;
+            # numeric containment still rejects a score absent from evidence.
+            # Only reject when a known school name is actually in this sentence
+            # but the grammar does not bind it to that school's row.
+            if any(alias and alias in sentence for alias in aliases):
+                return True
+            continue
         school = match.group("school").strip()
         matches = aliases.get(school, set())
+        if not matches:
+            # The regex can capture a generic noun phrase ("检索到的最近匹配")
+            # before the metric. Only an explicit generic reference is allowed
+            # through; every other unmatched subject (including an abbreviation
+            # such as "示例乙") is a school-bound claim that lacks a row.
+            if re.search(r"(检索|匹配|数据|系统|结果|库|来源|最近)", school):
+                continue
+            return True
         if len(matches) != 1 or next(iter(matches))[1] != int(match.group("score")):
             return True
     return False

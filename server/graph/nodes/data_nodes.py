@@ -80,10 +80,28 @@ def data_query_node(state: dict[str, Any]) -> dict[str, Any]:
 
     try:
         if scene == "gaokao":
+            from legacy.gaokao_data import DATA_YEAR
+            from server.graph.nodes.boundary import detect_boundary
+
+            boundary = detect_boundary(state)
+            if boundary:
+                results["scope_boundary"] = True
+                trace = list(state.get("trace", []))
+                trace.append({"node": "data_query", "event": "scope_boundary"})
+                return {
+                    "data_query_results": results,
+                    "reply": boundary,
+                    "boundary_reply": True,
+                    "trace": trace,
+                }
+
             province = slots.get("province")
             score = numeric_score(slots)
             subject = slots.get("subject")
             interest = slots.get("interest")
+
+            requested_years = [int(value) for value in re.findall(r"(20[1-9][0-9])\s*年", state.get("input_text", ""))]
+            year = requested_years[0] if requested_years else DATA_YEAR
 
             if province and score and subject:
                 # Normalize subject for query
@@ -91,16 +109,18 @@ def data_query_node(state: dict[str, Any]) -> dict[str, Any]:
                     "物理" if subject in ("理科", "物理") else "历史" if subject in ("文科", "历史") else subject
                 )
 
-                # Match schools
-                results["match_schools"] = dq.query_match_schools_v2(
+                # Enumerate every school reachable at this score for the exact
+                # scope. The old "稳" rank band returned only the narrow core and
+                # made "能上哪些大学" answers incomplete.
+                results["match_schools"] = dq.query_eligible_schools(
                     score=score,
                     province=province,
                     subject_type=subject_type,
-                    strategy="稳",
+                    year=year,
                 )
 
                 # One-score-one-rank
-                yfyd = dq.query_yi_fen_yi_duan(province, score, subject_type)
+                yfyd = dq.query_yi_fen_yi_duan(province, score, subject_type, year)
                 if yfyd:
                     results["rank_info"] = yfyd
 
@@ -114,6 +134,7 @@ def data_query_node(state: dict[str, Any]) -> dict[str, Any]:
                     province=province,
                     score=score,
                     subject_type=subject_type,
+                    year=year,
                 )
 
             # Major info

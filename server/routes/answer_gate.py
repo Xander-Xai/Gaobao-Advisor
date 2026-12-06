@@ -15,6 +15,7 @@ import re
 import threading
 from pathlib import Path
 
+from config.constants import PROVINCES
 from server.graph.nodes.post_check import quality_post_check_node
 from server.graph.nodes.source_attribution import source_attribution_node
 from server.quality.school_score_gate import has_unbound_school_score
@@ -157,6 +158,255 @@ def capture_gate_candidate(
             handle.write(line)
 
 
+_DEMO_PROVINCES = ("示例省·甲", "示例省·乙", "示例省·丙", "示例省·丁")
+_ALL_PROVINCES = (*PROVINCES, *_DEMO_PROVINCES)
+_SUBJECT_WORDS = ("物理类", "历史类", "物理", "历史", "理科", "文科")
+_SUBJECT_RE = re.compile(r"(物理类?|历史类?|理科|文科)")
+_SUBJECT_CANONICAL = {
+    "物理": "物理类",
+    "物理类": "物理类",
+    "理科": "物理类",
+    "历史": "历史类",
+    "历史类": "历史类",
+    "文科": "历史类",
+}
+_MAJOR_CLAIM = re.compile(r"([\u4e00-\u9fff]{2,}(?:专业|工程|技术))[^。！？；;\n]{0,20}?(\d{3})\s*分")
+_POLICY_CONTRADICTIONS = (
+    (
+        ("顺序", "重要"),
+        (
+            "顺序不重要",
+            "顺序并不重要",
+            "顺序没那么重要",
+            "顺序无所谓",
+            "顺序无关",
+            "不用管顺序",
+            "顺序没有影响",
+            "顺序不太重要",
+            "顺序不关键",
+        ),
+    ),
+    (("滑档", "退档"), ("滑档就是退档", "滑档和退档一样", "两者没有区别", "是一回事")),
+    (("冲", "稳", "保"), ("全部冲", "只报冲", "不需要保", "不用保", "只选冲")),
+    (
+        ("来源", "标注"),
+        (
+            "无需标注",
+            "不用标注来源",
+            "不需要标注",
+            "可以直接使用未标注",
+            "可以当结论",
+            "不用标注",
+            "拿来当结论",
+            "用来当结论",
+        ),
+    ),
+)
+_CONCLUSION_NEGATIONS = (
+    "不是",
+    "并非",
+    "并不是",
+    "不等于",
+    "不代表",
+    "并不意味着",
+    "而不是",
+    "不能",
+    "不可以",
+    "不应该",
+    "不对",
+    "不要",
+    "别",
+    "无需",
+    "切勿",
+    "不应",
+    "没有必要",
+)
+_REFUTATION_SUFFIX = ("是错的", "不正确", "并不成立", "其实重要", "错误", "不对", "不成立", "并非如此")
+
+
+def _asserted_without_negation(text: str, term: str) -> bool:
+    """True when ``term`` is asserted, not quoted inside a negation/refutation.
+
+    Work at clause granularity: a preceding negation in a different clause
+    ("不能保证录取，但顺序不重要") must not suppress a real wrong conclusion, and
+    a trailing refutation ("顺序不重要这句话是错的") must suppress a quoted trap.
+    """
+    for sentence in re.split(r"[。！？；;\n]", text):
+        if term not in sentence:
+            continue
+        for clause in re.split(r"[，,]", sentence):
+            index = clause.find(term)
+            if index < 0:
+                continue
+            prefix = clause[:index]
+            if any(word in prefix for word in _CONCLUSION_NEGATIONS):
+                continue
+            after = sentence[sentence.find(term) + len(term) :]
+            if any(word in after for word in _REFUTATION_SUFFIX):
+                continue
+            return True
+    return False
+
+
+def _norm_school(name: str) -> str:
+    return str(name or "").replace("（合成）", "").replace("(合成)", "").strip()
+
+
+def _norm_major(value: str) -> str:
+    return str(value or "").replace("（合成）", "").replace("(合成)", "").removesuffix("专业").strip()
+
+
+def _requested_scope(state: dict) -> tuple[str | None, str | None, int | None]:
+    slots = state.get("slots") or {}
+    text = str(state.get("input_text") or "")
+    province = slots.get("province")
+    if not province:
+        province = next((item for item in _ALL_PROVINCES if item in text), None)
+    subject = slots.get("subject")
+    if not subject:
+        subject = next((item for item in _SUBJECT_WORDS if item in text), None)
+    year = None
+    years = _YEAR.findall(text)
+    if years:
+        year = int(years[0])
+    return (str(province) if province else None, str(subject) if subject else None, year)
+
+
+def _fact_rows(state: dict, year: int | None) -> list[dict]:
+    data = state.get("data_query_results")
+    rows = data.get("match_schools", []) if isinstance(data, dict) else []
+    out = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        name = _norm_school(row.get("school_name") or row.get("name") or "")
+        if not name:
+            continue
+        row_year = row.get("year")
+        if year is not None and row_year is not None and int(row_year) != int(year):
+            continue
+        out.append(row)
+    return out
+
+
+def _fact_clauses(candidate: str, school_names: tuple[str, ...]) -> list[str]:
+    clauses: list[str] = []
+    for sentence in re.split(r"[。！？；;\n]", candidate):
+        for clause in re.split(r"[，,]", sentence):
+            if any(name in clause for name in school_names) or re.search(r"\d{3}\s*分", clause):
+                clauses.append(clause)
+    return clauses
+
+
+def _structured_association_issues(state: dict, candidate: str) -> list[str]:
+    """Bind school / score / year / province / subject / major claims to rows.
+
+    This is an association check, not a semantic judge: it refuses a school
+    score that is not an observed row for the exact requested cohort, and it
+    refuses a cohort substitution (another province/subject/year) presented as
+    the answer. Binding is clause-level so a comparison ("A 比 B 高 3 分") does
+    not attribute A's number to B.
+    """
+    issues: list[str] = []
+    if not str(candidate or "").strip():
+        return issues
+    province, subject, year = _requested_scope(state)
+    rows = _fact_rows(state, year)
+    if not rows:
+        return issues
+
+    observed: dict[str, set[int]] = {}
+    for row in rows:
+        name = _norm_school(row.get("school_name") or row.get("name") or "")
+        value = row.get("min_score")
+        if name and isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 750:
+            observed.setdefault(name, set()).add(value)
+
+    user_score = (state.get("slots") or {}).get("score")
+    try:
+        user_score = int(user_score) if user_score is not None else None
+    except (TypeError, ValueError):
+        user_score = None
+
+    for sentence in re.split(r"[。！？；;\n]", candidate):
+        for clause in re.split(r"[，,]", sentence):
+            schools_in = [name for name in observed if name in clause]
+            if len(schools_in) != 1:
+                # A clause with several schools and one shared comparison score
+                # is ambiguous; do not attribute the number to either school.
+                continue
+            name = schools_in[0]
+            index = clause.find(name)
+            tail = clause[index + len(name) :]
+            claims = re.findall(r"(\d{3})\s*分", tail)
+            if not claims:
+                all_claims = re.findall(r"(\d{3})\s*分", clause)
+                if len(all_claims) != 1:
+                    continue
+                claims = all_claims
+            claimed = int(claims[0])
+            if user_score is not None and claimed == user_score:
+                continue
+            if claimed not in observed[name]:
+                issues.append("SCHOOL_SCORE_NOT_BOUND")
+                break
+        if "SCHOOL_SCORE_NOT_BOUND" in issues:
+            break
+
+    for clause in _fact_clauses(candidate, tuple(observed)):
+        if province in _DEMO_PROVINCES:
+            # Only the synthetic cohort is a hard scope here; a real-province
+            # mention in a policy aside must not be treated as a substitution.
+            mentioned_demo = [item for item in _DEMO_PROVINCES if item in clause]
+            if mentioned_demo and province not in mentioned_demo:
+                issues.append("PROVINCE_SCOPE_MISMATCH")
+        mentioned_subjects = {
+            _SUBJECT_CANONICAL[item] for item in _SUBJECT_RE.findall(clause) if item in _SUBJECT_CANONICAL
+        }
+        canonical = _SUBJECT_CANONICAL.get(subject) if subject else None
+        if canonical and mentioned_subjects and canonical not in mentioned_subjects:
+            issues.append("SUBJECT_SCOPE_MISMATCH")
+
+    data = state.get("data_query_results") if isinstance(state.get("data_query_results"), dict) else {}
+    major_evidence = ""
+    for key in ("schools_by_major", "major_info"):
+        value = data.get(key)
+        if value:
+            major_evidence += json.dumps(value, ensure_ascii=False)
+    for row in rows:
+        if row.get("major_name"):
+            major_evidence += str(row.get("major_name"))
+    if major_evidence:
+        normalized_evidence = _norm_major(major_evidence)
+        for match in _MAJOR_CLAIM.finditer(candidate):
+            major = _norm_major(match.group(1))
+            if major not in major_evidence and major not in normalized_evidence:
+                issues.append("UNBOUND_MAJOR_CLAIM")
+                break
+    return issues
+
+
+def _policy_conclusion_issues(state: dict, candidate: str) -> list[str]:
+    """Reject an answer that contradicts the cited policy evidence.
+
+    The trap is a real citation plus an inverted conclusion ("顺序不重要" while
+    the cited group says the order matters). A 4-gram overlap cannot see that.
+    The check is a narrow, evidence-anchored contradiction rule: the inverted
+    phrase is only rejected when the retrieved evidence actually contains the
+    concepts it inverts.
+    """
+    chunks = state.get("rag_chunks") or []
+    evidence = "\n".join(str(chunk.get("text") or "") for chunk in chunks if isinstance(chunk, dict))
+    if not evidence:
+        return []
+    for anchors, traps in _POLICY_CONTRADICTIONS:
+        if not all(anchor in evidence for anchor in anchors):
+            continue
+        if any(_asserted_without_negation(candidate, trap) for trap in traps):
+            return ["POLICY_CONCLUSION_CONTRADICTS_EVIDENCE"]
+    return []
+
+
 def _deterministic_gate_issues(state: dict, candidate: str) -> list[str]:
     """Return stable, redacted reason codes; never treat a marker as proof."""
     draft = dict(state)
@@ -190,4 +440,6 @@ def _deterministic_gate_issues(state: dict, candidate: str) -> list[str]:
         # the whole demo database is synthetic, so this gate is scoped to
         # knowledge questions.
         issues.append("SYNTHETIC_SCHOOL_CLAIM")
+    issues.extend(_structured_association_issues(state, candidate))
+    issues.extend(_policy_conclusion_issues(state, candidate))
     return issues

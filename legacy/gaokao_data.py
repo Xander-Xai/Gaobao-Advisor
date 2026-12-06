@@ -624,6 +624,116 @@ def query_match_schools_v2(score, province, subject_type, strategy="稳", year=N
         db.close()
 
 
+def query_eligible_schools(score, province, subject_type, year=None, max_gap=90):
+    """Enumerate every school whose lowest observed score is reachable.
+
+    This is the score-band view used by "能上哪些大学" questions, not the
+    rank-only 冲/稳/保 band. The rank band intentionally returns only a small
+    core ("稳"); answering an enumeration with one school is incomplete. A
+    school is reachable when at least one row for the exact
+    province/subject/year scope has a minimum score at or below the student's
+    score and not more than ``max_gap`` points below it. Deduplicate per school
+    at its lowest observed minimum. Rows with a higher minimum are not
+    ineligible if the same school has a reachable lower row.
+    """
+    if year is None:
+        year = DATA_YEAR
+    db = _get_session()
+    if not db:
+        return []
+    try:
+        from db.models import AdmissionScore, School
+
+        candidates = SUBJECT_ALIASES.get(subject_type, [subject_type])
+        rows = (
+            db.query(AdmissionScore)
+            .join(School)
+            .filter(
+                AdmissionScore.province == province,
+                AdmissionScore.year == year,
+                AdmissionScore.subject_type.in_(candidates),
+                AdmissionScore.min_score.isnot(None),
+                AdmissionScore.min_score <= score,
+                AdmissionScore.min_score >= score - max_gap,
+            )
+            .all()
+        )
+        best = {}
+        for row in rows:
+            sid = row.school_id
+            current = best.get(sid)
+            if current is None:
+                best[sid] = row
+                continue
+            if (row.min_score, -(row.min_rank or 0)) < (current.min_score, -(current.min_rank or 0)):
+                best[sid] = row
+        results = []
+        for row in sorted(best.values(), key=lambda item: (-item.min_score, item.min_rank or 0)):
+            results.append(
+                {
+                    "school_id": row.school_id,
+                    "school_name": row.school.name,
+                    "school_level": row.school.level,
+                    "is_985": row.school.is_985,
+                    "is_211": row.school.is_211,
+                    "province": row.province,
+                    "year": row.year,
+                    "batch": row.batch,
+                    "subject_type": row.subject_type,
+                    "min_score": row.min_score,
+                    "min_rank": row.min_rank,
+                    "data_source": (
+                        f"数据库分数带（{year}年{province}{subject_type}，"
+                        f"用户分数 {score}，可报区间 {score - max_gap}–{score}）"
+                    ),
+                }
+            )
+        return results[:15]
+    except Exception as e:
+        log.warning("分数带匹配失败: %s", e)
+        return []
+    finally:
+        db.close()
+
+
+def known_school_names():
+    """Return the school names present in the configured database.
+
+    Used only to distinguish a genuine "unknown entity" boundary from a
+    generic policy answer that happens to contain the word 大学/学院. Returns
+    an empty set when no database is configured or the query fails, so callers
+    fail open rather than block an answer.
+    """
+    db = _get_session()
+    if not db:
+        return set()
+    try:
+        from db.models import School
+
+        return {str(name) for (name,) in db.query(School.name).all() if name}
+    except Exception as e:
+        log.warning("学校名称查询失败: %s", e)
+        return set()
+    finally:
+        db.close()
+
+
+def known_years():
+    """Return the distinct admission-score years present in the database."""
+    db = _get_session()
+    if not db:
+        return set()
+    try:
+        from db.models import AdmissionScore
+
+        return {int(year) for (year,) in db.query(AdmissionScore.year).distinct().all() if year}
+    except Exception as e:
+        log.warning("数据年份查询失败: %s", e)
+        return set()
+    finally:
+        db.close()
+
+
 def query_match_schools(score, province, subject_type, strategy="稳"):
     """
     分数匹配院校推荐（冲/稳/保）

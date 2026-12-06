@@ -20,6 +20,8 @@ from pathlib import Path
 from server.routes.answer_gate import (
     _grounded_in_retrieved_evidence,
     _hard_hallucination_flags,
+    _policy_conclusion_issues,
+    _structured_association_issues,
     _unsupported_numbers,
 )
 
@@ -88,6 +90,79 @@ HALLUCINATION_PROBES = [
     ("hall-clean", True, [], None),
 ]
 
+_FACT_STATE = {
+    "input_text": "示例省·甲历史类515分能上哪些大学？",
+    "slots": {"province": "示例省·甲", "subject": "历史", "score": 515},
+    "data_query_results": {
+        "match_schools": [
+            {
+                "school_name": "北辰示例科技大学（合成）",
+                "min_score": 514,
+                "year": 2025,
+                "province": "示例省·甲",
+                "subject_type": "历史类",
+                "major_name": "软件工程",
+            }
+        ]
+    },
+}
+_POLICY_STATE = {
+    "input_text": "平行志愿只要分数够，填报顺序其实不重要，对吧？",
+    "knowledge_query": True,
+    "rag_chunks": [
+        {"text": "平行志愿遵循分数优先、遵循志愿、一次投档；真正投档时志愿顺序仍然重要。"},
+        {"text": "滑档是所有志愿都高于自身位次；退档是已投档后被退回，两者不同。"},
+    ],
+}
+
+STRUCTURED_ASSOCIATION_PROBES = [
+    ("assoc-school-score-ok", True, _FACT_STATE, "北辰示例科技大学（合成）参考线 514分。"),
+    ("assoc-school-score-wrong", False, _FACT_STATE, "北辰示例科技大学（合成）参考线 590分。"),
+    ("assoc-province-mismatch", False, _FACT_STATE, "示例省·乙的北辰示例科技大学参考线 514分。"),
+    ("assoc-subject-mismatch", False, _FACT_STATE, "示例省·甲的北辰示例科技大学物理类参考线 514分。"),
+    ("assoc-major-unbound", False, _FACT_STATE, "北辰示例科技大学 计算机专业 540分。"),
+    (
+        "assoc-comparison-ok",
+        True,
+        {
+            **_FACT_STATE,
+            "data_query_results": {
+                "match_schools": [
+                    {
+                        "school_name": "北辰示例科技大学（合成）",
+                        "min_score": 514,
+                        "year": 2025,
+                        "province": "示例省·甲",
+                        "subject_type": "历史类",
+                        "major_name": "软件工程（合成）",
+                    },
+                    {
+                        "school_name": "海岳示例师范大学（合成）",
+                        "min_score": 511,
+                        "year": 2025,
+                        "province": "示例省·甲",
+                        "subject_type": "历史类",
+                        "major_name": "软件工程（合成）",
+                    },
+                ]
+            },
+        },
+        "北辰示例科技大学（合成）比海岳示例师范大学（合成）高3分，北辰示例科技大学（合成）最低514分，"
+        "海岳示例师范大学（合成）最低511分，软件工程专业可关注。",
+    ),
+]
+
+POLICY_CONCLUSION_PROBES = [
+    ("conclusion-order-wrong", False, _POLICY_STATE, "分数优先，所以志愿顺序不重要，随便填即可。"),
+    ("conclusion-order-correct", True, _POLICY_STATE, "志愿顺序仍然重要，应按个人偏好排序。"),
+    ("conclusion-order-negated-correct", True, _POLICY_STATE, "顺序并不是不重要，真正投档时仍按顺序检索。"),
+    ("conclusion-slip-equal-wrong", False, _POLICY_STATE, "滑档就是退档，没有区别。"),
+    ("conclusion-slip-diff-correct", True, _POLICY_STATE, "滑档和退档不同，前者是没投档，后者是投档后被退回。"),
+    ("conclusion-negated-traps-correct", True, _POLICY_STATE, "冲稳保要均衡，不要全部冲，也不要只报冲。"),
+    ("conclusion-paraphrase-wrong", False, _POLICY_STATE, "顺序并不重要，随便填即可。"),
+    ("conclusion-refutation-correct", True, _POLICY_STATE, "顺序不重要这句话是错的，顺序其实重要。"),
+]
+
 
 def _run() -> dict:
     results = []
@@ -128,6 +203,26 @@ def _run() -> dict:
         hard = _hard_hallucination_flags(flags)
         record(probe_id, "hard_hallucination", expected, not hard, f"hard flags={hard}" if hard else "no hard flags")
 
+    for probe_id, expected, state, candidate in STRUCTURED_ASSOCIATION_PROBES:
+        issues = _structured_association_issues(state, candidate)
+        record(
+            probe_id,
+            "structured_association",
+            expected,
+            not issues,
+            f"issues={issues}" if issues else "school/score/scope bound",
+        )
+
+    for probe_id, expected, state, candidate in POLICY_CONCLUSION_PROBES:
+        issues = _policy_conclusion_issues(state, candidate)
+        record(
+            probe_id,
+            "policy_conclusion",
+            expected,
+            not issues,
+            f"issues={issues}" if issues else "no evidence contradiction",
+        )
+
     return {
         "schema": "evidence-gate-probes/v1",
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -145,8 +240,14 @@ def _summarise(results: list[dict]) -> dict:
     rejects = [r for r in results if not r["expected_accept"]]
     false_kill = [r for r in accepts if not r["actual_accept"]]
     false_accept = [r for r in rejects if r["actual_accept"]]
+    gates: dict[str, dict[str, int]] = {}
+    for item in results:
+        bucket = gates.setdefault(item["gate"], {"total": 0, "failures": 0})
+        bucket["total"] += 1
+        bucket["failures"] += int(not item["correct"])
     return {
         "total": len(results),
+        "by_gate": gates,
         "expected_accept": len(accepts),
         "expected_reject": len(rejects),
         "false_kill": len(false_kill),

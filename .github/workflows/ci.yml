@@ -74,6 +74,15 @@ jobs:
           python -m benchmarks.synthetic_portfolio_eval --out /tmp/gaobao-agent-evidence/multicandidate-synthetic-evidence.json
           python -m benchmarks.taskrun_crash_recovery_eval --out /tmp/gaobao-agent-evidence/taskrun-crash-recovery.json
           python -m benchmarks.portfolio_taskrun_eval --out /tmp/gaobao-agent-evidence/portfolio-taskrun-independent-oracle.json
+      - name: Run benchmark regression contracts and offline gate probes
+        if: matrix.python-version == '3.11'
+        run: |
+          python -m pytest benchmarks/b_lite_20261206/test_metrics_contract.py \
+            benchmarks/b_lite_20261206/test_scorer_probes.py \
+            benchmarks/test_research_call_counting.py \
+            benchmarks/test_independent_oracle_probe.py \
+            -q --no-cov --override-ini addopts=''
+          python -m benchmarks.evidence_gate_probes --out /tmp/gaobao-agent-evidence/evidence-gate-probes.json
       - name: Upload synthetic Agent Harness evidence
         if: matrix.python-version == '3.11'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7.0.2
