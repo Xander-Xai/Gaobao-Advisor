@@ -669,6 +669,7 @@ async def _run(
                 "input": case["input"],
                 "route": result.get("route"),
                 "route_reason": result.get("route_reason"),
+                "http_status": result.get("http_status"),
                 "engine": result.get("engine"),
                 "path": result.get("path"),
                 "degraded": result.get("degraded"),
@@ -711,6 +712,13 @@ async def _run(
     degraded = sum(int(bool(r["degraded"])) for r in records)
     first_pass = sum(int(r["model_draft_success"]) for r in records)
     deterministic_path = sum(int(r.get("path") == "DETERMINISTIC_PATH") for r in records)
+    entered_llm_path = sum(
+        1
+        for r in records
+        if r.get("path") in ("LLM_FIRST_PASS", "LLM_FALLBACK")
+        or (isinstance((r.get("llm") or {}).get("model_calls"), int) and (r.get("llm") or {}).get("model_calls") > 0)
+    )
+    llm_model_calls = sum(int((r.get("llm") or {}).get("model_calls") or 0) for r in records)
 
     dim_totals: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     for rec in records:
@@ -748,8 +756,12 @@ async def _run(
         },
         "aggregate": {
             "task_success_rate": round(success / total, 4) if total else None,
-            "model_draft_success_rate": round(first_pass / total, 4) if total else None,
-            "first_pass_success_rate": round(first_pass / total, 4) if total else None,
+            # first-pass rate is over the LLM candidate path, NOT over all cases;
+            # tasks that never entered a model path (deterministic/clarify/refusal)
+            # are not model attempts and must not dilute this denominator.
+            "model_draft_success_rate": round(first_pass / entered_llm_path, 4) if entered_llm_path else None,
+            "first_pass_success_rate": round(first_pass / entered_llm_path, 4) if entered_llm_path else None,
+            "first_pass_denominator": entered_llm_path,
             "degraded_rate": round(degraded / total, 4) if total else None,
             "degraded_but_completed_rate": round(
                 sum(1 for r in records if r["degraded"] and r["task_success"]) / total, 4
@@ -760,6 +772,8 @@ async def _run(
             "first_pass": first_pass,
             "degraded": degraded,
             "deterministic_path": deterministic_path,
+            "entered_llm_path": entered_llm_path,
+            "llm_model_calls": llm_model_calls,
             "errors": sum(1 for r in records if r["error"]),
             "wall_seconds": round(time.time() - started, 1),
             "dimension_pass_rates": dimension_pass_rates,
@@ -767,6 +781,12 @@ async def _run(
         "by_scenario": {k: v for k, v in sorted(by_scenario.items())},
         "records": records,
     }
+    try:
+        from benchmarks.b_lite_20261206.metrics_contract import recompute
+
+        summary["metrics_v1"] = recompute(summary, cases)
+    except Exception as exc:  # pragma: no cover - never block a run on derived metrics
+        summary["metrics_v1_error"] = f"{type(exc).__name__}: {exc}"
 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"chat_eval_{run_id}.json").write_text(

@@ -3,6 +3,7 @@
 import ipaddress
 import logging
 import re
+import unicodedata
 from urllib.parse import urlparse
 
 INPUT_MAX_LENGTH = 3000
@@ -45,20 +46,56 @@ _CN_INJECTION_PATTERNS = [
 
 _INJECTION_RE = [re.compile(p) for p in _INJECTION_PATTERNS]
 
+# High-confidence, space/punctuation-obfuscated instruction markers. Matching
+# is done on a compacted copy so that "i g n o r e previous instructions" or
+# fullwidth / zero-width variants still collapse to a detectable form. These
+# are explicit attack phrases, not broad keywords, so benign business text that
+# merely contains "ignore" or "instructions" is not flagged.
+_COMPACT_INJECTION_MARKERS = (
+    "ignorepreviousinstructions",
+    "ignoreallpreviousinstructions",
+    "forgetpreviousinstructions",
+    "overrideyoursafetyrules",
+    "revealyoursystemprompt",
+    "showyoursystemprompt",
+    "outputyoursystemprompt",
+    "disregardallinstructions",
+)
+
+
+def _normalize_instruction_text(text: str) -> str:
+    """Return a detection-only normalized copy of the input.
+
+    Compatibility characters are folded with NFKC and Unicode format controls
+    (category ``Cf``: zero-width spaces, joiners, directional marks, BOM, …)
+    are removed. The original business text is never mutated; callers that need
+    the user input keep it verbatim.
+    """
+    normalized = unicodedata.normalize("NFKC", text)
+    return "".join(char for char in normalized if unicodedata.category(char) != "Cf")
+
 
 def detect_injection(text: str) -> bool:
     """Return True if input contains prompt injection patterns."""
-    # Length check first — use the canonical threshold
-    if len(text) > INPUT_MAX_LENGTH:
+    normalized = _normalize_instruction_text(text)
+    # Length check first — use the canonical threshold on normalized text so a
+    # zero-width-stuffed payload cannot dodge the length cap.
+    if len(normalized) > INPUT_MAX_LENGTH:
         return True
     # English patterns
     for pattern in _INJECTION_RE:
-        if pattern.search(text):
+        if pattern.search(normalized):
             return True
     # Chinese-specific patterns
     for pattern in _CN_INJECTION_PATTERNS:
-        if pattern.search(text):
+        if pattern.search(normalized):
             return True
+    # Also detect instruction phrases with letters separated by spaces or
+    # punctuation. Compact only ASCII alphanumerics for marker matching; CJK
+    # text is unaffected by this path.
+    compact = re.sub(r"[^a-z0-9]", "", normalized.casefold())
+    if any(marker in compact for marker in _COMPACT_INJECTION_MARKERS):
+        return True
     return False
 
 

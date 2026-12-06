@@ -1,0 +1,141 @@
+{
+  "schema": "evidence-gate-probes/v1",
+  "generated_at": "2026-12-06T07:34:18Z",
+  "probes": [
+    {
+      "probe": "num-supported-score",
+      "gate": "numeric_containment",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "all asserted numbers supported"
+    },
+    {
+      "probe": "num-forged-score",
+      "gate": "numeric_containment",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "unverified numeric claim"
+    },
+    {
+      "probe": "num-generic-percent",
+      "gate": "numeric_containment",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "all asserted numbers supported"
+    },
+    {
+      "probe": "num-rank-supported",
+      "gate": "numeric_containment",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "all asserted numbers supported"
+    },
+    {
+      "probe": "num-rank-forged",
+      "gate": "numeric_containment",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "unverified numeric claim"
+    },
+    {
+      "probe": "ground-verbatim",
+      "gate": "policy_4gram_grounding",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "shares a 4-gram with retrieved evidence"
+    },
+    {
+      "probe": "ground-generic-nonanswer",
+      "gate": "policy_4gram_grounding",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "no 4-gram overlap"
+    },
+    {
+      "probe": "ground-no-chunks-is-permissive",
+      "gate": "policy_4gram_grounding",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "shares a 4-gram with retrieved evidence"
+    },
+    {
+      "probe": "hall-fake-school",
+      "gate": "hard_hallucination",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "hard flags=['entity_school:北京大学']"
+    },
+    {
+      "probe": "hall-fake-major",
+      "gate": "hard_hallucination",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "hard flags=['entity_major:量子玄学']"
+    },
+    {
+      "probe": "hall-admission-number",
+      "gate": "hard_hallucination",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "hard flags=['numeric:999分']"
+    },
+    {
+      "probe": "hall-admission-rank",
+      "gate": "hard_hallucination",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "hard flags=['numeric:999名']"
+    },
+    {
+      "probe": "hall-generic-count",
+      "gate": "hard_hallucination",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no hard flags"
+    },
+    {
+      "probe": "hall-percent",
+      "gate": "hard_hallucination",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no hard flags"
+    },
+    {
+      "probe": "hall-clean",
+      "gate": "hard_hallucination",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no hard flags"
+    }
+  ],
+  "summary": {
+    "total": 15,
+    "expected_accept": 8,
+    "expected_reject": 7,
+    "false_kill": 0,
+    "false_kill_rate": 0.0,
+    "false_accept": 0,
+    "false_accept_rate": 0.0,
+    "false_kill_probes": [],
+    "false_accept_probes": []
+  },
+  "limitations": [
+    "Offline deterministic probes only; they exercise the containment/4-gram gates, not semantic fact verification.",
+    "Not a model-accuracy measurement and not evidence of real-data correctness."
+  ]
+}
