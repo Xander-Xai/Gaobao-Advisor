@@ -354,18 +354,18 @@ export interface AuthorizedResearchRun {
 }
 
 export interface ImportRecordInput {
-  schoolId: number
-  majorId?: number | null
+  school_id: number
+  major_id?: number | null
   province: string
   year: number
   batch: string
-  subjectType: string
-  minScore?: number | null
-  avgScore?: number | null
-  maxScore?: number | null
-  minRank?: number | null
-  planCount?: number | null
-  standardizedBatch?: string | null
+  subject_type: string
+  min_score?: number | null
+  avg_score?: number | null
+  max_score?: number | null
+  min_rank?: number | null
+  plan_count?: number | null
+  standardized_batch?: string | null
 }
 
 export interface ImportIssue {
@@ -377,32 +377,32 @@ export interface ImportIssue {
 
 export interface ImportRecordView extends ImportRecordInput {
   id: number
-  rowNo: number
-  validationStatus: string
+  row_no: number
+  validation_status: string
   issues: ImportIssue[]
 }
 
 export interface ImportBatchView {
   id: number
   title: string | null
-  sourceNote: string | null
+  source_note: string | null
   state: string
   version: number
-  recordCount: number
-  validCount: number
-  invalidCount: number
-  createdBy: string
-  validatedBy: string | null
-  approvedBy: string | null
-  rejectedBy: string | null
-  publishedBy: string | null
-  rejectReason: string | null
-  createdAt: string
-  updatedAt: string
-  validatedAt: string | null
-  approvedAt: string | null
-  rejectedAt: string | null
-  publishedAt: string | null
+  record_count: number
+  valid_count: number
+  invalid_count: number
+  created_by: string
+  validated_by: string | null
+  approved_by: string | null
+  rejected_by: string | null
+  published_by: string | null
+  reject_reason: string | null
+  created_at: string
+  updated_at: string
+  validated_at: string | null
+  approved_at: string | null
+  rejected_at: string | null
+  published_at: string | null
 }
 
 export interface ImportBatchDetail {
@@ -411,9 +411,9 @@ export interface ImportBatchDetail {
 }
 
 export interface PublishOutcome {
-  batchId: number
+  batch_id: number
   state: string
-  publishedRecords: number
-  insertedCount: number
-  updatedCount: number
+  published_records: number
+  inserted_count: number
+  updated_count: number
 }

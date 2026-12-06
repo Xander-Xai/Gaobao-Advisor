@@ -57,7 +57,7 @@
         class="w-full rounded bg-slate-50 p-2 text-left text-xs hover:bg-slate-100"
         @click="openBatch(b.id)"
       >
-        #{{ b.id }} · {{ b.state }} · valid {{ b.validCount }}/{{ b.recordCount }} · invalid {{ b.invalidCount }}
+        #{{ b.id }} · {{ b.state }} · valid {{ b.valid_count }}/{{ b.record_count }} · invalid {{ b.invalid_count }}
       </button>
     </div>
 
@@ -66,8 +66,8 @@
         批次 #{{ detail.batch.id }} · 状态 {{ detail.batch.state }} · 版本 {{ detail.batch.version }}
       </p>
       <p class="text-xs text-slate-600">
-        记录 {{ detail.batch.recordCount }} · 有效 {{ detail.batch.validCount }} · 无效 {{ detail.batch.invalidCount }}
-        · 审核人 {{ detail.batch.approvedBy || '—' }} · 发布人 {{ detail.batch.publishedBy || '—' }}
+        记录 {{ detail.batch.record_count }} · 有效 {{ detail.batch.valid_count }} · 无效 {{ detail.batch.invalid_count }}
+        · 审核人 {{ detail.batch.approved_by || '—' }} · 发布人 {{ detail.batch.published_by || '—' }}
       </p>
       <div class="flex flex-wrap gap-2">
         <button type="button" data-testid="import-validate" :disabled="busy" class="rounded border px-3 py-2 text-xs" @click="validateBatch">质检</button>
@@ -75,12 +75,12 @@
         <button type="button" data-testid="import-publish" :disabled="busy" class="rounded bg-slate-900 px-3 py-2 text-xs text-white" @click="publishBatch">发布</button>
       </div>
       <p v-if="publishOutcome" data-testid="import-outcome" class="text-xs text-emerald-700">
-        已发布 {{ publishOutcome.publishedRecords }} 条（新增 {{ publishOutcome.insertedCount }} / 更新 {{ publishOutcome.updatedCount }}）
+        已发布 {{ publishOutcome.published_records }} 条（新增 {{ publishOutcome.inserted_count }} / 更新 {{ publishOutcome.updated_count }}）
       </p>
       <ul class="max-h-64 space-y-1 overflow-auto text-xs">
         <li v-for="r in detail.records" :key="r.id" class="rounded bg-slate-50 p-2">
-          #{{ r.rowNo }} · {{ r.validationStatus }} ·
-          {{ r.schoolId }} / {{ r.majorId ?? 'NULL' }} · {{ r.province }} {{ r.subjectType }} {{ r.year }}
+          #{{ r.row_no }} · {{ r.validation_status }} ·
+          {{ r.school_id }} / {{ r.major_id ?? 'NULL' }} · {{ r.province }} {{ r.subject_type }} {{ r.year }}
           <span v-if="r.issues.length" class="text-red-700"> · {{ r.issues.map((i) => i.code).join(', ') }}</span>
         </li>
       </ul>
@@ -98,20 +98,20 @@ const payloadText = ref(
   JSON.stringify(
     {
       title: '示例合成招生导入',
-      sourceNote: 'SYNTHETIC_DEMO',
+      source_note: 'SYNTHETIC_DEMO',
       records: [
         {
-          schoolId: 1,
-          majorId: 1,
+          school_id: 1,
+          major_id: 1,
           province: '示例省·甲',
           year: 2025,
           batch: '本科批',
-          subjectType: '物理类',
-          minScore: 526,
-          avgScore: 561,
-          maxScore: 596,
-          minRank: 12350,
-          planCount: 50,
+          subject_type: '物理类',
+          min_score: 526,
+          avg_score: 561,
+          max_score: 596,
+          min_rank: 12350,
+          plan_count: 50,
         },
       ],
     },

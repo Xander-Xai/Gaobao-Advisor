@@ -203,7 +203,7 @@ export const adminApi = {
     })
   },
   createImportBatch(
-    payload: { title?: string; sourceNote?: string; records: ImportRecordInput[] },
+    payload: { title?: string; source_note?: string; records: ImportRecordInput[] },
     javaToken: string,
     idempotencyKey: string,
   ): Promise<ImportBatchDetail> {

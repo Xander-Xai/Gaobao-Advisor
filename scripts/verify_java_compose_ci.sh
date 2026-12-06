@@ -163,27 +163,27 @@ headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json
 # validation proves the write path, not a fixture mismatch.
 with urllib.request.urlopen(base + "/api/v1/catalog/admissions?year=2025&limit=50", timeout=10) as response:
     admissions = json.load(response)
-pairs = [row for row in admissions["items"] if row.get("majorId") is not None]
+pairs = [row for row in admissions["items"] if row.get("major_id") is not None]
 assert pairs, admissions
-school_id = pairs[0]["schoolId"]
-major_id = pairs[0]["majorId"]
+school_id = pairs[0]["school_id"]
+major_id = pairs[0]["major_id"]
 
 payload = {
     "title": "CI synthetic write chain",
-    "sourceNote": "SYNTHETIC_DEMO",
+    "source_note": "SYNTHETIC_DEMO",
     "records": [
         {
-            "schoolId": school_id,
-            "majorId": major_id,
+            "school_id": school_id,
+            "major_id": major_id,
             "province": "示例省·写入验证",
             "year": 2025,
             "batch": "本科批",
-            "subjectType": "物理类",
-            "minScore": 500,
-            "avgScore": 540,
-            "maxScore": 580,
-            "minRank": 12345,
-            "planCount": 30,
+            "subject_type": "物理类",
+            "min_score": 500,
+            "avg_score": 540,
+            "max_score": 580,
+            "min_rank": 12345,
+            "plan_count": 30,
         }
     ],
 }
@@ -222,7 +222,7 @@ with urllib.request.urlopen(
     base + "/api/v1/catalog/admissions?province=" + urllib.parse.quote("示例省·写入验证") + "&year=2025", timeout=10
 ) as response:
     page = json.load(response)
-assert page["total"] == 1 and page["items"][0]["minScore"] == 500, page
+assert page["total"] == 1 and page["items"][0]["min_score"] == 500, page
 print("Java admissions write chain (Nginx -> Gateway -> Catalog -> MySQL): PASS")
 PY
 
