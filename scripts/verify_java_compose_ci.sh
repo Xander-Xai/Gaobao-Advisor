@@ -206,7 +206,7 @@ detail = call("POST", "/api/v1/admin/admissions/import-batches", payload, idem="
 batch_id = detail["batch"]["id"]
 assert detail["batch"]["state"] == "DRAFT", detail
 detail = call("POST", f"/api/v1/admin/admissions/import-batches/{batch_id}/validate")
-assert detail["batch"]["state"] == "VALIDATED" and detail["batch"]["validCount"] == 1, detail
+assert detail["batch"]["state"] == "VALIDATED" and detail["batch"]["valid_count"] == 1, detail
 
 # Unreviewed staged data must not be visible to the read API.
 with urllib.request.urlopen(
@@ -217,7 +217,7 @@ with urllib.request.urlopen(
 detail = call("POST", f"/api/v1/admin/admissions/import-batches/{batch_id}/approve")
 assert detail["batch"]["state"] == "APPROVED", detail
 outcome = call("POST", f"/api/v1/admin/admissions/import-batches/{batch_id}/publish")
-assert outcome["publishedRecords"] == 1, outcome
+assert outcome["published_records"] == 1, outcome
 with urllib.request.urlopen(
     base + "/api/v1/catalog/admissions?province=" + urllib.parse.quote("示例省·写入验证") + "&year=2025", timeout=10
 ) as response:
