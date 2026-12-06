@@ -8,12 +8,13 @@ reports remain historical snapshots.
 
 ## 0. Status
 
-`REMEDIATION_COMPLETE_PENDING_FINAL_CI_AND_RELEASE`.
+`RELEASED_AND_FROZEN_WITH_EXTERNAL_PRODUCTION_LIMITATIONS`.
 
 - Engineering fixes are implemented and verified on synthetic data.
-- Final v3.3.0 tag/Release is created only after the exact PR head passes CI and
-  is merged; the Release notes bind the merged `master` SHA.
-- Production (`PRODUCTION_VALIDATED`) is **not** claimed.
+- PR #255 merged to `master` as `7f0c0a2908415cdedcfbed6264e81f6a899641f6`.
+- Release `v3.3.0` and tag point to that commit; master CI (CI, CodeQL, Java
+  Services) is green.
+- Production (`PRODUCTION_VALIDATED`) is **not** claimed; production is HOLD.
 
 ## 1. R01–R16
 
@@ -30,11 +31,11 @@ reports remain historical snapshots.
 | R09 | `FIXED_AND_VERIFIED` | avg ordering, 0–1000 scale alignment, future-year rejection, NFKC normalization, pre-staging syntax validation, actor-scoped idempotency, publish preconditions, 4xx mapping, `rejected_by/at`; 16 real-MySQL IT pass. |
 | R10 | `FIXED_AND_VERIFIED` | Gateway routes `/api/v1/admin/admissions/import-batches` to Java; Vue workbench adds a 招生写入 panel; CI java-compose smoke now runs Nginx→Gateway→Java→MySQL create/validate/approve/publish with invisible-until-publish. Java HTTP IT (16) + frontend typecheck/build (138 tests) pass. |
 | R11 | `FIXED_AND_VERIFIED` | 0012 object-granular idempotent; 0013 strict unique-expression index verification; `scripts/admissions_duplicate_audit.py` read-only dry-run/plan. Isolated MySQL 8.4: fresh upgrade to head `20261206_0013`; 12 migration/duplicate tests pass. |
-| R12 | `EXTERNAL_CONSTRAINT_VERIFIED` | `setup_full_env.py` writes PBKDF2 hash (FP) and generated local service secrets (TP by rule). Hardened atomic 0600 / symlink-safe writes. Alert #33 remains open on master; token lacks `security_events` to dismiss. Post-merge re-scan/dismissal requires repo-admin action. Assessment corrected in `docs/security/codeql-33-assessment.md`. |
+| R12 | `FIXED_AND_VERIFIED` | `setup_full_env.py` writes PBKDF2 hash (FP) and generated local service secrets (TP by rule). Hardened atomic 0600 / symlink-safe writes. Post-merge CodeQL on master re-scanned the changed flow and marked alert #33 `state=fixed`; open code-scanning alerts = 0. Assessment retained in `docs/security/codeql-33-assessment.md`. |
 | R13 | `RESOLVED_BY_DESIGN_CHANGE` | Formal research chain (`research_supervisor`→`admissions_research_taskrun`→`admissions_deepagents`) imports no synthetic/readonly/decision-card assets; boundary test extended. Synthetic TaskRun plumbing remains a lab (shared data-shape only), documented in `formal-vs-labs.md`; no second formal engine. |
 | R14 | `FIXED_AND_VERIFIED` | MySQL IT count 16; PR-open wording; gold attestation status; research default-on-when-configured; deterministic SQL vs ordinary LangGraph naming; current test/CI totals bound to SHA. |
 | R15 | `FIXED_AND_VERIFIED` | `INTERVIEW-EVIDENCE-PACK.md` rewritten with final metrics, boundaries and bad cases. |
-| R16 | `PENDING_CI_MERGE_RELEASE` | Merge PR #255 after exact-head CI; tag/Release v3.3.0; freeze. |
+| R16 | `FIXED_AND_VERIFIED` | PR #255 merged (`7f0c0a2`); tag/Release `v3.3.0` on that commit; master CI green; project frozen. |
 
 ## 2. Chat evaluation (synthetic, real MiniMax-M3.1-Flash)
 
