@@ -4,6 +4,37 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## Unreleased — evaluation & security remediation (2026-12-06)
+
+Post-v3.3.0 remediation of root causes found by the panoramic audit. Synthetic
+engineering evidence only; production remains **HOLD**.
+
+- **Chat metric contract.** Added `benchmarks/b_lite_20261206/metrics_contract.py`
+  with mutually exclusive outcome classes and explicit numerator/denominator/
+  condition per metric. The model first-pass rate now uses the LLM candidate
+  path as its denominator (11/12), not N=32. The raw receipt is unchanged;
+  metrics are recomputed to `metrics_recomputed_232231Z.json`. `eval_chat.py`
+  no longer reports the over-N first-pass rate and embeds `metrics_v1`.
+- **Research model-call accounting.** Root cause of "249 vs 77" was a request
+  log reused across runs (90+82+77) plus post-hoc journal attribution. The
+  harness now counts one `end`/`error` row per logical call in a fresh per-run
+  log, asserts the log reset, and reports attributed vs unattributed calls. The
+  historical 77 is retired as a measurement claim. Validated on a live 1-task
+  run (7 calls, 7 attributed).
+- **Prompt-injection normalization.** Detection now runs on an NFKC-normalized,
+  format-control-stripped detection copy (business input untouched) plus
+  compact-marker matching. Fixes 2 real bypasses (fullwidth, spaced-letter) with
+  0 false positives on the benign corpus (`tests/test_prompt_injection_adversarial.py`).
+- **Java test accounting.** Corrected the unit count to 77 (69 catalog + 8
+  gateway, `mvn test`) and wired the 16 real-MySQL IT into CI
+  (`java-mysql-integration`: MySQL 8.4 service + Alembic pre-migration, fails
+  closed if DB absent).
+- **Evidence-gate calibration.** Offline labelled probes
+  (`benchmarks/evidence_gate_probes.py`) show 0 false-kill / 0 false-accept
+  across numeric-containment, 4-gram grounding and hard-flag gates.
+- **Docs.** Unified the metrics source of truth and added
+  `docs/evaluation/INDEX.md` marking current vs historical receipts.
+
 ## v3.3.0 — B-Lite + Java governance (2026-12-06)
 
 Engineering release on synthetic data; production remains **HOLD**. No new

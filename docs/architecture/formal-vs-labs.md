@@ -39,3 +39,19 @@ Gaobao keeps two kinds of code that must not be confused:
   it is intentionally deferred so the verified formal research path is not
   destabilised. The formal research journal and the synthetic TaskRun store
   reject each other's schema by design.
+
+## 2026-12-06 remediation decision
+
+The panoramic audit flagged lab/formal mixing, tracked `legacy/`, and a large
+test/doc surface. This round deliberately **did not** perform large physical
+moves (moving `synthetic_*`/`readonly_*`/`decision_card_*` into a new package,
+deleting `legacy/`, or mass-renaming docs) because the import boundary is already
+enforced by `tests/test_formal_labs_boundary.py` and a bulk move would risk the
+frozen v3.3.0 evidence chain for no interview-relevant gain. Instead this round:
+
+- consolidated evaluation provenance into `docs/evaluation/INDEX.md`
+  (current vs historical receipts), and
+- kept the formal-research import boundary as the enforced contract.
+
+A future move of the synthetic data models to a neutral module remains an
+explicitly deferred, non-blocking refactor.

@@ -47,8 +47,11 @@ master CI is green. Production remains HOLD. The current acceptance ledger is
 - **Java admissions write domain**: import -> validate -> review -> atomic
   publish into `admission_scores`; idempotency key+hash, optimistic
   `(id,state,version)` concurrency, server-side token→role auth, audit,
-  forced-failure rollback. **VERIFIED** by 48 Java unit tests + 16 real-MySQL
-  integration tests (`AdmissionImportMySqlIT`). See
+  forced-failure rollback. **VERIFIED** by **77 JVM unit tests (69 catalog + 8
+  gateway, `mvn test`, no database) + 16 real-MySQL integration tests**
+  (`AdmissionImportMySqlIT`, MySQL 8.4 at Alembic head `20261206_0013`). The IT
+  is now wired into CI (`java-mysql-integration` job: MySQL service + Alembic
+  pre-migration; fails closed if the DB is absent). See
   `docs/business/admissions-import-governance.md`.
 - **Architecture**: `server/routes/answer_gate.py` extracted; formal-vs-labs
   boundary test; experiment API operator+feature gated. **VERIFIED** by
@@ -56,23 +59,52 @@ master CI is green. Production remains HOLD. The current acceptance ledger is
 - **CodeQL #33**: atomic 0600-from-creation credentials write; FP assessment in
   `docs/security/codeql-33-assessment.md`. Alert **not auto-dismissed** (token
   lacks `security_events` scope); dismissal rationale documented.
+- **Input-safety normalization**: prompt-injection detection now runs on an
+  NFKC-normalized, format-control-stripped *detection copy* (business input is
+  untouched), plus compact-marker matching for space/punctuation obfuscation.
+  Fixes 2 real bypasses (fullwidth and spaced-letter) with 0 false positives on
+  the benign corpus. **VERIFIED** by `tests/test_prompt_injection_adversarial.py`.
 
-### Real-model evaluation (candidate, synthetic)
+### Real-model evaluation (synthetic, single run)
 
-- Model `MiniMax-M3.1-Flash`; N=32 chat turns; deterministic oracle;
-  candidate-generated gold (not human blind).
-- **Delivered task success 32/32 (100%)**; **first-pass 16/32 (50%)**;
-  **degraded 16/32 (50%), all completed via deterministic fallback**.
+- Model `MiniMax-M3.1-Flash`; N=32 chat turns; deterministic multi-dimension
+  oracle `b-lite-chat-oracle-v2`; gold is **owner-attested, not independent
+  blind**. Metrics are recomputed from the raw receipt by
+  `benchmarks/b_lite_20261206/metrics_contract.py`.
+- **System end-to-end task success 32/32** (deterministic SQL answers 9; model
+  first-pass 11; deterministic fallback 1; expected clarification 7; correct
+  refusal 4). This is a *delivery* rate, not model accuracy.
+- **Model first-pass 11/12 = 91.7% on the LLM candidate path** (denominator =
+  tasks that actually entered a model path). It is **not** 11/32 and must not be
+  read as model accuracy.
+- Degraded 1/32 (the single fallback caught a model draft rejected by the
+  evidence gate).
+- Research, 12 synthetic tasks through the formal entrypoint: 10
+  `VERIFIED_RESEARCH`, 1 `VERIFIED_PARTIAL_RESEARCH`, 1 expected
+  `no_admission_history`, 0 transport failures, 11 Sandbox executions.
 - Paired structured comparison (12 tasks): deterministic no-model workflow
-  **12/12 @0.11s / 0 model calls** vs real-model graph **12/12 final (4/12
-  first-pass) @24.6s / ≥1 call**.
-- Receipt: `artifacts/b_lite_20261206/chat_eval_20261205T193522Z.json`;
-  comparison `artifacts/b_lite_20261206/workflow_vs_agent_20261205T193911Z.json`;
-  write-up `docs/evaluation/b-lite-real-model-eval-20261206.md`.
-- Do **not** read this as model accuracy, blind generalization, or production
+  12/12 @~0.01s / 0 calls vs Deep Agents 12/12 final (7/12 first-pass) @~12.85s /
+  25 calls. Structured tasks favor the deterministic path.
+- Receipts: chat `artifacts/b_lite_20261206/chat_eval_20261205T232231Z-final.json`
+  (recomputed: `artifacts/b_lite_20261206/metrics_recomputed_232231Z.json`);
+  research `artifacts/research_eval_20261206/research_eval_20261206T010547Z_reclassified.json`.
+  Do **not** read these as model accuracy, blind generalization or production
   readiness.
 
+### Research model-call accounting (remediated 2026-12-06)
+
+The historical "77 calls" (and earlier 90/172/82/249) came from a request log
+reused across runs (90+82+77=249 cumulative lines) with post-hoc journal-window
+attribution. That figure is **retired as a resume claim**. The harness now counts
+at a single boundary — one `end`/`error` row per logical model call in a
+**fresh per-run log** — and reports attributed vs unattributed calls explicitly.
+Validated on a live 1-task run: 7 calls, 7 attributed, 0 unattributed
+(`artifacts/remediation_20261206/research_call_count_smoke_rs4.json`); a
+transient provider failure in another run produced an explicit `error` row
+(8 calls) rather than being hidden.
+
 ### Still external (unchanged)
+
 
 Authorized real admissions data + independent human gold; provider billing/real
 429 contract; production UAT/HA/SLO/multi-tenant; RAG retrieval gold (owned by
