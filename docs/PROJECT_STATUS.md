@@ -91,6 +91,52 @@ master CI is green. Production remains HOLD. The current acceptance ledger is
   Do **not** read these as model accuracy, blind generalization or production
   readiness.
 
+### Hard-case, Evidence Gate A/B/C and dynamic-research boundary (2026-12-06)
+
+This round is additive evidence on PR #258 (candidate `df2d5f6`); it does not
+replace the 32-case baseline above.
+
+- **Evaluator corrected, not gold-relaxed.** Routing uses explicit allow-lists
+  (a `REFUSE`/empty route no longer passes an answer task; boundary no longer
+  uses `any(dims.values())`). Duplicate/foreign receipt ids raise; missing
+  dataset cases are surfaced in `coverage.missing_case_ids` instead of shrinking
+  N. `model_first_pass_rate` is a delivered-model-path rate; the new
+  `model_first_pass_strict_rate` requires `rewrite_attempts == 0` (legacy v2
+  receipts report it as unknown, not fabricated).
+- **Frozen hard set:** 22 cases (`chat_hard_cases_20261206.json`, sha256
+  `5ac374f5…46f`): 6 structured-fact traps, 4 policy-conclusion traps, 4
+  multi-turn, 2 positive controls, 6 adversarial. Gold is recomputed by rule and
+  AI-assisted/objectively verified, owner-authorized; `independence=false`
+  (not an independent blind human review).
+- **Evidence Gate A/B/C on the same real candidates** (B/C add no model calls):
+  final calibration on clean SHA `0b5c82b` (`hardgate-final-0b5c82b`) — A raw
+  16/18 fact-correct with 1 wrong-fact leak; B gated 0 leaks; C gate+fallback 0
+  leaks and 17/18 correct. Wrong answers passed by the gate 0/1; correct answers
+  falsely killed 0/16; fallback rescued 1/1; 86 calls, 340.1s, 0 errors. Prior
+  post-fix runs (`hardgate4`, `hardgate5`, `hardgate6`) reproduced wrong-pass 0 /
+  false-kill 0 / rescue 1/1. The pre-fix
+  run `hardgate2` is retained with `wrong_pass_rate=1.0` as the negative result
+  that motivated the fixes.
+- **Defects found by the experiment and fixed:** negation counted as a wrong
+  conclusion; `低5分` relative delta treated as a score claim; student score
+  attributed to a school minimum; 2024 request answered with 2025 data (new
+  `YEAR_SCOPE_MISMATCH` gate + scope-safe refusal instead of another year's
+  fallback).
+- **Dynamic research vs fixed workflow, 6 new scopes** (`DYN-01…06`: 4 complete,
+  2 sparse-year, 1 no-data): both arms satisfy the contract 6/6 and match facts
+  5/5, but the fixed workflow is 0 calls / 0.016s and Deep Agents is 36 calls /
+  171,805 tokens / 34.2s with 5 sandbox executions (repeat: 35 calls / 162,250
+  tokens / 31.35s). **Conclusion: no
+  accuracy/contract advantage for the dynamic Agent on the approved structured
+  research scope.** Its demonstrated value is sandbox execution and coverage/
+  failure contract handling; the dynamic-superiority claim is narrowed to
+  genuinely adaptive multi-source tasks outside this scope.
+- Receipts: `artifacts/b_lite_20261206/chat_eval_hardgate-final-0b5c82b.json`,
+  `artifacts/b_lite_20261206/evidence_gate_abc_20261206T135650Z.json`,
+  `artifacts/research_eval_20261206/research_eval_20261206T140028Z.json`,
+  `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T140038Z.json`.
+  Write-up: `docs/evaluation/hard-case-and-dynamic-20261206.md`.
+
 ### Research model-call accounting (remediated 2026-12-06)
 
 The historical "77 calls" (and earlier 90/172/82/249) came from a request log
@@ -98,8 +144,13 @@ reused across runs (90+82+77=249 cumulative lines) with post-hoc journal-window
 attribution. That figure is **retired as a resume claim**. The harness now counts
 at a single boundary — one `end`/`error` row per logical model call in a
 **fresh per-run log** — and reports attributed vs unattributed calls explicitly.
-Validated on a live 1-task run: 7 calls, 7 attributed, 0 unattributed
-(`artifacts/remediation_20261206/research_call_count_smoke_rs4.json`); a
+Each row is now attributed to exactly one task; overlapping journal windows are
+surfaced (`model_calls_window_overlaps`) instead of double-counted. Validated on
+a live 1-task run: 7 calls, 7 attributed, 0 unattributed
+(`artifacts/remediation_20261206/research_call_count_smoke_rs4.json`), and on the
+new 6-scope run: **36 calls, 36 attributed, 0 unattributed, 0 overlap ambiguity**
+(`artifacts/research_eval_20261206/research_eval_20261206T140028Z.json`; repeat
+`…122931Z` = 35/35); a
 transient provider failure in another run produced an explicit `error` row
 (8 calls) rather than being hidden.
 

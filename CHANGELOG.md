@@ -31,9 +31,43 @@ engineering evidence only; production remains **HOLD**.
   closed if DB absent).
 - **Evidence-gate calibration.** Offline labelled probes
   (`benchmarks/evidence_gate_probes.py`) show 0 false-kill / 0 false-accept
-  across numeric-containment, 4-gram grounding and hard-flag gates.
-- **Docs.** Unified the metrics source of truth and added
-  `docs/evaluation/INDEX.md` marking current vs historical receipts.
+  across numeric-containment, 4-gram grounding and hard-flag gates. These are
+  offline probes only; the business experiment below is the primary evidence.
+- **Evaluator correctness.** `metrics_contract.py` now uses explicit route
+  allow-lists (no `bool(route) and route != "CLARIFY"`, no `any(dims.values())`),
+  raises on duplicate/foreign case ids, surfaces missing cases instead of
+  shrinking N, and separates delivered-model-path rate from a provable
+  `rewrite_attempts == 0` strict first-pass rate. Research call attribution
+  assigns each `end`/`error` row to exactly one task and surfaces overlapping
+  windows instead of double-counting.
+- **Hard set + Evidence Gate A/B/C.** Frozen 22-case hard dataset
+  (`chat_hard_cases_20261206.json`, AI-assisted objective Gold,
+  `independence=false`). On the same real model candidates: raw draft leaked
+  1/18 wrong facts, gate and gate+fallback leaked 0/18, wrong answers passed
+  0/1, correct answers falsely killed 0/16, fallback rescued 1/1; reproduced on
+  three post-fix runs. The pre-fix run (`hardgate2`, wrong-pass 1.0) is retained.
+  Root-cause fixes: negation-aware conclusions, relative-delta exclusion,
+  student-score exclusion from school grounding, and a `YEAR_SCOPE_MISMATCH` gate.
+  Final calibration receipts were produced on clean SHA `0b5c82b`
+  (`git_dirty=false`); the later docs/artifact commit does not change eval code.
+- **Dynamic research boundary.** 6 new scopes through the real Deep Agents +
+  Sandbox + Oracle path: contract 6/6 for both arms, fact hash 5/5, but the fixed
+  workflow used 0 calls / 0.016s vs Deep Agents 36 calls / 171,805 tokens /
+  34.2s (repeat 35 calls / 31.35s). Recorded as a
+  **limited/negative** result: no accuracy advantage on the approved structured
+  research scope; dynamic value is sandbox execution and coverage/failure
+  contract handling.
+- **Engineering subtraction.** Removed confirmed-dead code/docs with zero
+  runtime references: `server/quality/feedback/rewriter.py`,
+  `server/services/llm_router.py` (+ dedicated test), `scripts/update_data.py`
+  (broken import), obsolete quotation/RAG seed scripts, `docs/web-deployment-guide.md`,
+  `docs/og-image-spec.md`, and stale `tasks/` drafts. Added a read-only
+  worktree/local-evidence disposition ledger
+  (`docs/validation/local-worktree-disposition-20261206.md`); no worktree with
+  unique content was deleted.
+- **Docs.** Unified the metrics source of truth, added
+  `docs/evaluation/INDEX.md` current/historical receipts, and added
+  `docs/evaluation/hard-case-and-dynamic-20261206.md`.
 
 ## v3.3.0 — B-Lite + Java governance (2026-12-06)
 

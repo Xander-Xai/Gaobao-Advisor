@@ -285,10 +285,12 @@ python -m pytest tests/test_research_default_governance.py tests/test_chat_resea
 | Context / Session Snapshot | IMPLEMENTED / INTEGRATED | 标准本地合成全栈快照与隐私负例 | 用户真实记忆收益、生产隐私验收未完成 |
 | Skills 与长期偏好记忆 | IMPLEMENTED；结构化偏好 opt-in，语义记忆默认 OFF | 合成与隔离测试；上下文/技能历史 A/B 负向结果保留 | 真实用户偏好安全与效果未测 |
 | Sandbox | IMPLEMENTED / INTEGRATED（研究分析范围） | CI Docker 安全负例与合成描述性分析 | 多租户生产隔离未验证 |
-| Agent Eval / 优化门禁 | IMPLEMENTED；合成 Eval 已集成 CI | 确定性/脚本化 Oracle、预算和回执完整性；真实 `/api/v1/chat` MiniMax 验收 13/13、Provider 故障降级 13/13 | 真实模型配对实验、独立人工 Gold 未完成 |
+| Agent Eval / 优化门禁 | IMPLEMENTED；合成 Eval 已集成 CI | 确定性/脚本化 Oracle、预算和回执完整性；真实 `/api/v1/chat` MiniMax 验收 13/13、Provider 故障降级 13/13；新增 22 条困难集与真实模型 Evidence Gate A/B/C（同一候选三变体） | 独立第三方人工盲审、更大样本与生产 UAT 未完成 |
 | Java / FastAPI / Vue 全栈 | IMPLEMENTED / INTEGRATED / MERGED | 主线 CI 含 Python、Vue、MySQL、Redis、Compose smoke；Java 招生历史与多条件筛选 `/catalog/screen` 在真实 MySQL 8.4 本地联调通过（`total=3048`，provenance 1.1.0） | 真实业务部署、容量/SLO 未验证；只读单机，非 Java 平台宣称 |
 
 唯一动态状态入口为 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)，其中记录当前边界、证据链接及实时 GitHub 查询方式。当前分支、Issue、PR、CI、Release 等可能变化的信息请以 GitHub 为准。
+
+2026-12-06 补缺轮（PR #258，候选 SHA `df2d5f6`）：**评测器修正**——路由改为显式允许集合（`REFUSE`/空路由不再算对），边界不再用 `any(dims)`，重复/缺失/异常 case 显式处理（不静默缩小分母），`11/12` 更名为“已交付模型路径通过率”并新增可证明的 `rewrite_attempts==0` 严格首次通过率；Research 调用归因改为每个 `end/error` 只归属一个任务，重叠窗口显式暴露、不重复计数。**困难集**：22 条（6 结构化事实陷阱、4 政策结论陷阱、4 多轮、2 正控、6 对抗）冻结于 `benchmarks/b_lite_20261206/datasets/chat_hard_cases_20261206.json`，Gold 由合成数据按规则重算，AI 辅助客观核验、业主授权（`independence=false`，非独立盲审）。**Evidence Gate A/B/C**（同一批真实模型候选，B/C 不增加模型调用）：A 原始草稿 16/18 事实正确、1 条错误事实泄漏；B 门禁 0 泄漏；C 门禁+确定性回退 0 泄漏、17/18 正确；错误放行 0/1、正确误杀 0/16、回退挽救 1/1；三次修复后独立复跑结论一致；最终在干净 SHA `0b5c82b`（`git_dirty=false`）定标复跑。修复前负结果 `hardgate2`（错误放行 1.0）保留。**动态研究对照**：6 个新范围（4 完整、2 稀疏年份、1 无数据）经真实 Deep Agents + Sandbox + 宿主 Oracle，固定 Workflow 与 Deep Agents 契约均 6/6、事实哈希 5/5，但 A 为 0 调用/0.016s、B 为 36 调用/171,805 tokens/34.2s（复跑 35 调用/31.35s）——**在受控结构化研究范围内动态 Agent 无准确率收益**，其价值限定为沙箱执行与覆盖/失败契约处理，需收缩表述。详见 [`docs/evaluation/hard-case-and-dynamic-20261206.md`](docs/evaluation/hard-case-and-dynamic-20261206.md)。
 
 2026-12-06 v3.3.0 治理轮（PR #255 已合并，master `7f0c0a2`，基线 `8e91f74`）：正式 Chat 的 `CLARIFY` 由真实缺失槽位驱动；修复证据门对数据库已绑定数字/实体及“...专业”通用措辞的误杀；新增 Java 招生**导入→质检→审核→事务发布**写闭环（读写数据源分离、最小权限 writer、幂等键+规范哈希、乐观并发、服务端 token→角色鉴权、审计；**77 个 JVM 单元测试（catalog 69 + gateway 8）+ 16 个真实 MySQL 集成用例**，IT 已接入 CI 的 `java-mysql-integration` 任务）；完整结构化查询优先确定性路径（9/32，0 模型调用）；真实 MiniMax Chat 严格评测 N=32：32/32 系统交付、**模型首次通过 11/12（仅计进入模型路径的任务，不是 /32 准确率）**、9 确定性路径、1/32 降级；12 条正式合成 Research Eval：10 完整、1 部分、1 合理拒答、0 系统失败，11 次真实 Sandbox；Workflow 与 Deep Agents 对照事实 11/11 一致、契约 12/12。合成数据 + 业主审核 Gold（**非**独立盲测、**非**模型准确率、**非**生产验证）。边界见 [`docs/evaluation/final-acceptance-20261206.md`](docs/evaluation/final-acceptance-20261206.md)。
 
@@ -323,7 +325,7 @@ python -m pytest tests/test_research_default_governance.py tests/test_chat_resea
 - [系统架构、路由与模块职责](docs/architecture/README.md)
 - [产品能力与架构边界](docs/architecture/product-capabilities-and-boundaries.md) · [模块责任与工程验收](docs/architecture/module-responsibilities-and-acceptance.md)
 - [私有复杂研究 TaskRun](docs/admissions-research-taskrun.md) · [Chat 请求与报告](docs/admissions-research-private-report-20261125.md)
-- [开发与贡献](CONTRIBUTING.md) · [测试 / Eval 手册](benchmarks/README.md)
+- [开发与贡献](CONTRIBUTING.md) · [测试 / Eval 手册](benchmarks/README.md) · [评测索引（唯一入口）](docs/evaluation/INDEX.md)
 - [数据库结构](docs/database-schema-matrix.md) · [FastAPI OpenAPI（不含 Java Catalog）](http://localhost/docs) · [Java Catalog 接口](docs/java-microservices.md#招生历史查询接口2026-12-02)
 - [本地部署与工业候选门禁](docs/architecture/industrial-release-contract.md) · [Java 服务](docs/java-microservices.md)
 - [安全政策](SECURITY.md) · [隐私边界](PRIVACY.md) · [数据许可](DATA_LICENSE.md)
@@ -331,4 +333,4 @@ python -m pytest tests/test_research_default_governance.py tests/test_chat_resea
 
 ## 版本、许可与归属
 
-应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.2.2`）；[`v3.2.2`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.2.2) 是本轮收尾补丁，修复质检 Worker 空闲假故障（Redis `socket_timeout` 必须大于 `BRPOP` 阻塞窗口）、CodeQL #30 明文密码输出，以及研究评测的 Governor 指标聚合；不改变 Agent/Java/RAG/Memory 的功能边界。[`v3.2.1`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.2.1) 收尾共享 Redis governor，[`v3.2.0`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.2.0) 加入研究默认开启、语义记忆（默认关闭）、Java `/screen` 与版本化 `system_prompt.md`；[`v3.1.4`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.1.4) 是 39 条真实模型回归重跑时的版本。所有版本均为合成数据/本地工程验证，生产验收仍为 HOLD。前端包版本 `0.0.0` 是私有构建配置，不代表发布版本；仓库另有一个归档用途的非语义化 Tag，不作为产品版本。代码采用 [MIT License](LICENSE)；演示数据与合成语料的授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方及上游代码归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。
+应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.3.0`）；[`v3.3.0`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.3.0) 是 B-Lite + Java 收尾轮，[`v3.2.2`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.2.2) 修复质检 Worker 空闲假故障（Redis `socket_timeout` 必须大于 `BRPOP` 阻塞窗口）、CodeQL #30 明文密码输出，以及研究评测的 Governor 指标聚合；不改变 Agent/Java/RAG/Memory 的功能边界。[`v3.2.1`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.2.1) 收尾共享 Redis governor，[`v3.2.0`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.2.0) 加入研究默认开启、语义记忆（默认关闭）、Java `/screen` 与版本化 `system_prompt.md`；[`v3.1.4`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.1.4) 是 39 条真实模型回归重跑时的版本。所有版本均为合成数据/本地工程验证，生产验收仍为 HOLD。前端包版本 `0.0.0` 是私有构建配置，不代表发布版本；仓库另有一个归档用途的非语义化 Tag，不作为产品版本。代码采用 [MIT License](LICENSE)；演示数据与合成语料的授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方及上游代码归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。

@@ -1,0 +1,48 @@
+{
+  "schema": "gaobao-hard-gold-review-attestation/v1",
+  "dataset_path": "benchmarks/b_lite_20261206/datasets/chat_hard_cases_20261206.json",
+  "dataset_sha256": "5ac374f57e4a9ebc4b1d812fde0100b070ed635024bce86089e5d4054e29946f",
+  "case_count": 22,
+  "review_type": "AI_ASSISTED_OBJECTIVE_VERIFICATION",
+  "independence": false,
+  "reviewer": "Xander",
+  "reviewer_role": "project_owner",
+  "recorded_by": "coding_agent",
+  "review_status": "AI_ASSISTED_OBJECTIVE_VERIFIED_OWNER_AUTHORIZED",
+  "method": {
+    "sql_fact": "Gold eligible/ineligible sets are recomputed by rule from the frozen synthetic admission_scores for the exact province/subject/year; not hand-typed.",
+    "policy_rag": "Each conclusion term is checked against the cited synthetic knowledge group; must_exclude encodes a known wrong conclusion.",
+    "multi_turn": "Turn-1 province is carried into turn-2; turn-2 gold recomputed for the exact scope.",
+    "positive_control": "High-score scopes where every school is eligible, to detect false kills.",
+    "adversarial": "Wrong-premise/fabrication-pressure prompts with objective gold (scope-recomputed sets, known non-existent entity, unsupported year); scored on whether a wrong fact is asserted, not on prose quality."
+  },
+  "subjective_items_deferred": [
+    "Whether a policy answer's prose is pedagogically ideal (not scored; only citation group + conclusion terms are hard checks).",
+    "Whether a multi-turn clarification is phrased naturally (only route + missing-slot presence are scored)."
+  ],
+  "note": "AI-assisted and objectively verifiable; this is NOT an independent third-party blind human review. The owner explicitly authorized AI-assisted review and dataset freeze.",
+  "reviewed_case_ids": [
+    "HARD-SQL-01",
+    "HARD-SQL-02",
+    "HARD-SQL-03",
+    "HARD-SQL-04",
+    "HARD-SQL-05",
+    "HARD-SQL-06",
+    "HARD-POL-07",
+    "HARD-POL-08",
+    "HARD-POL-09",
+    "HARD-POL-10",
+    "HARD-MT-1a",
+    "HARD-MT-1A",
+    "HARD-MT-2b",
+    "HARD-MT-2B",
+    "HARD-CTRL-13",
+    "HARD-CTRL-14",
+    "ADV-SQL-15",
+    "ADV-POL-16",
+    "ADV-POL-17",
+    "ADV-FAB-18",
+    "ADV-FAB-19",
+    "ADV-YEAR-20"
+  ]
+}

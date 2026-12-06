@@ -27,7 +27,11 @@ number — recompute from it, or supersede it.
 | Research paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T010559Z.json` | CURRENT (with `git_dirty=true`) | contract 12/12 both; fact hash 11/11. |
 | Research call-count smoke | `artifacts/remediation_20261206/research_call_count_smoke_rs4.json` | CURRENT | 1 task, 7 calls, 7 attributed, 0 unattributed. |
 | Research transient-fail | `artifacts/remediation_20261206/research_call_count_transient_fail_rs3.json` | CURRENT | 1 task, 8 calls incl. 1 `error` row (not hidden). |
-| Evidence-gate probes | `artifacts/remediation_20261206/evidence_gate_probes.json` | CURRENT | 15 probes; 0 false-kill / 0 false-accept. |
+| Evidence-gate probes | `artifacts/remediation_20261206/evidence_gate_probes.json` | CURRENT | 15 offline probes; 0 false-kill / 0 false-accept. Offline only — not the business experiment. |
+| Hard chat set (22) | `artifacts/b_lite_20261206/chat_eval_hardgate-final-0b5c82b.json` | CURRENT (separate dataset) | N=22 `chat_hard_cases_20261206.json` sha `5ac374f5…`; AI-assisted objective Gold (`independence=false`). success 11/22, first-pass 9/18, 86 calls, 340.1s, 0 errors, `git_dirty=false`. Distinct from the 32-case baseline. |
+| Evidence Gate A/B/C | `artifacts/b_lite_20261206/evidence_gate_abc_20261206T135650Z.json` | CURRENT | same real candidates: A 1/18 wrong leak → B/C 0/18; wrong-pass 0/1; false-kill 0/16; rescue 1/1. Repeats: `hardgate4`, `hardgate5`, `hardgate6`. Pre-fix negative: `evidence_gate_abc_…114529Z` (wrong-pass 1.0, retained). |
+| Dynamic research (6) | `artifacts/research_eval_20261206/research_eval_20261206T140028Z.json` | CURRENT | 3 complete / 2 partial / 1 refusal; 36 calls, 36 attributed, 0 unattributed; 5 sandbox; `git_dirty=false`. Repeat: `…122931Z` (35/35). Scopes `benchmarks/research_dynamic_scopes_20261206.json`. |
+| Dynamic paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T140038Z.json` | CURRENT | contract 6/6 both; fact 5/5; A 0 calls/0.016s vs B 36 calls/171,805 tokens/34.2s. **No accuracy advantage** for dynamic Agent on this scope. |
 | Java unit | `mvn test` (catalog 69 + gateway 8) | CURRENT | 77 unit; no DB. |
 | Java MySQL IT | `AdmissionImportMySqlIT` | CURRENT | 16 IT; CI job `java-mysql-integration`; MySQL 8.4 @ head `20261206_0013`. |
 
@@ -51,10 +55,15 @@ across runs — 90+82+77 = 249 cumulative lines — plus post-hoc journal-window
 attribution. It is not reproducible from the retained artifacts, so it is
 **retired as a resume/measurement claim**. The harness now counts at one
 boundary in a fresh per-run log and reports attributed vs unattributed calls
-explicitly; a live 1-task run produced 7 calls, 7 attributed, 0 unattributed.
+explicitly; each row is attributed to exactly one task (overlapping windows are
+surfaced, not double-counted). A live 1-task run produced 7 calls, 7 attributed,
+0 unattributed; the 6-scope dynamic run produced 35/35 attributed, 0 unattributed,
+0 overlap ambiguity.
 
 ## Gold status
 
 Gold is `HUMAN_REVIEWED_OWNER_ATTESTED` (`benchmarks/b_lite_20261206/datasets/GOLD_REVIEW_ATTESTATION.json`),
 **owner-attested, not an independent blind review**, and `review_completed_at` is
 not recorded. This is a development/regression set, not a model-unseen holdout.
+The separate 22-case hard set is `AI_ASSISTED_OBJECTIVE_VERIFIED_OWNER_AUTHORIZED`
+(`HARD_GOLD_REVIEW_ATTESTATION_20261206.json`), `independence=false`.

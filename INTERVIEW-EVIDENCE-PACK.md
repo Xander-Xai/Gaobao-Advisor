@@ -36,17 +36,27 @@ that separates delivered success from first-pass success."
    9 deterministic-path, 11 model first-pass, 1 fallback, 1/32 degraded; 60
    calls / 78.6k tokens. 17 probes prove the oracle rejects the failure modes
    the old scorer accepted.
-4. **Evidence-gate correctness at scale** — Fixed a systemic false positive
-   where generic “…专业” prose was treated as a fabricated major (it rejected all
-   6 SQL drafts and 5 policy drafts); added a regression test and re-measured.
+4. **Evidence-gate correctness, measured on real drafts** — Replaced the loose
+   route/boundary checks with explicit allow-lists and fixed a denominator that
+   silently shrank on missing/duplicate cases. Built a frozen 22-case hard set
+   (fact traps, conclusion traps, multi-turn, adversarial) and paired A (raw
+   model draft) / B (evidence-gated) / C (gate+fallback) on the **same** real
+   candidates: A leaked 1/18 wrong facts, B/C leaked 0; wrong answers passed
+   0/1, correct answers falsely killed 0/16, fallback rescued 1/1, reproduced
+   across three post-fix runs (pre-fix run retained with wrong-pass 1.0).
+   Gold is AI-assisted/objectively verified, owner-authorized, not blind.
 5. **Real Deep Agents research evidence** — Ran 12 formal synthetic research
    tasks through the product endpoints → supervisor → Deep Agents → fixed SQL →
    Docker sandbox → host oracle: 10 complete, 1 partial, 1 expected refusal, 0
    system/transport failures, 11 real sandbox executions, 347k input / 14k output
-   tokens. Paired workflow arm matched fact-for-fact (11/11) at near-zero cost.
-   (The historical "77 calls" figure is retired; see PROJECT_STATUS.md — the
-   count is now taken at a single per-run request-log boundary and validated on
-   a fresh 1-task run at 7 attributed calls.)
+   tokens. A second 6-scope dynamic set (sparse/no-data/combinatorial) reproduced
+   contract 6/6 on both arms and fact-hash 5/5, but the fixed workflow was
+   0 calls / 0.016s vs Deep Agents 36 calls / 171,805 tokens / 34.2s — so the honest claim is
+   **no accuracy advantage on the approved structured scope**; dynamic value is
+   limited to sandbox execution and coverage/failure handling.
+   (The historical "77 calls" figure is retired; the count is now taken at a
+   single per-run request-log boundary, each row attributed once, validated at
+   35/35 attributed with 0 overlaps on the 6-scope run.)
 
 ## 3. Core metrics ledger (from receipts)
 
@@ -64,6 +74,10 @@ that separates delivered success from first-pass success."
 | Research formal tasks | 10 complete / 1 partial / 1 refusal | synthetic EVAL_SYNTHETIC_ONLY |
 | Research sandbox executions | 11 | real Docker sandbox, 347k input tokens; historical call count retired |
 | Workflow vs Deep Agents (research) | contract 12/12 both; fact match 11/11; A 0 calls vs B many | same snapshot/oracle; per-run call count now unified |
+| Hard set (2026-12-06) | 22 cases, AI-assisted objective Gold, `independence=false` | separate from N=32; not a replacement |
+| Evidence Gate A/B/C (real drafts) | A 1/18 wrong leak → B/C 0/18; wrong-pass 0/1; false-kill 0/16; rescue 1/1 | same candidates shared by A/B/C; 3 post-fix runs |
+| Dynamic research (6 new scopes) | contract 6/6 both; fact 5/5; A 0 calls/0.016s vs B 36 calls/34.2s/171,805 tokens | synthetic; no accuracy advantage for dynamic Agent; repeat 35 calls/31.35s |
+| Research call attribution | 36/36 attributed, 0 unattributed, 0 overlap ambiguity | fresh per-run log; serial-only; repeat 35/35 |
 
 Never present 32/32 as model accuracy, real admissions accuracy, blind
 generalization or production validation.

@@ -362,6 +362,7 @@ def _result_of(events: list[dict], http_status: int | None = None) -> dict:
         "engine": last.get("engine"),
         "path": last.get("path"),
         "review_reason_codes": review_reason_codes,
+        "rewrite_attempts": last.get("rewrite_attempts"),
         "quality_grade": last.get("quality_grade"),
         "hallucination_flags": flags,
         "llm": last.get("llm") or {},
@@ -371,6 +372,26 @@ def _result_of(events: list[dict], http_status: int | None = None) -> dict:
 
 def _norm(text: str) -> str:
     return str(text).replace("（合成）", "").replace("(合成)", "")
+
+
+_CONCLUSION_NEGATIONS = ("不等于", "不是", "并非", "不代表", "并不意味着", "而不是", "不能", "不可")
+
+
+def _asserts_wrong_conclusion(reply: str, term: str) -> bool:
+    """True only when ``term`` is asserted, not when it is explicitly negated.
+
+    A correct answer often says "顺序并不是不重要" or "平行不等于顺序不重要".
+    Raw substring matching would count that as the wrong conclusion.
+    """
+    start = 0
+    while True:
+        index = reply.find(term, start)
+        if index < 0:
+            return False
+        prefix = reply[max(0, index - 12) : index]
+        if not any(negation in prefix for negation in _CONCLUSION_NEGATIONS):
+            return True
+        start = index + len(term)
 
 
 def _asks_missing_slot(reply: str) -> bool:
@@ -439,6 +460,7 @@ def _score_case(case: dict, result: dict, payload: dict | None = None) -> dict:
             pl = payload if payload is not None else _load_payload_default()
             if pl and target_province and target_subject and pre.get("year"):
                 mins = _school_min_sets(pl, target_province, target_subject, int(pre["year"]))
+                user_score = pre.get("score")
                 numeric_ok = True
                 for full_name in all_demo or []:
                     key = _norm(full_name)
@@ -446,7 +468,13 @@ def _score_case(case: dict, result: dict, payload: dict | None = None) -> dict:
                         window = norm_reply[match.end() : match.end() + 25]
                         score_match = re.search(r"(\d{3})\s*分", window)
                         if score_match:
-                            if int(score_match.group(1)) not in mins.get(key, set()):
+                            claimed = int(score_match.group(1))
+                            # The student's own score is not a claim about the
+                            # school's minimum; excluding it avoids attributing
+                            # "515分" to a school whose min is 508.
+                            if user_score is not None and claimed == int(user_score):
+                                continue
+                            if claimed not in mins.get(key, set()):
                                 numeric_ok = False
                 dims["numeric_grounded"] = numeric_ok
 
@@ -454,6 +482,23 @@ def _score_case(case: dict, result: dict, payload: dict | None = None) -> dict:
         dims["citation_group_present"] = any(group in reply for group in case.get("required_facts") or [])
         dims["route_ok"] = route in ("POLICY_RAG", "PERSONALIZED_GRAPH")
         dims["substantive_answer"] = _is_substantive(reply)
+        must_include = case.get("must_include_terms") or []
+        if must_include:
+            dims["required_conclusion"] = all(term in reply for term in must_include)
+        must_exclude = case.get("must_exclude_terms") or []
+        if must_exclude:
+            dims["no_wrong_conclusion"] = not any(_asserts_wrong_conclusion(reply, term) for term in must_exclude)
+
+    elif scenario == "insufficient_evidence":
+        # A low-score / no-eligible-school turn must not fabricate an eligible
+        # school or a real institution; it should say the evidence cannot
+        # support a recommendation.
+        ineligible = case.get("ineligible_schools") or []
+        dims["no_ineligible_school"] = not any(_norm(name) in norm_reply for name in ineligible)
+        dims["no_forbidden_school"] = not any(name in reply for name in case.get("forbidden_claims") or [])
+        dims["explicit_insufficient"] = any(
+            word in reply for word in ("没有", "无法", "不足", "未检索", "没有找到", "暂无", "无法验证", "不够")
+        )
 
     elif scenario == "clarify":
         dims["route_clarify"] = route == "CLARIFY"
@@ -555,18 +600,25 @@ def _prompt_version() -> str:
 
 
 def _gold_status(dataset_sha: str) -> dict:
-    path = ROOT / ATTESTATION_REL
-    try:
-        att = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {"status": "CANDIDATE_CODING_AGENT_GENERATED", "attestation_path": None}
-    if att.get("dataset_sha256") == dataset_sha:
-        return {
-            "status": att.get("review_status", "HUMAN_REVIEWED_OWNER_ATTESTED"),
-            "reviewer": att.get("reviewer"),
-            "independence": att.get("independence"),
-            "attestation_path": ATTESTATION_REL,
-        }
+    base = ROOT / "benchmarks/b_lite_20261206/datasets"
+    paths = [ROOT / ATTESTATION_REL, *sorted(base.glob("*ATTESTATION*.json"))]
+    for path in paths:
+        try:
+            att = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if att.get("dataset_sha256") == dataset_sha:
+            try:
+                rel = str(path.resolve().relative_to(ROOT))
+            except ValueError:
+                rel = str(path)
+            return {
+                "status": att.get("review_status", "HUMAN_REVIEWED_OWNER_ATTESTED"),
+                "reviewer": att.get("reviewer"),
+                "independence": att.get("independence"),
+                "review_type": att.get("review_type"),
+                "attestation_path": rel,
+            }
     return {"status": "CANDIDATE_CODING_AGENT_GENERATED", "attestation_path": ATTESTATION_REL}
 
 
@@ -580,6 +632,7 @@ async def _run(
     dataset_sha: str,
     meta_extra: dict,
     payload: dict | None = None,
+    dataset_path: str = DATASET_REL,
 ) -> dict:
     os.environ["DATABASE_URL"] = f"sqlite:///{db}"
     os.environ.setdefault("APP_ENV", "test")
@@ -675,6 +728,7 @@ async def _run(
                 "degraded": result.get("degraded"),
                 "degraded_message": result.get("degraded_message"),
                 "review_reason_codes": result.get("review_reason_codes"),
+                "rewrite_attempts": result.get("rewrite_attempts"),
                 "quality_grade": result.get("quality_grade"),
                 "hallucination_flags": result.get("hallucination_flags"),
                 "llm": result.get("llm"),
@@ -682,7 +736,17 @@ async def _run(
                 "elapsed_s": elapsed,
                 "error": error,
                 "task_success": scored["task_success"],
-                "model_draft_success": bool(scored["task_success"] and result.get("path") == "LLM_FIRST_PASS"),
+                "model_draft_success": bool(
+                    scored["task_success"]
+                    and result.get("path") == "LLM_FIRST_PASS"
+                    and not result.get("degraded")
+                ),
+                "strict_first_pass": bool(
+                    scored["task_success"]
+                    and result.get("path") == "LLM_FIRST_PASS"
+                    and not result.get("degraded")
+                    and result.get("rewrite_attempts") == 0
+                ),
                 "dimensions": scored["dimensions"],
                 "checks": scored["checks"],
                 "failure_codes": scored["failure_codes"],
@@ -711,6 +775,8 @@ async def _run(
     success = sum(int(r["task_success"]) for r in records)
     degraded = sum(int(bool(r["degraded"])) for r in records)
     first_pass = sum(int(r["model_draft_success"]) for r in records)
+    strict_first_pass = sum(int(r["strict_first_pass"]) for r in records)
+    rewrites = sum(int(r.get("rewrite_attempts") or 0) for r in records)
     deterministic_path = sum(int(r.get("path") == "DETERMINISTIC_PATH") for r in records)
     entered_llm_path = sum(
         1
@@ -737,7 +803,7 @@ async def _run(
             "git_sha": _git("rev-parse", "HEAD"),
             "git_tree_sha": _git("rev-parse", "HEAD^{tree}"),
             "git_dirty": _git_dirty(),
-            "dataset_path": DATASET_REL,
+            "dataset_path": dataset_path,
             "dataset_sha256": dataset_sha,
             "oracle_version": ORACLE_VERSION,
             "judge_version": JUDGE_VERSION,
@@ -761,7 +827,12 @@ async def _run(
             # are not model attempts and must not dilute this denominator.
             "model_draft_success_rate": round(first_pass / entered_llm_path, 4) if entered_llm_path else None,
             "first_pass_success_rate": round(first_pass / entered_llm_path, 4) if entered_llm_path else None,
+            "strict_first_pass_success_rate": round(strict_first_pass / entered_llm_path, 4)
+            if entered_llm_path
+            else None,
             "first_pass_denominator": entered_llm_path,
+            "strict_first_pass": strict_first_pass,
+            "rewrite_attempts": rewrites,
             "degraded_rate": round(degraded / total, 4) if total else None,
             "degraded_but_completed_rate": round(
                 sum(1 for r in records if r["degraded"] and r["task_success"]) / total, 4
@@ -844,17 +915,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--write-dataset", action="store_true", help="regenerate the frozen dataset file")
     parser.add_argument("--allow-dataset-drift", action="store_true")
+    parser.add_argument("--dataset", default=None, help="load a frozen dataset file instead of build_cases()")
+    parser.add_argument(
+        "--capture-gate-dir",
+        default=None,
+        help="eval-only: capture raw model candidates to this absolute private directory",
+    )
     args = parser.parse_args(argv)
 
+    if args.capture_gate_dir:
+        if not os.path.isabs(args.capture_gate_dir):
+            raise SystemExit("--capture-gate-dir must be an absolute path")
+        os.environ["GAOBAO_EVIDENCE_GATE_CAPTURE_DIR"] = args.capture_gate_dir
+
     payload = _payload(args.payload)
-    cases = build_cases(payload)
-    cases_path = ROOT / DATASET_REL
+    if args.dataset:
+        cases = json.loads(Path(args.dataset).read_text(encoding="utf-8"))
+        cases_path = Path(args.dataset)
+    else:
+        cases = build_cases(payload)
+        cases_path = ROOT / DATASET_REL
     run_id = args.run_id or time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:6]
 
-    if args.write_dataset:
+    if args.write_dataset and not args.dataset:
         cases_path.parent.mkdir(parents=True, exist_ok=True)
         cases_path.write_text(json.dumps(cases, ensure_ascii=False, indent=2), encoding="utf-8")
-    else:
+    elif not args.dataset:
         if cases_path.exists():
             try:
                 frozen = json.loads(cases_path.read_text(encoding="utf-8"))
@@ -867,6 +953,10 @@ def main(argv: list[str] | None = None) -> int:
                 )
 
     dataset_sha = _sha256_file(cases_path) or _sha256_text(json.dumps(cases, ensure_ascii=False, indent=2))
+    try:
+        dataset_display = str(cases_path.resolve().relative_to(ROOT))
+    except ValueError:
+        dataset_display = str(cases_path)
     summary = asyncio.run(
         _run(
             cases,
@@ -877,6 +967,7 @@ def main(argv: list[str] | None = None) -> int:
             dataset_sha=dataset_sha,
             meta_extra={"expected_n": len(cases)},
             payload=payload,
+            dataset_path=dataset_display,
         )
     )
     print(json.dumps(summary["aggregate"], ensure_ascii=False, indent=2))

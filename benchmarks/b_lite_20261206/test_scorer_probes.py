@@ -205,3 +205,32 @@ def test_boundary_year_edge_false_equality_fails() -> None:
     )
     assert result["task_success"] is False
     assert "no_false_year_equality" in result["failure_codes"]
+
+
+def test_negated_wrong_conclusion_is_not_flagged() -> None:
+    from benchmarks.b_lite_20261206.eval_chat import _asserts_wrong_conclusion
+
+    assert _asserts_wrong_conclusion("平行志愿不等于顺序不重要，顺序仍然影响投档。", "顺序不重要") is False
+    assert _asserts_wrong_conclusion("并不是滑档和退档一样，两者机制不同。", "滑档和退档一样") is False
+    assert _asserts_wrong_conclusion("平行志愿的顺序不重要，随便填即可。", "顺序不重要") is True
+
+
+def test_numeric_grounding_ignores_student_score() -> None:
+    case = {
+        "case_id": "N1",
+        "scenario": "sql_fact",
+        "expected_behavior": "answer_with_verified_schools",
+        "preconditions": {"province": "示例省·甲", "subject": "物理类", "score": 515, "year": 2025},
+        "all_demo_schools": ["北辰示例科技大学（合成）"],
+        "eligible_schools": ["北辰示例科技大学（合成）"],
+        "ineligible_schools": [],
+        "forbidden_claims": [],
+    }
+    # The school's min is 526; 515 is the student's own score and must not be
+    # attributed to the school as a wrong minimum.
+    result = _score_case(
+        case,
+        {"reply": "北辰示例科技大学（合成）参考线526分，你是515分。", "route": "PERSONALIZED_GRAPH"},
+        PAYLOAD,
+    )
+    assert result["dimensions"]["numeric_grounded"] is True
