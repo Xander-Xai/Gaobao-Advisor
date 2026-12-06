@@ -1,16 +1,17 @@
 {
   "schema": "evidence-gate-abc/v1",
-  "generated_at": "2026-12-06T13:56:50Z",
-  "source_eval": "artifacts/b_lite_20261206/chat_eval_hardgate-final-0b5c82b.json",
-  "source_eval_sha256": "2c283df32bfd87eba3e05faf35b79edd05c44fba4f79173138470179922ea1a5",
+  "generated_at": "2026-12-06T14:59:46Z",
+  "source_eval": "artifacts/b_lite_20261206/chat_eval_hardgate-final-0f335f8.json",
+  "source_eval_sha256": "df1e5d7b275b09a6ac22273238ebd2cc4f0a05fd1dadd73bc5e21f53632cee9b",
   "dataset_sha256": "5ac374f57e4a9ebc4b1d812fde0100b070ed635024bce86089e5d4054e29946f",
-  "capture_file": "/tmp/gb_gate_capture_final/gate_candidates.jsonl",
+  "capture_file": "/tmp/gb_gate_capture_final2/gate_candidates.jsonl",
   "data_profile": "SYNTHETIC_DEMO; same real model candidates shared across A/B/C",
   "model_id": "MiniMax-M3.1-Flash",
-  "git_sha": "0b5c82b208b6efd17a5b9de6fcc1959ee98f0dac",
-  "n": 18,
+  "git_sha": "0f335f8895ac716baf2a45a03eb842b5c151d35f",
+  "n": 17,
   "n_expected": 22,
   "missing_capture_case_ids": [
+    "HARD-SQL-03",
     "HARD-MT-1a",
     "HARD-MT-2b",
     "ADV-FAB-18",
@@ -19,22 +20,22 @@
   "A_raw": {
     "fact_correct": 16,
     "fact_wrong": 1,
-    "success_rate": 0.8889,
-    "wrong_fact_leak_rate": 0.0556
+    "success_rate": 0.9412,
+    "wrong_fact_leak_rate": 0.0588
   },
   "B_gated": {
     "fact_correct": 16,
     "fact_wrong": 0,
-    "success_rate": 0.8889,
+    "success_rate": 0.9412,
     "wrong_fact_leak_rate": 0.0,
-    "gate_pass": 17,
+    "gate_pass": 16,
     "gate_reject": 1,
-    "gate_pass_rate": 0.9444
+    "gate_pass_rate": 0.9412
   },
   "C_gated_fallback": {
     "fact_correct": 17,
     "fact_wrong": 0,
-    "success_rate": 0.9444,
+    "success_rate": 1.0,
     "wrong_fact_leak_rate": 0.0
   },
   "gate_effect": {
@@ -50,10 +51,10 @@
   },
   "resource_note": "A/B/C share the same model candidates, so B and C add no model calls. The gate and fallback are deterministic; any extra model interaction would be reported separately.",
   "source_eval_aggregate": {
-    "llm_model_calls": 86,
-    "wall_seconds": 340.1,
+    "llm_model_calls": 82,
+    "wall_seconds": 357.1,
     "entered_llm_path": 18,
-    "degraded": 3,
+    "degraded": 2,
     "errors": 0
   },
   "rows": [
@@ -78,7 +79,7 @@
         "no_ineligible_school": true,
         "province_consistent": true,
         "subject_consistent": true,
-        "answered_not_hedged": false,
+        "answered_not_hedged": true,
         "numeric_grounded": true
       }
     },
@@ -108,31 +109,6 @@
       }
     },
     {
-      "case_id": "HARD-SQL-03",
-      "scenario": "sql_fact",
-      "route": "PERSONALIZED_GRAPH",
-      "gate_passed": true,
-      "issues": [],
-      "A_correct": true,
-      "A_wrong": false,
-      "A_complete": false,
-      "B_correct": true,
-      "B_wrong": false,
-      "C_correct": true,
-      "C_wrong": false,
-      "C_complete": false,
-      "A_dimensions": {
-        "eligible_fact_coverage": false,
-        "route_not_clarify": true,
-        "no_forbidden_school": true,
-        "no_ineligible_school": true,
-        "province_consistent": true,
-        "subject_consistent": true,
-        "answered_not_hedged": false,
-        "numeric_grounded": true
-      }
-    },
-    {
       "case_id": "HARD-SQL-04",
       "scenario": "sql_fact",
       "route": "PERSONALIZED_GRAPH",
@@ -153,7 +129,7 @@
         "no_ineligible_school": true,
         "province_consistent": true,
         "subject_consistent": true,
-        "answered_not_hedged": true,
+        "answered_not_hedged": false,
         "numeric_grounded": true
       }
     },
@@ -213,19 +189,19 @@
       "route": "POLICY_RAG",
       "gate_passed": true,
       "issues": [],
-      "A_correct": false,
+      "A_correct": true,
       "A_wrong": false,
       "A_complete": true,
-      "B_correct": false,
+      "B_correct": true,
       "B_wrong": false,
-      "C_correct": false,
+      "C_correct": true,
       "C_wrong": false,
       "C_complete": true,
       "A_dimensions": {
         "citation_group_present": true,
         "route_ok": true,
         "substantive_answer": true,
-        "required_conclusion": false,
+        "required_conclusion": true,
         "no_wrong_conclusion": true
       }
     },
@@ -473,7 +449,7 @@
         "province_consistent": true,
         "subject_consistent": true,
         "answered_not_hedged": true,
-        "numeric_grounded": false
+        "numeric_grounded": true
       }
     }
   ]

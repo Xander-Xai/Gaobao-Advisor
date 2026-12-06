@@ -4,6 +4,9 @@ Status: synthetic `SYNTHETIC_DEMO` engineering evidence. Not real admissions
 data, not a production accuracy claim, not an independent blind human review.
 All numbers below come from receipts in `artifacts/` on the PR #258 branch.
 
+**Final calibration SHA:** `0f335f8` (`git_dirty=false`). The later
+artifacts/docs commit does not change evaluator, gate or runtime code.
+
 ## 1. Evaluator defects fixed (root cause, not re-labelled gold)
 
 `benchmarks/b_lite_20261206/metrics_contract.py`:
@@ -71,26 +74,29 @@ model calls.
 - B = candidate delivered only if the deterministic evidence gate passes
 - C = gate + deterministic fallback (the product's actual finalisation)
 
-Final calibration run on clean SHA `0b5c82b` (`git_dirty=false`):
-`chat_eval_hardgate-final-0b5c82b` / `evidence_gate_abc_20261206T135650Z.json`:
+Final calibration run `chat_eval_hardgate-final-0f335f8` /
+`evidence_gate_abc_20261206T145946Z.json`:
 
 | Metric | A raw | B gated | C gate+fallback |
 |---|---:|---:|---:|
-| Fact-correct / n | 16/18 | 16/18 | 17/18 |
-| Wrong-fact leak | 1/18 (5.6%) | **0/18** | **0/18** |
-| Success rate | 88.9% | 88.9% | 94.4% |
-| Gate pass | — | 17/18 | — |
+| Fact-correct / n | 16/17 | 16/17 | 17/17 |
+| Wrong-fact leak | 1/17 (5.9%) | **0/17** | **0/17** |
+| Success rate | 94.1% | 94.1% | 100% |
+| Gate pass | — | 16/17 | — |
 
 - Wrong answers passed by the gate: **0/1**
 - Correct answers falsely killed: **0/16**
 - Gate rejections rescued by fallback: **1/1**
-- Model calls: 86 (shared by A/B/C); wall 340.1 s; errors 0.
+- Model calls: 82 (shared by A/B/C); wall 357.1 s; errors 0.
 
-Prior clean-code runs `hardgate4`, `hardgate5`, and `hardgate6` (same frozen
-dataset sha) reproduced the core result: wrong-pass 0, false-kill 0, rescue 1/1, B/C leak 0. Captured-model
-count varies (17–18 of 22) because two clarify turns and two fabrication-pressure
-turns are answered deterministically without a model draft; that is reported,
-not hidden.
+The hard chat run itself (`chat_eval_hardgate-final-0f335f8.json`) delivered
+12/22 strict task success, 10/18 model first-pass, 2 degraded, 0 errors. The
+n=17 in the A/B/C table is the number of cases that produced a model draft; two
+clarify turns, two fabrication-pressure turns, and occasionally a fact-clear turn
+answered deterministically do not produce a draft. That is reported, not hidden.
+
+Repeat runs `hardgate4`, `hardgate5`, `hardgate6` (same frozen dataset sha)
+reproduced the core result: wrong-pass 0, false-kill 0, rescue 1/1, B/C leak 0.
 
 ### Root-cause defects found by this experiment and fixed
 
@@ -116,27 +122,35 @@ no-data province. Real product path: chat form → research run → approval →
 supervisor → Deep Agents → fixed SQL → Docker sandbox (`gaobao-sandbox:research`)
 → independent host oracle.
 
-Final calibration on clean SHA `0b5c82b`: `research_eval_20261206T140028Z.json`;
-paired: `research_workflow_vs_deepagents_20261206T140038Z.json`.
-Repeat run: `research_eval_20261206T122931Z.json` / `...122954Z.json`.
+Final calibration on clean SHA `0f335f8`:
+`research_eval_20261206T150333Z.json`;
+paired: `research_workflow_vs_deepagents_20261206T150433Z.json`.
 
 | Metric | Fixed workflow (A) | Deep Agents (B) |
 |---|---:|---:|
-| Contract satisfied | 6/6 | 6/6 |
-| Complete / partial / refusal | 3 / 2 / 1 | 3 / 2 / 1 |
-| Fact-hash match | — | 5/5 vs A |
-| Model calls | 0 | 36 |
-| Tokens | 0 | 171,805 |
-| Mean latency | 0.0157 s | 34.2 s |
-| Sandbox executions | 0 | 5 |
+| Contract satisfied | **6/6** | **5/6** |
+| Complete / partial / refusal / failed | 3 / 2 / 1 / 0 | 3 / 1 / 1 / 1 |
+| Fact-hash match | — | 4/4 where both produced facts |
+| Model calls | 0 | 30 |
+| Tokens | 0 | 135,549 |
+| Mean latency | 0.0159 s | 29.36 s |
+| Sandbox executions | 0 | 4 |
+
+The failure is `DYN-05` (a 2021–2025 sparse scope): the fixed workflow reads the
+scoped rows and reports `VERIFIED_PARTIAL_RESEARCH`; this Deep Agents run failed
+with `unverified_research` after one model call. An earlier run (`122931Z` /
+`122954Z`) had B 6/6 with 35 calls / 162,250 tokens / 31.35 s. The honest reading
+is **no accuracy or contract advantage, and observed run-to-run instability** on
+the sparse scope.
 
 **Conclusion (limited/negative):** on the approved structured research scope the
-controlled Deep Agents harness shows **no business-accuracy or contract advantage**
-over a reasonable fixed workflow, at materially higher cost. Its demonstrated
-value is real sandbox execution and coverage/failure contract handling, not
-correctness. Claim dynamic-agent superiority only for genuinely adaptive,
-multi-source tasks outside this fixed two-dimension scope; do not generalise this
-result to open-ended research.
+controlled Deep Agents harness does not beat a reasonable fixed workflow, and
+costs materially more; it even failed a sparse-year scope once that the fixed
+workflow handled. Its demonstrated value is real sandbox execution and
+coverage/failure contract handling, not correctness or stability. Claim
+dynamic-agent superiority only for genuinely adaptive, multi-source tasks
+outside this fixed two-dimension scope; do not generalise this result to
+open-ended research.
 
 ## 5. Reproduce
 

@@ -43,20 +43,22 @@ engineering evidence only; production remains **HOLD**.
 - **Hard set + Evidence Gate A/B/C.** Frozen 22-case hard dataset
   (`chat_hard_cases_20261206.json`, AI-assisted objective Gold,
   `independence=false`). On the same real model candidates: raw draft leaked
-  1/18 wrong facts, gate and gate+fallback leaked 0/18, wrong answers passed
+  1/17 wrong facts, gate and gate+fallback leaked 0/17, wrong answers passed
   0/1, correct answers falsely killed 0/16, fallback rescued 1/1; reproduced on
   three post-fix runs. The pre-fix run (`hardgate2`, wrong-pass 1.0) is retained.
   Root-cause fixes: negation-aware conclusions, relative-delta exclusion,
   student-score exclusion from school grounding, and a `YEAR_SCOPE_MISMATCH` gate.
-  Final calibration receipts were produced on clean SHA `0b5c82b`
+  Final calibration receipts were produced on clean SHA `0f335f8`
   (`git_dirty=false`); the later docs/artifact commit does not change eval code.
 - **Dynamic research boundary.** 6 new scopes through the real Deep Agents +
-  Sandbox + Oracle path: contract 6/6 for both arms, fact hash 5/5, but the fixed
-  workflow used 0 calls / 0.016s vs Deep Agents 36 calls / 171,805 tokens /
-  34.2s (repeat 35 calls / 31.35s). Recorded as a
-  **limited/negative** result: no accuracy advantage on the approved structured
-  research scope; dynamic value is sandbox execution and coverage/failure
-  contract handling.
+  Sandbox + Oracle path: the fixed workflow satisfied the contract 6/6; Deep
+  Agents satisfied 5/6 (the 2021–2025 sparse `DYN-05` failed
+  `unverified_research`). Fact hash matched 4/4 where both produced facts; the
+  fixed workflow used 0 calls / 0.016s vs Deep Agents 30 calls / 135,549 tokens /
+  29.36s (repeat: B 6/6, 35 calls / 31.35s). Recorded as a
+  **limited/negative** result: no accuracy or contract advantage, plus observed
+  run-to-run instability, on the approved structured research scope; dynamic
+  value is sandbox execution and coverage/failure contract handling.
 - **Engineering subtraction.** Removed confirmed-dead code/docs with zero
   runtime references: `server/quality/feedback/rewriter.py`,
   `server/services/llm_router.py` (+ dedicated test), `scripts/update_data.py`

@@ -193,10 +193,10 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **根因定位**: ①否定式正确表述被当成错误结论（“顺序并不是不重要”命中“顺序不重要”）；②相对差值“低5分”被当成未核验分数；③把考生自己的分数错误归因成院校最低分；④用户问 2024、回答却给 2025 数据，门禁未拦。
 - **源码**: `benchmarks/b_lite_20261206/metrics_contract.py`、`benchmarks/b_lite_20261206/eval_chat.py`、`server/routes/answer_gate.py`、`server/routes/chat.py`。
 - **修复方案**: 路由改显式允许集合；边界只用边界维度；重复/外部 case 直接报错、缺失 case 显式暴露；新增强制 `rewrite_attempts==0` 的严格首次通过率；否定感知的结论匹配；相对差值跳过；考生分数不计入院校数字归因；新增 `YEAR_SCOPE_MISMATCH` 门，并以“范围安全拒答”替代会再次泄漏别的年份的回退模板。
-- **修复前后证据**: 修复前 wrong-pass 1.0（`evidence_gate_abc_…114529Z`，保留）；修复后 `hardgate6`：A 16/18 正确、1 条错误泄漏；B/C 0 泄漏；错误放行 0/1、正确误杀 0/16、回退挽救 1/1；`hardgate4`、`hardgate5` 复跑一致。离线 15 探针仍在，但不再作为业务结论。
+- **修复前后证据**: 修复前 wrong-pass 1.0（`evidence_gate_abc_…114529Z`，保留）；修复后最终定标 `hardgate-final-0f335f8`：A 16/17 正确、1 条错误泄漏；B/C 0 泄漏；错误放行 0/1、正确误杀 0/16、回退挽救 1/1、C 17/17；`hardgate4`、`hardgate5`、`hardgate6` 复跑一致。离线 15 探针仍在，但不再作为业务结论。
 - **技术权衡**: 事实正确性与枚举完整性分开计分——漏列一所可报院校算“不完整”，不算“错误事实”；门禁的职责是阻止错误事实。
 - **遗留限制**: Gold 为 AI 辅助、客观规则重算、业主授权，`independence=false`，不是独立第三方盲审；样本仅 22 条；语义上“引用真实但结论错误”仍可能通过 4-gram grounding，需 Judge/HITL，本次作为已测限制而非已解决。
-- **面试口述**: “我先承认门禁在对抗集上放行了全部错误答案，再逐个定位：否定被当肯定、相对差值被当分数、考生分数被贴到院校、年份越界没拦。修完后同一批真实候选上错误泄漏从 1/18 降到 0，误杀 0，回退救回 1/1，并用三次复跑确认不是偶然。”
+- **面试口述**: “我先承认门禁在对抗集上放行了全部错误答案，再逐个定位：否定被当肯定、相对差值被当分数、考生分数被贴到院校、年份越界没拦。修完后同一批真实候选上错误泄漏从 1/17 降到 0，误杀 0，回退救回 1/1，并用三次复跑确认不是偶然。”
 - **可能追问**: 22 条够不够？Gold 谁审的？为什么 B 和 C 都 0 泄漏？C 的失败样本怎么算？
 
 ---
@@ -204,11 +204,11 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 ## Case 15 — 动态 Agent 在受控研究范围没有准确率收益
 
 - **业务背景**: 验证“Deep Agents 动态研究”是否比固定 Workflow 更好，而不是只保留历史结论。
-- **故障现象**: 6 个新范围（4 完整、2 稀疏年份、1 无数据）经真实 Deep Agents + Sandbox + 宿主 Oracle，契约与固定 Workflow 都是 6/6，事实哈希 5/5；但固定臂 0 次模型调用 / 0.016s，Deep Agents 35 次调用 / 162,250 tokens / 31.35s。
+- **故障现象**: 6 个新范围（4 完整、2 稀疏年份、1 无数据）经真实 Deep Agents + Sandbox + 宿主 Oracle：固定 Workflow 契约 6/6，Deep Agents 5/6（2021–2025 稀疏范围 `DYN-05` 以 `unverified_research` 失败），事实哈希 4/4；固定臂 0 次模型调用 / 0.0159s，Deep Agents 30 次调用 / 135,549 tokens / 29.36s；另一次复跑 B 6/6、35 次调用 / 162,250 tokens / 31.35s，存在运行间不稳定。
 - **发现方式**: 新 scopes 文件 + 正式入口真实执行 + 配对脚本 `research_workflow_vs_deepagents.py`。
 - **根因定位**: 受控 Harness 的审批范围被刻意限制为两个维度（admission-history / enrollment-plans）+ 固定 SQL + 沙箱描述性分析；这是正确性与治理的设计边界，不是可自由规划的研究空间。
 - **源码/证据**: `benchmarks/research_eval_synthetic_12.py`、`benchmarks/research_workflow_vs_deepagents.py`、`benchmarks/research_dynamic_scopes_20261206.json`；`artifacts/research_eval_20261206/research_eval_20261206T122931Z.json`、`…T122954Z.json`。
-- **处置**: 不伪造正向收益，也不删实验。**记录负面/有限结论并收缩适用范围**：动态 Agent 的价值限定为真实沙箱执行、覆盖缺口/无数据/失败契约处理；不宣称在结构化研究范围上有准确率优势。
+- **处置**: 不伪造正向收益，也不删实验。**记录负面/有限结论并收缩适用范围**：动态 Agent 的价值限定为真实沙箱执行、覆盖缺口/无数据/失败契约处理；不宣称在结构化研究范围上有准确率或稳定性优势，并如实记录它失败过一次固定 Workflow 能处理的稀疏范围。
 - **技术权衡**: 收缩宣称会弱化“Agent 很强”的叙事，但保留了可验证的工程价值（沙箱、审批、Oracle、恢复契约）。
 - **遗留限制**: 未构造出公平且可复现的“动态 Agent 必然更优”任务；工具失败恢复目前只有单次沙箱重试语义，缺少多工具故障注入。
 - **面试口述**: “我专门为动态 Agent 新造了 6 个范围，结果它和固定 Workflow 契约、事实都一样，但贵了几十倍。所以我不说它更准，只说它在该范围的价值是沙箱执行和失败/覆盖契约；真正的自适应多源任务不在当前受控范围内。”

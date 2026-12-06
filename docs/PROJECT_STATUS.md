@@ -109,11 +109,12 @@ replace the 32-case baseline above.
   AI-assisted/objectively verified, owner-authorized; `independence=false`
   (not an independent blind human review).
 - **Evidence Gate A/B/C on the same real candidates** (B/C add no model calls):
-  final calibration on clean SHA `0b5c82b` (`hardgate-final-0b5c82b`) — A raw
-  16/18 fact-correct with 1 wrong-fact leak; B gated 0 leaks; C gate+fallback 0
-  leaks and 17/18 correct. Wrong answers passed by the gate 0/1; correct answers
-  falsely killed 0/16; fallback rescued 1/1; 86 calls, 340.1s, 0 errors. Prior
-  post-fix runs (`hardgate4`, `hardgate5`, `hardgate6`) reproduced wrong-pass 0 /
+  final calibration on clean SHA `0f335f8` (`hardgate-final-0f335f8`) — A raw
+  16/17 fact-correct with 1 wrong-fact leak; B gated 0 leaks; C gate+fallback 0
+  leaks and 17/17 correct. Wrong answers passed by the gate 0/1; correct answers
+  falsely killed 0/16; fallback rescued 1/1; 82 calls, 357.1s, 0 errors. The hard
+  run delivered 12/22 strict success with 10/18 model first-pass. Prior post-fix
+  runs (`hardgate4`, `hardgate5`, `hardgate6`) reproduced wrong-pass 0 /
   false-kill 0 / rescue 1/1. The pre-fix
   run `hardgate2` is retained with `wrong_pass_rate=1.0` as the negative result
   that motivated the fixes.
@@ -123,18 +124,20 @@ replace the 32-case baseline above.
   `YEAR_SCOPE_MISMATCH` gate + scope-safe refusal instead of another year's
   fallback).
 - **Dynamic research vs fixed workflow, 6 new scopes** (`DYN-01…06`: 4 complete,
-  2 sparse-year, 1 no-data): both arms satisfy the contract 6/6 and match facts
-  5/5, but the fixed workflow is 0 calls / 0.016s and Deep Agents is 36 calls /
-  171,805 tokens / 34.2s with 5 sandbox executions (repeat: 35 calls / 162,250
-  tokens / 31.35s). **Conclusion: no
-  accuracy/contract advantage for the dynamic Agent on the approved structured
-  research scope.** Its demonstrated value is sandbox execution and coverage/
-  failure contract handling; the dynamic-superiority claim is narrowed to
-  genuinely adaptive multi-source tasks outside this scope.
-- Receipts: `artifacts/b_lite_20261206/chat_eval_hardgate-final-0b5c82b.json`,
-  `artifacts/b_lite_20261206/evidence_gate_abc_20261206T135650Z.json`,
-  `artifacts/research_eval_20261206/research_eval_20261206T140028Z.json`,
-  `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T140038Z.json`.
+  2 sparse-year, 1 no-data): the fixed workflow satisfies the contract 6/6;
+  Deep Agents satisfies 5/6 (the 2021–2025 sparse scope `DYN-05` failed with
+  `unverified_research` after one call). Fact hash matched 4/4 where both produced
+  facts. A is 0 calls / 0.0159s; B is 30 calls / 135,549 tokens / 29.36s with 4
+  sandbox executions. A repeat run had B 6/6 (35 calls / 162,250 tokens /
+  31.35s), so there is observed run-to-run instability. **Conclusion: no
+  accuracy or contract advantage, plus instability, for the dynamic Agent on the
+  approved structured research scope.** Its demonstrated value is sandbox
+  execution and coverage/failure contract handling; the dynamic-superiority
+  claim is narrowed to genuinely adaptive multi-source tasks outside this scope.
+- Receipts: `artifacts/b_lite_20261206/chat_eval_hardgate-final-0f335f8.json`,
+  `artifacts/b_lite_20261206/evidence_gate_abc_20261206T145946Z.json`,
+  `artifacts/research_eval_20261206/research_eval_20261206T150333Z.json`,
+  `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json`.
   Write-up: `docs/evaluation/hard-case-and-dynamic-20261206.md`.
 
 ### Research model-call accounting (remediated 2026-12-06)
@@ -148,8 +151,8 @@ Each row is now attributed to exactly one task; overlapping journal windows are
 surfaced (`model_calls_window_overlaps`) instead of double-counted. Validated on
 a live 1-task run: 7 calls, 7 attributed, 0 unattributed
 (`artifacts/remediation_20261206/research_call_count_smoke_rs4.json`), and on the
-new 6-scope run: **36 calls, 36 attributed, 0 unattributed, 0 overlap ambiguity**
-(`artifacts/research_eval_20261206/research_eval_20261206T140028Z.json`; repeat
+new 6-scope run: **30 calls, 30 attributed, 0 unattributed, 0 overlap ambiguity**
+(`artifacts/research_eval_20261206/research_eval_20261206T150333Z.json`; repeat
 `…122931Z` = 35/35); a
 transient provider failure in another run produced an explicit `error` row
 (8 calls) rather than being hidden.
