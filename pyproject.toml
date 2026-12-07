@@ -26,14 +26,20 @@ dependencies = [
     "openai>=1.0.0,<3.0.0",
     "langgraph>=0.1.0",
     "langchain-core>=0.1.0",
-    "fastapi>=0.100.0,<0.142",
+    # Schema-generating runtime pinned to the reviewed dependency line
+    # (requirements.lock / uv.lock). The committed openapi.json/openapi.yaml
+    # are produced by FastAPI + Pydantic, so CI must resolve the same line as
+    # the shipped image or the committed contract drifts from app.openapi().
+    "fastapi>=0.137.0,<0.138",
     "uvicorn>=0.23.0",
     "sqlalchemy>=2.0.0,<3.0.0",
     "sse-starlette>=1.0.0",
     "httpx>=0.25.0",
     "numpy>=1.24.0,<3.0.0",
     "sentry-sdk>=1.30.0",
-    "pydantic>=2.0.0",
+    # Pinned to the same reviewed line as FastAPI above; a different Pydantic
+    # minor emits a different JSON Schema for identical routes.
+    "pydantic>=2.13.4,<2.14",
     "prometheus-client>=0.19.0",
     "cryptography>=42",
 ]
@@ -45,6 +51,10 @@ dev = [
     "pytest-asyncio>=0.24.0",
     "ruff>=0.4.0",
     "alembic>=1.13,<2",
+    # Used by the deployment/monitoring contract tests to parse Compose and
+    # Prometheus configuration. Kept as an explicit dev dependency so the
+    # contract tests never depend on a transitive pin.
+    "pyyaml>=6.0,<7",
 ]
 mysql = [
     "PyMySQL>=1.1,<2",

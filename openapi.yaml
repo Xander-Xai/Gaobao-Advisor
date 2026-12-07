@@ -29,8 +29,6 @@ components:
         token_type:
           const: bearer
           default: bearer
-          enum:
-          - bearer
           title: Token Type
           type: string
         user:
@@ -143,6 +141,7 @@ components:
           title: Created At
           type: string
         detail:
+          additionalProperties: true
           title: Detail
           type: object
         id:
@@ -223,7 +222,8 @@ components:
           type: string
         slots:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: 'null'
           title: Slots
       required:
@@ -740,6 +740,7 @@ components:
     OnboardingRequest:
       properties:
         data:
+          additionalProperties: true
           title: Data
           type: object
         step:
@@ -828,6 +829,7 @@ components:
           title: Missing Fields
           type: array
         profile:
+          additionalProperties: true
           title: Profile
           type: object
         session_id:
@@ -1022,6 +1024,7 @@ components:
           title: Execution Mode
           type: string
         filters:
+          additionalProperties: true
           title: Filters
           type: object
         finished_at:
@@ -1377,6 +1380,35 @@ components:
       - subject_type
       title: ScoreRowOut
       type: object
+    SemanticWrite:
+      properties:
+        kind:
+          pattern: ^(preference|fact|goal)$
+          title: Kind
+          type: string
+        slot_key:
+          anyOf:
+          - maxLength: 32
+            type: string
+          - type: 'null'
+          title: Slot Key
+        text:
+          maxLength: 500
+          minLength: 2
+          title: Text
+          type: string
+        ttl_days:
+          anyOf:
+          - maximum: 365.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Ttl Days
+      required:
+      - kind
+      - text
+      title: SemanticWrite
+      type: object
     SkipFieldRequest:
       properties:
         field:
@@ -1518,8 +1550,10 @@ components:
             maxItems: 2
             minItems: 2
             prefixItems:
-            - type: object
-            - type: object
+            - additionalProperties: true
+              type: object
+            - additionalProperties: true
+              type: object
             type: array
           maxItems: 5
           minItems: 2
@@ -2265,6 +2299,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Synthetic Decision Card Api V1 Admin Agent Experiments
                   Decision Card Post
                 type: object
@@ -2297,6 +2332,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Synthetic Decision Card Example Api V1 Admin Agent
                   Experiments Decision Card Example Get
                 type: object
@@ -2328,6 +2364,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Synthetic Research Example Api V1 Admin Agent Experiments
                   Example Get
                 type: object
@@ -2365,6 +2402,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Synthetic Portfolio Api V1 Admin Agent Experiments
                   Portfolio Post
                 type: object
@@ -2406,6 +2444,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Synthetic Research Api V1 Admin Agent Experiments
                   Research Post
                 type: object
@@ -2436,6 +2475,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Get Synthetic Demo Pointer Api V1 Admin Agent Optimizer
                   Demo Pointer Get
                 type: object
@@ -2466,6 +2506,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Rollback Synthetic Demo Pointer Api V1 Admin Agent
                   Optimizer Demo Pointer Rollback Post
                 type: object
@@ -2502,6 +2543,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Submit Synthetic Optimization Api V1 Admin Agent Optimizer
                   Proposals Post
                 type: object
@@ -2538,6 +2580,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Get Synthetic Optimization Api V1 Admin Agent Optimizer
                   Proposals  Proposal Id  Get
                 type: object
@@ -2580,6 +2623,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Review Synthetic Optimization Api V1 Admin Agent Optimizer
                   Proposals  Proposal Id  Review Post
                 type: object
@@ -2617,6 +2661,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Simulate Synthetic Stage Api V1 Admin Agent Optimizer
                   Proposals  Proposal Id  Simulate Post
                 type: object
@@ -2648,6 +2693,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response List Synthetic Evidence Memory Api V1 Admin Agent
                   Taskruns Evidence Memory Get
                 type: object
@@ -2686,6 +2732,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Create Portfolio Taskrun Api V1 Admin Agent Taskruns
                   Portfolio Runs Post
                 type: object
@@ -2722,6 +2769,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Create Synthetic Taskrun Api V1 Admin Agent Taskruns
                   Runs Post
                 type: object
@@ -2758,6 +2806,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Get Synthetic Taskrun Api V1 Admin Agent Taskruns
                   Runs  Run Id  Get
                 type: object
@@ -2794,6 +2843,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Approve Synthetic Taskrun Api V1 Admin Agent Taskruns
                   Runs  Run Id  Approve Post
                 type: object
@@ -2832,6 +2882,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Cancel Synthetic Taskrun Api V1 Admin Agent Taskruns
                   Runs  Run Id  Cancel Post
                 type: object
@@ -2874,6 +2925,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Execute Synthetic Taskrun Api V1 Admin Agent Taskruns
                   Runs  Run Id  Execute Post
                 type: object
@@ -2912,6 +2964,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Forget Synthetic Evidence Memory Api V1 Admin Agent
                   Taskruns Runs  Run Id  Memory Delete
                 type: object
@@ -2948,6 +3001,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Get Synthetic Evidence Memory Api V1 Admin Agent Taskruns
                   Runs  Run Id  Memory Get
                 type: object
@@ -2990,6 +3044,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Publish Synthetic Evidence Memory Api V1 Admin Agent
                   Taskruns Runs  Run Id  Memory Post
                 type: object
@@ -3027,6 +3082,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Get Synthetic Portfolio Review Api V1 Admin Agent
                   Taskruns Runs  Run Id  Review Get
                 type: object
@@ -3069,6 +3125,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Signoff Synthetic Portfolio Review Api V1 Admin Agent
                   Taskruns Runs  Run Id  Review Post
                 type: object
@@ -3250,6 +3307,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response List Chat Reviews Api V1 Admin Chat Reviews Get
                 type: object
           description: Successful Response
@@ -3292,6 +3350,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Triage Chat Review Api V1 Admin Chat Reviews  Ticket
                   Id  Triage Post
                 type: object
@@ -3905,6 +3964,41 @@ paths:
       summary: Create Chat Research
       tags:
       - chat-research
+  /api/v1/chat/research-runs/capability:
+    get:
+      operationId: chat_research_capability_api_v1_chat_research_runs_capability_get
+      parameters:
+      - in: query
+        name: session_id
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Session Id
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Chat Research Capability
+      tags:
+      - chat-research
   /api/v1/chat/research-runs/options:
     get:
       operationId: chat_research_options_api_v1_chat_research_runs_options_get
@@ -3991,6 +4085,45 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Get Chat Research
+      tags:
+      - chat-research
+  /api/v1/chat/research-runs/{run_id}/authorization-audit:
+    get:
+      operationId: get_chat_research_audit_api_v1_chat_research_runs__run_id__authorization_audit_get
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          title: Run Id
+          type: string
+      - in: query
+        name: session_id
+        required: true
+        schema:
+          title: Session Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Chat Research Audit
       tags:
       - chat-research
   /api/v1/chat/research-runs/{run_id}/cancel:
@@ -4717,6 +4850,142 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Write Memory Entry
+      tags:
+      - user-memory
+  /api/v1/memory/semantic:
+    delete:
+      operationId: erase_semantic_entries_api_v1_memory_semantic_delete
+      parameters:
+      - in: header
+        name: x-user-memory-token
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-User-Memory-Token
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Erase Semantic Entries
+      tags:
+      - user-memory
+    get:
+      operationId: read_semantic_entries_api_v1_memory_semantic_get
+      parameters:
+      - in: query
+        name: query
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Query
+      - in: query
+        name: kind
+        required: false
+        schema:
+          anyOf:
+          - pattern: ^(preference|fact|goal)$
+            type: string
+          - type: 'null'
+          title: Kind
+      - in: header
+        name: x-user-memory-token
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-User-Memory-Token
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Read Semantic Entries
+      tags:
+      - user-memory
+    post:
+      operationId: write_semantic_entry_api_v1_memory_semantic_post
+      parameters:
+      - in: header
+        name: x-user-memory-token
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-User-Memory-Token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SemanticWrite'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Write Semantic Entry
+      tags:
+      - user-memory
+  /api/v1/memory/semantic/{entry_id}:
+    delete:
+      operationId: delete_semantic_entry_api_v1_memory_semantic__entry_id__delete
+      parameters:
+      - in: path
+        name: entry_id
+        required: true
+        schema:
+          title: Entry Id
+          type: integer
+      - in: header
+        name: x-user-memory-token
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-User-Memory-Token
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete Semantic Entry
       tags:
       - user-memory
   /api/v1/memory/vault:

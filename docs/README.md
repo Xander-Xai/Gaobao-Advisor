@@ -37,6 +37,10 @@ dated audit records remain historical snapshots and should not be read as live s
 - [Keyless full-stack reproduction evidence, 2026-12-02](validation/demo-closeout-20261202.md) —
   Vue → Gateway → Java Catalog → MySQL, Chat citation/refusal and scoped checks.
 - [Database schema matrix](database-schema-matrix.md)
+- [MySQL backup and restore](mysql-backup-restore.md) — streaming backup,
+  integrity verification, explicit-target restore and CI smoke evidence.
+- [Synthetic Agent regression gate](validation/agent-regression-gate-20261125.md)
+  — fixed business-eval baseline, CI comparison, and evidence boundaries.
 - [Admissions history index measurement](performance/mysql-admissions-history-index-20261127.md) — synthetic benchmark, not a production SLA.
 - [ADRs](superpowers/adr/) — recorded architecture decisions.
 

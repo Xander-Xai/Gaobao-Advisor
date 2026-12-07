@@ -446,6 +446,69 @@
         }
       }
     },
+    "/api/v1/chat/research-runs/capability": {
+      "get": {
+        "tags": [
+          "chat-research"
+        ],
+        "summary": "Chat Research Capability",
+        "operationId": "chat_research_capability_api_v1_chat_research_runs_capability_get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/chat/research-runs/{run_id}": {
       "get": {
         "tags": [
@@ -453,6 +516,71 @@
         ],
         "summary": "Get Chat Research",
         "operationId": "get_chat_research_api_v1_chat_research_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/research-runs/{run_id}/authorization-audit": {
+      "get": {
+        "tags": [
+          "chat-research"
+        ],
+        "summary": "Get Chat Research Audit",
+        "operationId": "get_chat_research_audit_api_v1_chat_research_runs__run_id__authorization_audit_get",
         "parameters": [
           {
             "name": "run_id",
@@ -753,6 +881,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response List Chat Reviews Api V1 Admin Chat Reviews Get"
                 }
               }
@@ -823,6 +952,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Triage Chat Review Api V1 Admin Chat Reviews  Ticket Id  Triage Post"
                 }
               }
@@ -874,6 +1004,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Synthetic Research Example Api V1 Admin Agent Experiments Example Get"
                 }
               }
@@ -935,6 +1066,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Synthetic Research Api V1 Admin Agent Experiments Research Post"
                 }
               }
@@ -986,6 +1118,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Synthetic Decision Card Example Api V1 Admin Agent Experiments Decision Card Example Get"
                 }
               }
@@ -1047,6 +1180,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Synthetic Decision Card Api V1 Admin Agent Experiments Decision Card Post"
                 }
               }
@@ -1108,6 +1242,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Synthetic Portfolio Api V1 Admin Agent Experiments Portfolio Post"
                 }
               }
@@ -1178,6 +1313,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Publish Synthetic Evidence Memory Api V1 Admin Agent Taskruns Runs  Run Id  Memory Post"
                 }
               }
@@ -1236,6 +1372,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Synthetic Evidence Memory Api V1 Admin Agent Taskruns Runs  Run Id  Memory Get"
                 }
               }
@@ -1294,6 +1431,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Forget Synthetic Evidence Memory Api V1 Admin Agent Taskruns Runs  Run Id  Memory Delete"
                 }
               }
@@ -1345,6 +1483,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response List Synthetic Evidence Memory Api V1 Admin Agent Taskruns Evidence Memory Get"
                 }
               }
@@ -1405,6 +1544,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Create Synthetic Taskrun Api V1 Admin Agent Taskruns Runs Post"
                 }
               }
@@ -1466,6 +1606,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Create Portfolio Taskrun Api V1 Admin Agent Taskruns Portfolio Runs Post"
                 }
               }
@@ -1525,6 +1666,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Synthetic Taskrun Api V1 Admin Agent Taskruns Runs  Run Id  Get"
                 }
               }
@@ -1585,6 +1727,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Synthetic Portfolio Review Api V1 Admin Agent Taskruns Runs  Run Id  Review Get"
                 }
               }
@@ -1653,6 +1796,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Signoff Synthetic Portfolio Review Api V1 Admin Agent Taskruns Runs  Run Id  Review Post"
                 }
               }
@@ -1713,6 +1857,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Cancel Synthetic Taskrun Api V1 Admin Agent Taskruns Runs  Run Id  Cancel Post"
                 }
               }
@@ -1772,6 +1917,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Approve Synthetic Taskrun Api V1 Admin Agent Taskruns Runs  Run Id  Approve Post"
                 }
               }
@@ -1832,6 +1978,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Execute Synthetic Taskrun Api V1 Admin Agent Taskruns Runs  Run Id  Execute Post"
                 }
               }
@@ -2270,6 +2417,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Submit Synthetic Optimization Api V1 Admin Agent Optimizer Proposals Post"
                 }
               }
@@ -2329,6 +2477,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Synthetic Optimization Api V1 Admin Agent Optimizer Proposals  Proposal Id  Get"
                 }
               }
@@ -2398,6 +2547,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Review Synthetic Optimization Api V1 Admin Agent Optimizer Proposals  Proposal Id  Review Post"
                 }
               }
@@ -2458,6 +2608,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Simulate Synthetic Stage Api V1 Admin Agent Optimizer Proposals  Proposal Id  Simulate Post"
                 }
               }
@@ -2508,6 +2659,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Synthetic Demo Pointer Api V1 Admin Agent Optimizer Demo Pointer Get"
                 }
               }
@@ -2558,6 +2710,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Rollback Synthetic Demo Pointer Api V1 Admin Agent Optimizer Demo Pointer Rollback Post"
                 }
               }
@@ -3136,6 +3289,243 @@
         "summary": "Rotate Memory Credential",
         "operationId": "rotate_memory_credential_api_v1_memory_vault_rotate_post",
         "parameters": [
+          {
+            "name": "x-user-memory-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Memory-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memory/semantic": {
+      "post": {
+        "tags": [
+          "user-memory"
+        ],
+        "summary": "Write Semantic Entry",
+        "operationId": "write_semantic_entry_api_v1_memory_semantic_post",
+        "parameters": [
+          {
+            "name": "x-user-memory-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Memory-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemanticWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "user-memory"
+        ],
+        "summary": "Read Semantic Entries",
+        "operationId": "read_semantic_entries_api_v1_memory_semantic_get",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Query"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(preference|fact|goal)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "x-user-memory-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Memory-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "user-memory"
+        ],
+        "summary": "Erase Semantic Entries",
+        "operationId": "erase_semantic_entries_api_v1_memory_semantic_delete",
+        "parameters": [
+          {
+            "name": "x-user-memory-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Memory-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memory/semantic/{entry_id}": {
+      "delete": {
+        "tags": [
+          "user-memory"
+        ],
+        "summary": "Delete Semantic Entry",
+        "operationId": "delete_semantic_entry_api_v1_memory_semantic__entry_id__delete",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Entry Id"
+            }
+          },
           {
             "name": "x-user-memory-token",
             "in": "header",
@@ -5137,9 +5527,6 @@
           },
           "token_type": {
             "type": "string",
-            "enum": [
-              "bearer"
-            ],
             "const": "bearer",
             "title": "Token Type",
             "default": "bearer"
@@ -5338,6 +5725,7 @@
             "title": "Outcome"
           },
           "detail": {
+            "additionalProperties": true,
             "type": "object",
             "title": "Detail"
           },
@@ -5422,6 +5810,7 @@
           "slots": {
             "anyOf": [
               {
+                "additionalProperties": true,
                 "type": "object"
               },
               {
@@ -6193,6 +6582,7 @@
             "title": "Step"
           },
           "data": {
+            "additionalProperties": true,
             "type": "object",
             "title": "Data"
           }
@@ -6325,6 +6715,7 @@
             "title": "Session Id"
           },
           "profile": {
+            "additionalProperties": true,
             "type": "object",
             "title": "Profile"
           },
@@ -6617,6 +7008,7 @@
             "title": "Idempotency Key"
           },
           "filters": {
+            "additionalProperties": true,
             "type": "object",
             "title": "Filters"
           },
@@ -7151,6 +7543,52 @@
         ],
         "title": "ScoreRowOut"
       },
+      "SemanticWrite": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "pattern": "^(preference|fact|goal)$",
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Text"
+          },
+          "slot_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Key"
+          },
+          "ttl_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "SemanticWrite"
+      },
       "SkipFieldRequest": {
         "properties": {
           "field": {
@@ -7332,9 +7770,11 @@
             "items": {
               "prefixItems": [
                 {
+                  "additionalProperties": true,
                   "type": "object"
                 },
                 {
+                  "additionalProperties": true,
                   "type": "object"
                 }
               ],

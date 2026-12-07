@@ -472,6 +472,7 @@ def main(argv: list[str] | None = None) -> int:
     # Explicit provenance, not proof of provider execution or human review.
     # Never persist API keys, endpoint URLs, raw model text or student data.
     report["run_id"] = "synthetic_eval_" + secrets.token_hex(12)
+    report["schema_version"] = 1
     report["evaluation_contract"] = "SYNTHETIC_DECISION_CARD_V1"
     report["temperature"] = 0 if controller == "REAL_MODEL_NOT_SCRIPTED" else None
     report["model_prompt_sha256"] = None

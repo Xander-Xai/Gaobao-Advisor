@@ -1,19 +1,25 @@
 # Alertmanager Configuration
-# Routes alerts to Slack and Email
+# Routes alerts to Slack and Email.
+#
+# Alertmanager does NOT expand environment variables in its config file. Using
+# `${SLACK_WEBHOOK_URL}` / `${SMTP_PASSWORD}` therefore produced a literal,
+# invalid URL and made the container fail its config check — no alert could
+# ever be delivered. The native `*_file` variants are used instead: the
+# secrets are mounted read-only from ./monitoring/secrets and materialised by
+# scripts/deploy_monitoring.sh from the operator environment.
+#
+# The committed files under monitoring/secrets/ are empty placeholders so that
+# Alertmanager always starts, even before an operator configures delivery.
 
 global:
   # SMTP configuration for email notifications
   smtp_smarthost: 'smtp.example.com:587'
   smtp_from: 'alerts@gaokao-advisor.com'
   smtp_auth_username: 'alerts@gaokao-advisor.com'
-  smtp_auth_password: '${SMTP_PASSWORD}'
-  
-  # Slack API URL (use environment variable)
-  slack_api_url: '${SLACK_WEBHOOK_URL}'
+  smtp_auth_password_file: '/run/secrets/smtp_password'
 
-# Templates
-templates:
-  - '/etc/alertmanager/templates/*.tmpl'
+  # Slack API URL, read from the mounted secret file
+  slack_api_url_file: '/run/secrets/slack_webhook_url'
 
 # Routing tree
 route:
@@ -22,19 +28,19 @@ route:
   group_interval: 5m
   repeat_interval: 4h
   receiver: 'slack-notifications'
-  
+
   routes:
     # Critical alerts → Slack + Email + Phone
     - match:
         severity: critical
       receiver: 'critical-alerts'
       continue: true
-    
+
     # Warning alerts → Slack only
     - match:
         severity: warning
       receiver: 'slack-notifications'
-    
+
     # Info alerts → Slack (low priority channel)
     - match:
         severity: info

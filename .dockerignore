@@ -17,6 +17,7 @@ backups/
 backup/
 logs/
 certs/
+monitoring/runtime-secrets/
 **/*.key
 .streamlit/secrets.toml
 *.db

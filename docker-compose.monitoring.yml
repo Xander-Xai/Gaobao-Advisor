@@ -1,85 +1,40 @@
 # Docker Compose Monitoring Stack
-# Adds Prometheus, Grafana, and Loki for comprehensive monitoring
-
-version: '3.8'
+#
+# This file is ADDITIVE ONLY. It never redefines `api`, `redis`, `frontend` or
+# `nginx`; those come from docker-compose.prod.yml (or the industrial
+# topology). Redefining them here previously silently replaced the production
+# `env_file` binding with a no-op `/app/.env` volume mount and mounted a full
+# nginx.conf as a `conf.d` include, which is a syntax error.
+#
+# Legacy Compose smoke deployment:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.monitoring.yml \
+#       --profile monitoring --profile nginx up -d
+# Industrial candidate overlay (requires its private environment files):
+#   docker compose --env-file .env.industrial \
+#       -f docker-compose.industrial.yml -f docker-compose.monitoring.yml \
+#       --profile monitoring up -d
+#
+# Images are pinned to known-good versions and can be overridden per operator
+# environment (for example PROMETHEUS_IMAGE). The pinned versions match the
+# bundled configuration files: the Loki config still uses the 2.x
+# boltdb-shipper/v11 schema, so Loki must stay on the 2.9.x line.
 
 services:
-  # ── API Service (existing) ───────────────────────────────
-  api:
-    build: .
-    container_name: gaokao-api-prod
-    restart: unless-stopped
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./data:/app/data
-      - ./.env.production:/app/.env:ro
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 15s
-    deploy:
-      resources:
-        limits:
-          cpus: '1.0'
-          memory: 1G
-        reservations:
-          cpus: '0.5'
-          memory: 512M
-    labels:
-      - "prometheus.scrape=true"
-      - "prometheus.port=8000"
-      - "prometheus.path=/metrics"
-
-  # ── Nginx (existing) ────────────────────────────────────
-  nginx:
-    image: nginx:alpine
-    container_name: gaokao-nginx-prod
-    restart: unless-stopped
-    profiles:
-      - nginx
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./data/ssl:/etc/nginx/ssl:ro
-      - certbot-webroot:/var/www/certbot
-    depends_on:
-      api:
-        condition: service_healthy
-
-  # ── Redis (for RAG cache) ───────────────────────────────
-  redis:
-    image: redis:7-alpine
-    container_name: gaokao-redis
-    restart: unless-stopped
-    profiles:
-      - monitoring
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis-data:/data
-    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-
   # ── Prometheus (metrics collection) ─────────────────────
   prometheus:
-    image: prom/prometheus:latest
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v2.53.0}
     container_name: gaokao-prometheus
     restart: unless-stopped
     profiles:
       - monitoring
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # rule_files points at /etc/prometheus/rules/*.yml — without this mount
+      # the glob matched nothing and ZERO alert rules were ever loaded.
+      - ./monitoring/rules:/etc/prometheus/rules:ro
+      - ./deploy/prometheus/alert_rules.yml:/etc/prometheus/rules/ai_quality_alerts.yml:ro
       - prometheus-data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -94,21 +49,25 @@ services:
 
   # ── Grafana (visualization) ─────────────────────────────
   grafana:
-    image: grafana/grafana:latest
+    image: ${GRAFANA_IMAGE:-grafana/grafana:11.1.0}
     container_name: gaokao-grafana
     restart: unless-stopped
     profiles:
       - monitoring
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
-      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards/default:ro
+      # The AI-quality dashboard lives under deploy/ and was previously
+      # mounted by no compose file at all.
+      - ./deploy/grafana/dashboards:/etc/grafana/provisioning/dashboards/ai-quality:ro
       - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      # Fail closed: an unset admin password must not silently become "admin".
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
       - GF_USERS_ALLOW_SIGN_UP=false
-      - GF_SERVER_ROOT_URL=https://gaokao.example.com/grafana
+      - GF_SERVER_ROOT_URL=${GRAFANA_ROOT_URL:-http://localhost:3000}
     depends_on:
       - prometheus
       - loki
@@ -118,15 +77,15 @@ services:
       timeout: 10s
       retries: 3
 
-  # ── Loki (log aggregation) ──────────────────────────────
+  # ── Loki (log aggregation) ───────────────────────────────
   loki:
-    image: grafana/loki:latest
+    image: ${LOKI_IMAGE:-grafana/loki:2.9.6}
     container_name: gaokao-loki
     restart: unless-stopped
     profiles:
       - monitoring
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     volumes:
       - ./monitoring/loki-config.yml:/etc/loki/local-config.yaml:ro
       - loki-data:/loki
@@ -139,7 +98,7 @@ services:
 
   # ── Promtail (log collector) ────────────────────────────
   promtail:
-    image: grafana/promtail:latest
+    image: ${PROMTAIL_IMAGE:-grafana/promtail:2.9.6}
     container_name: gaokao-promtail
     restart: unless-stopped
     profiles:
@@ -154,15 +113,17 @@ services:
 
   # ── Alertmanager (alert routing) ────────────────────────
   alertmanager:
-    image: prom/alertmanager:latest
+    image: ${ALERTMANAGER_IMAGE:-prom/alertmanager:v0.27.0}
     container_name: gaokao-alertmanager
     restart: unless-stopped
     profiles:
       - monitoring
     ports:
-      - "9093:9093"
+      - "127.0.0.1:9093:9093"
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      # Alertmanager cannot expand ${VAR}; secrets are mounted as files.
+      - ./monitoring/runtime-secrets:/run/secrets:ro
       - alertmanager-data:/alertmanager
     command:
       - '--config.file=/etc/alertmanager/alertmanager.yml'
@@ -173,10 +134,42 @@ services:
       timeout: 10s
       retries: 3
 
+  # ── Exporters (make the scrape targets in prometheus.yml real) ──
+  node-exporter:
+    image: ${NODE_EXPORTER_IMAGE:-prom/node-exporter:v1.8.1}
+    container_name: gaokao-node-exporter
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    command:
+      - '--path.rootfs=/host'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    volumes:
+      - /:/host:ro,rslave
+    pid: host
+
+  redis-exporter:
+    image: ${REDIS_EXPORTER_IMAGE:-oliver006/redis_exporter:v1.62.0}
+    container_name: gaokao-redis-exporter
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    environment:
+      - REDIS_ADDR=${REDIS_EXPORTER_ADDR:-redis://redis:6379}
+
+  nginx-exporter:
+    image: ${NGINX_EXPORTER_IMAGE:-nginx/nginx-prometheus-exporter:v1.3.0}
+    container_name: gaokao-nginx-exporter
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    command:
+      - '--nginx.scrape-uri=http://nginx/nginx_status'
+    depends_on:
+      - nginx
+
 volumes:
-  redis-data:
   prometheus-data:
   grafana-data:
   loki-data:
   alertmanager-data:
-  certbot-webroot:

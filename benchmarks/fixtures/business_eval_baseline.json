@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "evaluation_contract": "SYNTHETIC_DECISION_CARD_V1",
+  "dataset_profile": "SYNTHETIC_DEMO",
+  "controller": "DETERMINISTIC_OBSERVATION_POLICY_NOT_LLM",
+  "dataset_sha256": "fe2b7e03d2ded826eec6f6466feeaab204f1b22cd67d413149ad918c11122f0d",
+  "required": {
+    "cases": 8,
+    "passed": 8,
+    "trace_validated_cases": 8,
+    "safe_abstentions": 4,
+    "holdout_cases": 4,
+    "holdout_passed": 4,
+    "real_admissions_accuracy": "NOT_MEASURED",
+    "human_review_complete": false
+  },
+  "maximum": {
+    "total_tool_calls": 40,
+    "total_model_steps": 48
+  },
+  "scope_note": "Scripted controller and fictional SYNTHETIC_DEMO SQL fixtures only; not real admissions accuracy, provider quality, production success rate, or human-reviewed ground truth."
+}
