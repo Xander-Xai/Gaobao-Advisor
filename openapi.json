@@ -881,6 +881,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response List Chat Reviews Api V1 Admin Chat Reviews Get"
                 }
               }
@@ -951,6 +952,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Triage Chat Review Api V1 Admin Chat Reviews  Ticket Id  Triage Post"
                 }
               }
@@ -1002,6 +1004,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Synthetic Research Example Api V1 Admin Agent Experiments Example Get"
                 }
               }
@@ -1063,6 +1066,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Synthetic Research Api V1 Admin Agent Experiments Research Post"
                 }
               }
@@ -1114,6 +1118,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Synthetic Decision Card Example Api V1 Admin Agent Experiments Decision Card Example Get"
                 }
               }
@@ -1175,6 +1180,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Synthetic Decision Card Api V1 Admin Agent Experiments Decision Card Post"
                 }
               }
@@ -1236,6 +1242,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Synthetic Portfolio Api V1 Admin Agent Experiments Portfolio Post"
                 }
               }
@@ -1306,6 +1313,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Publish Synthetic Evidence Memory Api V1 Admin Agent Taskruns Runs  Run Id  Memory Post"
                 }
               }
@@ -1364,6 +1372,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Synthetic Evidence Memory Api V1 Admin Agent Taskruns Runs  Run Id  Memory Get"
                 }
               }
@@ -1422,6 +1431,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Forget Synthetic Evidence Memory Api V1 Admin Agent Taskruns Runs  Run Id  Memory Delete"
                 }
               }
@@ -1473,6 +1483,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response List Synthetic Evidence Memory Api V1 Admin Agent Taskruns Evidence Memory Get"
                 }
               }
@@ -1533,6 +1544,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Create Synthetic Taskrun Api V1 Admin Agent Taskruns Runs Post"
                 }
               }
@@ -1594,6 +1606,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Create Portfolio Taskrun Api V1 Admin Agent Taskruns Portfolio Runs Post"
                 }
               }
@@ -1653,6 +1666,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Synthetic Taskrun Api V1 Admin Agent Taskruns Runs  Run Id  Get"
                 }
               }
@@ -1713,6 +1727,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Synthetic Portfolio Review Api V1 Admin Agent Taskruns Runs  Run Id  Review Get"
                 }
               }
@@ -1781,6 +1796,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Signoff Synthetic Portfolio Review Api V1 Admin Agent Taskruns Runs  Run Id  Review Post"
                 }
               }
@@ -1841,6 +1857,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Cancel Synthetic Taskrun Api V1 Admin Agent Taskruns Runs  Run Id  Cancel Post"
                 }
               }
@@ -1900,6 +1917,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Approve Synthetic Taskrun Api V1 Admin Agent Taskruns Runs  Run Id  Approve Post"
                 }
               }
@@ -1960,6 +1978,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Execute Synthetic Taskrun Api V1 Admin Agent Taskruns Runs  Run Id  Execute Post"
                 }
               }
@@ -2398,6 +2417,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Submit Synthetic Optimization Api V1 Admin Agent Optimizer Proposals Post"
                 }
               }
@@ -2457,6 +2477,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Synthetic Optimization Api V1 Admin Agent Optimizer Proposals  Proposal Id  Get"
                 }
               }
@@ -2526,6 +2547,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Review Synthetic Optimization Api V1 Admin Agent Optimizer Proposals  Proposal Id  Review Post"
                 }
               }
@@ -2586,6 +2608,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Simulate Synthetic Stage Api V1 Admin Agent Optimizer Proposals  Proposal Id  Simulate Post"
                 }
               }
@@ -2636,6 +2659,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Synthetic Demo Pointer Api V1 Admin Agent Optimizer Demo Pointer Get"
                 }
               }
@@ -2686,6 +2710,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Rollback Synthetic Demo Pointer Api V1 Admin Agent Optimizer Demo Pointer Rollback Post"
                 }
               }
@@ -5502,9 +5527,6 @@
           },
           "token_type": {
             "type": "string",
-            "enum": [
-              "bearer"
-            ],
             "const": "bearer",
             "title": "Token Type",
             "default": "bearer"
@@ -5703,6 +5725,7 @@
             "title": "Outcome"
           },
           "detail": {
+            "additionalProperties": true,
             "type": "object",
             "title": "Detail"
           },
@@ -5787,6 +5810,7 @@
           "slots": {
             "anyOf": [
               {
+                "additionalProperties": true,
                 "type": "object"
               },
               {
@@ -6558,6 +6582,7 @@
             "title": "Step"
           },
           "data": {
+            "additionalProperties": true,
             "type": "object",
             "title": "Data"
           }
@@ -6690,6 +6715,7 @@
             "title": "Session Id"
           },
           "profile": {
+            "additionalProperties": true,
             "type": "object",
             "title": "Profile"
           },
@@ -6982,6 +7008,7 @@
             "title": "Idempotency Key"
           },
           "filters": {
+            "additionalProperties": true,
             "type": "object",
             "title": "Filters"
           },
@@ -7743,9 +7770,11 @@
             "items": {
               "prefixItems": [
                 {
+                  "additionalProperties": true,
                   "type": "object"
                 },
                 {
+                  "additionalProperties": true,
                   "type": "object"
                 }
               ],

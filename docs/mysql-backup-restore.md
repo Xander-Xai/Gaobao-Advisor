@@ -1,5 +1,17 @@
 # MySQL Backup and Restore
 
+> 适用范围：本文只描述本仓库 `scripts/mysql_backup` 在 CI 与运维主机上的备份/恢复操作流程；
+> CI 路径仅使用合成数据（sentinel 行），用于验证备份、校验与隔离恢复链路。本文不包含私有环境的
+> 数据规模、真实实例标识、凭据或备份产物；命令示例中的主机与账号均为占位符，备份文件名的
+> `gaobao_mysql_<timestamp>.sql.gz` 只是本工具自身的输出命名格式，不指向任何既有备份产物。
+>
+> Scope: this document covers only this repository's `scripts/mysql_backup` backup/restore
+> procedure for the CI MySQL service and operator hosts. The CI path exercises synthetic
+> test data only (a sentinel row) to prove the backup, checksum and isolated-restore chain.
+> It quotes no private-environment scale, real instance identifiers, credentials or backup
+> artifacts; the `gaobao_mysql_<timestamp>.sql.gz` name is only this tool's own output
+> naming pattern, not a reference to any existing backup artifact.
+
 `docker-compose.industrial.yml` uses an externally managed MySQL database.
 `scripts/backup_db.sh` is a legacy SQLite demo helper and is **not** a backup
 for the industrial database. Use `scripts.mysql_backup` with an explicitly

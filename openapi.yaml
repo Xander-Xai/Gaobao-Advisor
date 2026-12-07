@@ -29,8 +29,6 @@ components:
         token_type:
           const: bearer
           default: bearer
-          enum:
-          - bearer
           title: Token Type
           type: string
         user:
@@ -143,6 +141,7 @@ components:
           title: Created At
           type: string
         detail:
+          additionalProperties: true
           title: Detail
           type: object
         id:
@@ -223,7 +222,8 @@ components:
           type: string
         slots:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: 'null'
           title: Slots
       required:
@@ -740,6 +740,7 @@ components:
     OnboardingRequest:
       properties:
         data:
+          additionalProperties: true
           title: Data
           type: object
         step:
@@ -828,6 +829,7 @@ components:
           title: Missing Fields
           type: array
         profile:
+          additionalProperties: true
           title: Profile
           type: object
         session_id:
@@ -1022,6 +1024,7 @@ components:
           title: Execution Mode
           type: string
         filters:
+          additionalProperties: true
           title: Filters
           type: object
         finished_at:
@@ -1547,8 +1550,10 @@ components:
             maxItems: 2
             minItems: 2
             prefixItems:
-            - type: object
-            - type: object
+            - additionalProperties: true
+              type: object
+            - additionalProperties: true
+              type: object
             type: array
           maxItems: 5
           minItems: 2
@@ -2294,6 +2299,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Synthetic Decision Card Api V1 Admin Agent Experiments
                   Decision Card Post
                 type: object
@@ -2326,6 +2332,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Synthetic Decision Card Example Api V1 Admin Agent
                   Experiments Decision Card Example Get
                 type: object
@@ -2357,6 +2364,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Synthetic Research Example Api V1 Admin Agent Experiments
                   Example Get
                 type: object
@@ -2394,6 +2402,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Synthetic Portfolio Api V1 Admin Agent Experiments
                   Portfolio Post
                 type: object
@@ -2435,6 +2444,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Synthetic Research Api V1 Admin Agent Experiments
                   Research Post
                 type: object
@@ -2465,6 +2475,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Get Synthetic Demo Pointer Api V1 Admin Agent Optimizer
                   Demo Pointer Get
                 type: object
@@ -2495,6 +2506,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Rollback Synthetic Demo Pointer Api V1 Admin Agent
                   Optimizer Demo Pointer Rollback Post
                 type: object
@@ -2531,6 +2543,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Submit Synthetic Optimization Api V1 Admin Agent Optimizer
                   Proposals Post
                 type: object
@@ -2567,6 +2580,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Get Synthetic Optimization Api V1 Admin Agent Optimizer
                   Proposals  Proposal Id  Get
                 type: object
@@ -2609,6 +2623,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Review Synthetic Optimization Api V1 Admin Agent Optimizer
                   Proposals  Proposal Id  Review Post
                 type: object
@@ -2646,6 +2661,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Simulate Synthetic Stage Api V1 Admin Agent Optimizer
                   Proposals  Proposal Id  Simulate Post
                 type: object
@@ -2677,6 +2693,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response List Synthetic Evidence Memory Api V1 Admin Agent
                   Taskruns Evidence Memory Get
                 type: object
@@ -2715,6 +2732,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Create Portfolio Taskrun Api V1 Admin Agent Taskruns
                   Portfolio Runs Post
                 type: object
@@ -2751,6 +2769,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Create Synthetic Taskrun Api V1 Admin Agent Taskruns
                   Runs Post
                 type: object
@@ -2787,6 +2806,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Get Synthetic Taskrun Api V1 Admin Agent Taskruns
                   Runs  Run Id  Get
                 type: object
@@ -2823,6 +2843,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Approve Synthetic Taskrun Api V1 Admin Agent Taskruns
                   Runs  Run Id  Approve Post
                 type: object
@@ -2861,6 +2882,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Cancel Synthetic Taskrun Api V1 Admin Agent Taskruns
                   Runs  Run Id  Cancel Post
                 type: object
@@ -2903,6 +2925,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Execute Synthetic Taskrun Api V1 Admin Agent Taskruns
                   Runs  Run Id  Execute Post
                 type: object
@@ -2941,6 +2964,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Forget Synthetic Evidence Memory Api V1 Admin Agent
                   Taskruns Runs  Run Id  Memory Delete
                 type: object
@@ -2977,6 +3001,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Get Synthetic Evidence Memory Api V1 Admin Agent Taskruns
                   Runs  Run Id  Memory Get
                 type: object
@@ -3019,6 +3044,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Publish Synthetic Evidence Memory Api V1 Admin Agent
                   Taskruns Runs  Run Id  Memory Post
                 type: object
@@ -3056,6 +3082,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Get Synthetic Portfolio Review Api V1 Admin Agent
                   Taskruns Runs  Run Id  Review Get
                 type: object
@@ -3098,6 +3125,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Signoff Synthetic Portfolio Review Api V1 Admin Agent
                   Taskruns Runs  Run Id  Review Post
                 type: object
@@ -3279,6 +3307,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response List Chat Reviews Api V1 Admin Chat Reviews Get
                 type: object
           description: Successful Response
@@ -3321,6 +3350,7 @@ paths:
           content:
             application/json:
               schema:
+                additionalProperties: true
                 title: Response Triage Chat Review Api V1 Admin Chat Reviews  Ticket
                   Id  Triage Post
                 type: object

@@ -456,6 +456,15 @@ class TestExcludedAssetsAbsent:
         # harness/dataset and receipts add ~341KB of bounded source/tests/
         # evidence, so the reviewed byte ceiling moves to 12MiB. The path,
         # corpus, attribution and binary-data gates below are unchanged.
+        # 2026-12-07 G04.1 round adds the release workflow (manual publish
+        # only), the business-eval baseline fixture + its CI comparator, the
+        # MySQL backup/restore tool, its unit tests, the monitoring stack
+        # contract tests, the metrics collector tests, the OpenAPI contract
+        # sync test and the accompanying backup/monitoring/validation
+        # documentation. It is bounded source, test and documentation growth,
+        # no data-corpus import, so the reviewed file-count ceiling moves to
+        # 1030 and the reviewed byte ceiling moves to 13MiB. The path, corpus,
+        # attribution and binary-data gates below remain intact.
         result = subprocess.run(
             ["git", "ls-tree", "-r", "-l", "-z", "HEAD"],
             cwd=REPO_ROOT,
@@ -463,14 +472,14 @@ class TestExcludedAssetsAbsent:
             check=True,
         )
         entries = [entry for entry in result.stdout.split(b"\x00") if entry]
-        assert 50 < len(entries) <= 1000
+        assert 50 < len(entries) <= 1030
         sizes = []
         for entry in entries:
             metadata, _ = entry.split(b"\t", 1)
             mode, kind, _, size = metadata.split()
             assert kind == b"blob" and mode in {b"100644", b"100755"}
             sizes.append(int(size))
-        assert sum(sizes) <= 12 * 1024 * 1024
+        assert sum(sizes) <= 13 * 1024 * 1024
 
 
 # ── 5. Session auth round-trip through the real FastAPI app ──────────────
