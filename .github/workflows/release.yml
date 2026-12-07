@@ -100,7 +100,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Trivy vulnerability scan (HIGH/CRITICAL blocks the release)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1  # v0.35.0 (safe immutable SHA; GHSA trivy supply-chain advisory)
         with:
           image-ref: ${{ needs.verify.outputs.image }}:${{ needs.verify.outputs.version }}
           format: table
