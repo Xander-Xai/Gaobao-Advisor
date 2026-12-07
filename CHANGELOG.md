@@ -4,6 +4,15 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## v3.4.2 — runtime pip removal to clear the image scan (2026-12-08)
+
+After the OS/tooling upgrades in v3.4.1, the image scan reported one remaining HIGH
+finding: a CVE attributed to the **vendored** `setuptools 70.3.0` metadata inside
+pip (`pip/_vendor/vendor.txt`), while the actual installed setuptools is 84.2.1.
+Rather than suppress the scan, this patch removes pip from the runtime image
+(it is not needed to run the service), eliminating the unused vendored copy.
+No application behavior change. The published release is **v3.4.2**.
+
 ## v3.4.1 — base-image CVE remediation for the v3.4.0 release (2026-12-08)
 
 The `v3.4.0` tag's dry-run image scan was blocked by HIGH CVEs in the Debian base
