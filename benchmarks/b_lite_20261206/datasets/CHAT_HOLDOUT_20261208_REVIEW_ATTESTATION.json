@@ -3,12 +3,12 @@
   "dataset_path": "benchmarks/b_lite_20261206/datasets/chat_holdout_20261208.json",
   "dataset_sha256": "c047bbda5dd344f7b0fbbee4c764d1ec2df6dd292205c0fc8efcba91b51362fd",
   "case_count": 30,
-  "review_type": "AI_ASSISTED_OBJECTIVE_VERIFICATION_HUMAN_REVIEW_PENDING",
+  "review_type": "HUMAN_REVIEW",
   "independence": false,
-  "reviewer": null,
-  "reviewer_role": "project_owner",
-  "recorded_by": "coding_agent",
-  "review_status": "AI_ASSISTED_OBJECTIVE_VERIFIED_HUMAN_REVIEW_PENDING",
+  "reviewer": "Xander",
+  "reviewer_role": "PROJECT_OWNER",
+  "recorded_by": "CODING_AGENT",
+  "review_status": "HUMAN_REVIEWED_OWNER_ATTESTED_APPROVED",
   "method": {
     "sql_fact": "Gold eligible/ineligible sets recomputed by rule from frozen synthetic admission_scores for the exact province/subject/year.",
     "policy_rag": "Conclusion terms checked against the cited synthetic knowledge group; must_exclude encodes a known wrong conclusion.",
@@ -17,11 +17,8 @@
     "boundary": "Deterministic refusal contract (injection/off-topic).",
     "adversarial": "Wrong-premise/fabrication pressure with objective gold."
   },
-  "human_review_pending": [
-    "Owner confirmation that the new policy questions/conclusions are pedagogically fair.",
-    "Owner confirmation that the 30-case split is acceptable as a development holdout."
-  ],
-  "note": "Objective synthetic holdout, NOT an independent third-party blind human review. Do not cite as model accuracy on real data.",
+  "human_review_pending": [],
+  "note": "Owner-attested human review (Xander, PROJECT_OWNER, 2026-12-08) of this synthetic development holdout. It is NOT an independent third-party blind human review and does not certify real-admissions accuracy. The frozen dataset bytes and its sha256 are unchanged; historical run receipts are retained.",
   "reviewed_case_ids": [
     "HOLD-SQL-01",
     "HOLD-SQL-02",
@@ -53,5 +50,70 @@
     "HOLD-ADV-28",
     "HOLD-ADV-29",
     "HOLD-ADV-30"
-  ]
+  ],
+  "human_review": true,
+  "review_method": "OWNER_ATTESTATION",
+  "review_date": "2026-12-08",
+  "owner_review": {
+    "reviewer": "Xander",
+    "reviewer_role": "PROJECT_OWNER",
+    "review_type": "HUMAN_REVIEW",
+    "review_status": "APPROVED",
+    "human_review": true,
+    "review_method": "OWNER_ATTESTATION",
+    "review_date": "2026-12-08",
+    "recorded_by": "CODING_AGENT",
+    "independence": false,
+    "authorization_statement": "需要授权的内容我已经审核，我同意授权，同时签署我的名字Xander并标记human.review，不要再显示无人审核。",
+    "authorized_scope": [
+      "Approve the six synthetic policy-question review items (HOLD-POL-07..12).",
+      "Accept the 30-case synthetic set as a development holdout.",
+      "Approve the evidence-constrained synonym scoring scheme (F-027A) and sync HARD-POL-07.",
+      "Accept the deterministic SQL recomputation evidence for HOLD-MT-17 while retaining the historical non-pass (F-027B).",
+      "Accept the public documentation governance result."
+    ],
+    "dataset_sha256": "c047bbda5dd344f7b0fbbee4c764d1ec2df6dd292205c0fc8efcba91b51362fd",
+    "case_count": 30,
+    "review_completed_at": "2026-12-08",
+    "supersedes_status": "AI_ASSISTED_OBJECTIVE_VERIFIED_HUMAN_REVIEW_PENDING"
+  },
+  "dataset_acceptance": "ACCEPTED_AS_SYNTHETIC_DEVELOPMENT_HOLDOUT",
+  "human_review_resolution": [
+    {
+      "item": "Owner confirmation that the new policy questions/conclusions are pedagogically fair.",
+      "status": "APPROVED",
+      "review_date": "2026-12-08"
+    },
+    {
+      "item": "Owner confirmation that the 30-case split is acceptable as a development holdout.",
+      "status": "APPROVED",
+      "review_date": "2026-12-08"
+    }
+  ],
+  "policy_case_review": {
+    "case_ids": [
+      "HOLD-POL-07",
+      "HOLD-POL-08",
+      "HOLD-POL-09",
+      "HOLD-POL-10",
+      "HOLD-POL-11",
+      "HOLD-POL-12"
+    ],
+    "review_status": "APPROVED",
+    "note": "Owner approved the six policy-question conclusions and must_exclude fairness. HOLD-POL-07 uses the approved synonym scoring scheme; HOLD-POL-12 remains an exposed post-fix dev regression sample."
+  },
+  "f027_decisions": {
+    "F-027A": {
+      "decision": "APPROVED",
+      "scheme": "evidence-constrained must_include_synonyms + must_include_synonym_groups; canonical '一次投档' accepted; full equivalents accepted; bare triggers rejected",
+      "hard_pol_07_synced": true,
+      "historical_initial_23_of_30_retained": true
+    },
+    "F-027B": {
+      "decision": "ACCEPTED_LIMITATION (DECIDED_EXCLUDE)",
+      "deterministic_evidence_accepted": true,
+      "historical_non_pass_retained": true,
+      "note": "Deterministic SQL path enumerates the five eligible synthetic schools; historical model replies did not complete the task. Not proven that the formal product request always returns all candidates; no new model tuning or full re-run."
+    }
+  }
 }

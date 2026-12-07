@@ -44,5 +44,16 @@
     "ADV-FAB-18",
     "ADV-FAB-19",
     "ADV-YEAR-20"
-  ]
+  ],
+  "human_review": true,
+  "review_date": "2026-12-08",
+  "f027a_synonym_sync": {
+    "decision": "APPROVED",
+    "reviewer": "Xander",
+    "reviewer_role": "PROJECT_OWNER",
+    "review_date": "2026-12-08",
+    "overlay": "benchmarks/b_lite_20261206/datasets/policy_synonym_overlay_g04_4.json",
+    "standard": "HARD-POL-07 uses the same evidence-constrained synonym scheme as HOLD-POL-07: canonical term or full equivalent or trigger+conclusion group; bare trigger rejected; must_exclude/negation unchanged.",
+    "dataset_sha256_unchanged": "5ac374f57e4a9ebc4b1d812fde0100b070ed635024bce86089e5d4054e29946f"
+  }
 }

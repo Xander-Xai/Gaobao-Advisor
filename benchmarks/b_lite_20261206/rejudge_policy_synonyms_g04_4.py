@@ -52,6 +52,7 @@ def _merge_overlay(case: dict, overlay: dict) -> dict:
         return case
     merged = dict(case)
     merged["must_include_synonyms"] = spec.get("must_include_synonyms", {})
+    merged["must_include_synonym_groups"] = spec.get("must_include_synonym_groups", {})
     return merged
 
 
@@ -123,7 +124,9 @@ def main(argv: list[str] | None = None) -> int:
 
     receipt = {
         "schema": "g04.4-policy-synonym-rejudge/v1",
-        "status": "PENDING_OWNER_REVIEW",
+        "status": overlay.get("status", "PENDING_OWNER_REVIEW"),
+        "status_history": overlay.get("status_history", ["PENDING_OWNER_REVIEW"]),
+        "owner_review": overlay.get("owner_review"),
         "base_oracle_version": ORACLE_VERSION,
         "scorer_variant": VARIANT,
         "overlay_file": str(OVERLAY.relative_to(HERE.parents[1])),

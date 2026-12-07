@@ -130,8 +130,9 @@ root causes; this subsection is the authoritative final calibration.
 - **30-case synthetic development holdout (diagnostic, not accuracy):** first
   run system **23/30**, model-path delivery **9/17**, observable strict
   first-pass **9/9**, regression **6/8** (distinct run);
-  `git_sha=a3e261c`, `git_dirty=true`, human review **pending**
-  (`independence=false`, `reviewer=null`). `deterministic_path=0` is a
+  `git_sha=a3e261c`, `git_dirty=true`, human review **APPROVED by Owner
+  Xander** on 2026-12-08 (owner-attested, `human.review=true`,
+  `independence=false`; not an independent blind review). `deterministic_path=0` is a
   label-count artifact (4 completions were `DETERMINISTIC_ONLY`);
   `deterministic_completion_path` now exposes both. Not clean `0450a56`, not
   production accuracy, not an independent blind test. `HOLD-MT-17` in the
@@ -172,18 +173,23 @@ root causes; this subsection is the authoritative final calibration.
 - **F-027A (HOLD-POL-07):** the evaluator now supports an evidence-anchored
   `must_include_synonyms` overlay. An offline re-judge of the original stored
   answer (`artifacts/g04_4_20261208/policy_synonym_rejudge_g04_4.json`) accepts
-  the equivalent wording while a wrong-conclusion negative still fails. This is
-  `PENDING_OWNER_REVIEW`; the historical 23/30 is **not** overwritten.
+  the equivalent wording while a wrong-conclusion negative still fails, and a
+  bare trigger without the conclusion is rejected. Owner Xander **APPROVED**
+  this scheme on 2026-12-08 (human.review=true, independence=false), including
+  the same standard for HARD-POL-07; the frozen dataset and historical 23/30 are
+  **not** overwritten.
 - **F-027B (HOLD-MT-17):** no deterministic business defect found — the SQL /
   deterministic path enumerates the eligible schools with an uncertainty note.
   The historical non-pass is a pre-fix harness slot-carry issue + one transport
-  error + LLM over-escalation; the non-pass is retained and Owner
-  acceptance/deferral is pending.
+  error + LLM over-escalation; the historical non-pass is **retained** and
+  Owner Xander **ACCEPTED** the deterministic recomputation evidence and the
+  known model limitation on 2026-12-08 (`ACCEPTED_LIMITATION` / `DECIDED_EXCLUDE`).
 - **Multi-turn harness replay** no longer silently swallows failures; a
   post-replay 401/empty target is attributed to `harness_replay_error`, not to
   model output.
 - **30-case holdout** is a dirty diagnostic (23/30), not production accuracy;
-  independent human review is pending.
+  owner-attested human review is **APPROVED** (2026-12-08); still not an
+  independent blind review.
 
 
 ### Historical hard-case round (2026-12-06, superseded by 2026-12-07)
@@ -328,7 +334,7 @@ Agent/Java/RAG/Memory capability.
 | **Final hard set / default** | **22/22** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 12 det / 6 LLM, 6/6 first-pass; not real accuracy |
 | **Final hard set / model path** | **22/22, 16/18 first-pass** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 2 degraded; earlier repeats 21/22 |
 | **Final Evidence Gate A/B/C (corrected)** | **clean 18/18 all arms, wrong-pass N/A; 16-candidate run 16/16 fact-correct, false-kill 0/16, wrong-pass N/A; 32 probes 0/17, 0/15** | clean `d0528b8` + G04.3 `a3e261c` (dirty) | synthetic, same candidates | **G04.4 errata:** `ADV-POL-16` was a correct-draft **false-kill**, not a wrong-conclusion catch; fix + replay in `artifacts/g04_3_20261207/adv_pol_16_replay.json` |
-| **30-case synthetic dev holdout (diagnostic)** | **system 23/30; model-path 9/17; strict 9/9; regression 6/8** | G04.3 `a3e261c` (dirty) | synthetic, MiniMax-M3.1-Flash | not accuracy, not clean master, human review pending, not independent |
+| **30-case synthetic dev holdout (diagnostic)** | **system 23/30; model-path 9/17; strict 9/9; regression 6/8** | G04.3 `a3e261c` (dirty) | synthetic, MiniMax-M3.1-Flash | not accuracy, not clean master; Owner-approved 2026-12-08 (owner-attested), not independent |
 | **Final dynamic research (6)** | **6/6; 3/2/1; 0 transport** | 2026-12-07 `d0528b8` | synthetic, MiniMax + sandbox | DYN-05 transport retry fixed |
 | **Final full Python suite** | **2251 passed / 56 skipped / 3 xfailed** | 2026-12-07 `d0528b8` | pytest | not a production claim |
 

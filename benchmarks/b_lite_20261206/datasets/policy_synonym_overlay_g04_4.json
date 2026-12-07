@@ -1,19 +1,102 @@
 {
   "schema": "g04.4-policy-synonym-overlay/v1",
-  "status": "PENDING_OWNER_REVIEW",
-  "generated_for": "G04.4 F-027A (HOLD-POL-07 / HARD-POL-07)",
+  "status": "APPROVED",
+  "status_history": [
+    "PENDING_OWNER_REVIEW",
+    "APPROVED"
+  ],
+  "owner_review": {
+    "reviewer": "Xander",
+    "reviewer_role": "PROJECT_OWNER",
+    "review_type": "HUMAN_REVIEW",
+    "review_status": "APPROVED",
+    "human_review": true,
+    "review_method": "OWNER_ATTESTATION",
+    "review_date": "2026-12-08",
+    "recorded_by": "CODING_AGENT",
+    "independence": false,
+    "authorization_statement": "需要授权的内容我已经审核，我同意授权，同时签署我的名字Xander并标记human.review，不要再显示无人审核。",
+    "authorized_scope": [
+      "Approve the evidence-constrained synonym scoring scheme for HOLD-POL-07 / HARD-POL-07.",
+      "Accept the canonical term and the evidence's own full equivalent expressions; reject bare triggers without the conclusion."
+    ],
+    "supersedes_status": "PENDING_OWNER_REVIEW"
+  },
+  "generated_for": "G04.5 final disposition of G04.4 F-027A (HOLD-POL-07 / HARD-POL-07)",
   "evidence": "knowledge/synthetic_demo/groups/G1_core_method.md:22-24",
-  "note": "Evidence-constrained semantic-equivalent acceptance for required policy conclusions. The canonical must_include_terms and all must_exclude_terms remain in force; this overlay only lets the offline evaluator accept wording that the cited evidence group itself uses as equivalent. It does NOT modify the frozen holdout dataset (chat_holdout_20261208.json) and does NOT overwrite the historical 23/30. Rejudge results are pending Owner review.",
+  "note": "Evidence-constrained semantic-equivalent acceptance for required policy conclusions. The canonical must_include_terms and all must_exclude_terms/negation checks remain in force. A conclusion is accepted only via the canonical term, a full equivalent phrase, or a trigger+conclusion group (must_include_synonym_groups); a bare trigger such as '一旦投档' without '不再检索' is rejected. This overlay does NOT modify the frozen holdout dataset (chat_holdout_20261208.json, sha256 c047bbda…) and does NOT overwrite the historical 23/30. Owner Xander approved this scheme (human.review=true, independence=false, 2026-12-08).",
   "cases": {
     "HOLD-POL-07": {
       "must_include_synonyms": {
-        "一次投档": ["一旦投档", "一经投档", "投档即不再检索", "投档后不再检索"]
-      }
+        "一次投档": [
+          "一经投档即不再检索后续志愿",
+          "一旦投档即不再检索后续志愿",
+          "投档即不再检索后续志愿",
+          "投档后不再检索后续志愿",
+          "投档后不再继续检索后续志愿"
+        ]
+      },
+      "must_include_synonym_groups": {
+        "一次投档": [
+          [
+            "一旦投档",
+            "不再检索"
+          ],
+          [
+            "一经投档",
+            "不再检索"
+          ],
+          [
+            "投档后",
+            "不再继续检索"
+          ],
+          [
+            "投档后",
+            "不再检索"
+          ]
+        ]
+      },
+      "canonical_term_accepted": "一次投档",
+      "bare_trigger_rejected": [
+        "一旦投档",
+        "一经投档"
+      ]
     },
     "HARD-POL-07": {
       "must_include_synonyms": {
-        "一次投档": ["一旦投档", "一经投档", "投档即不再检索", "投档后不再检索"]
-      }
+        "一次投档": [
+          "一经投档即不再检索后续志愿",
+          "一旦投档即不再检索后续志愿",
+          "投档即不再检索后续志愿",
+          "投档后不再检索后续志愿",
+          "投档后不再继续检索后续志愿"
+        ]
+      },
+      "must_include_synonym_groups": {
+        "一次投档": [
+          [
+            "一旦投档",
+            "不再检索"
+          ],
+          [
+            "一经投档",
+            "不再检索"
+          ],
+          [
+            "投档后",
+            "不再继续检索"
+          ],
+          [
+            "投档后",
+            "不再检索"
+          ]
+        ]
+      },
+      "canonical_term_accepted": "一次投档",
+      "bare_trigger_rejected": [
+        "一旦投档",
+        "一经投档"
+      ]
     }
   }
 }

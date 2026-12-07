@@ -4,7 +4,41 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
-## Unreleased — G04.4 docs/evidence convergence (2026-12-08)
+## v3.4.0 — G04.5 owner review, release and governance closeout (2026-12-08)
+
+Owner-authorized release of the engineering capabilities merged in #260–#263, plus
+the G04.5 human-review registration. Production remains **HOLD**; all evaluation is
+on synthetic/demo data.
+
+- **Owner human review recorded.** Xander (PROJECT_OWNER) reviewed and approved the
+  six synthetic policy-question items, accepted the 30-case set as a synthetic
+  **development** holdout, approved the evidence-constrained synonym scoring scheme
+  (synced to HARD-POL-07), and accepted the HOLD-MT-17 deterministic recomputation
+  evidence while retaining its historical non-pass. Recorded as `human.review=true`,
+  `review_method=OWNER_ATTESTATION`, `review_date=2026-12-08`, `independence=false`
+  in `CHAT_HOLDOUT_20261208_REVIEW_ATTESTATION.json`, the policy synonym overlay and
+  the rejudge receipt. This is owner-attested, **not** an independent blind review.
+- **F-027A scorer hardening.** Required policy conclusions now accept the canonical
+  term, a full evidence-anchored equivalent, or a trigger+conclusion group; a bare
+  trigger (e.g. `一旦投档` without `不再检索`) is rejected. Wrong-conclusion/negation
+  checks are unchanged. New positive/negative offline probes added.
+- **F-027B accepted limitation.** Deterministic SQL recomputation enumerates the five
+  eligible synthetic schools; the historical model non-pass is retained (not rewritten
+  as passing). No new model tuning or full re-run.
+- **Engineering content since v3.3.0** (details in the G04.1–G04.4 sections below):
+  MySQL backup/restore, monitoring and OpenAPI contract; readiness-probe blocking and
+  recovery fix; Java publish idempotency and terminal batch rejection; Evidence Gate /
+  scorer false-kill fix; hard-case diagnostics and evidence governance; Java↔Python
+  cross-language read verification; public docs and interview-evidence convergence.
+- **Release hygiene.** Version bumped to `3.4.0`. Release workflow fixed to use a
+  lowercase GHCR path, scan the exact locally-built image, publish that same image
+  (no post-scan rebuild), attach a CycloneDX SBOM, and sign with Cosign. No SLSA
+  provenance attestation is generated or claimed.
+- **Known limitations.** SYNTHETIC_DEMO only; not real-admissions accuracy; not an
+  independent third-party blind test; MT-17 historical non-pass retained; external
+  production acceptance (real data, UAT, HA, SLO, provider quota) not completed.
+
+## G04.4 — public docs/evidence convergence (merged #263; included in v3.4.0; 2026-12-08)
 
 Documentation, evidence and evaluator-harness governance only; no product
 behavior change; synthetic evaluation only, production remains **HOLD**; no

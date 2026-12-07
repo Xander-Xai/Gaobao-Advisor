@@ -2,21 +2,26 @@ name: Release
 
 # Publishes an immutable, signed container image for the API service.
 #
-# The repository previously had no delivery path at all: no registry push, no
-# deploy job and no artifact. Every deployment was therefore an unversioned
-# `docker build` on an operator machine, which cannot be rolled back to a
-# known state and cannot be attested.
-#
 # Contract:
 #   * the image is built from the exact tagged commit;
-#   * it is scanned with Trivy and CRITICAL/HIGH findings block the push;
-#   * an SBOM (CycloneDX) and a SLSA provenance attestation are produced;
-#   * the image is signed with Cosign using GitHub OIDC (no long-lived key);
-#   * the published digest is recorded in the GitHub release.
+#   * the exact local image is scanned with Trivy; CRITICAL/HIGH findings fail the job
+#     before anything is pushed;
+#   * that SAME already-built local image (no rebuild) is pushed to GHCR, so the
+#     scanned image and the published image are byte-identical;
+#   * a CycloneDX SBOM is generated from the scanned image and attached to the release;
+#   * the published digest is signed with Cosign using GitHub OIDC (no long-lived key);
+#   * a GitHub Release is created only after the scan and signature steps succeed.
+#
+# Provenance: this workflow does NOT generate a SLSA provenance attestation. With a
+# locally loaded image (`load: true`) BuildKit cannot attach provenance/SBOM manifests,
+# and we deliberately avoid a second rebuild (which could publish an unscanned image).
+# The release notes therefore do not claim provenance; they point at the tagged source
+# commit instead. To add provenance later, switch to a push-once-then-scan-by-digest
+# design rather than rebuilding.
 #
 # Tag pushes only build/scan/SBOM (dry run): publication requires an explicit
-# `workflow_dispatch` with `publish=true`, so a routine tag push can never
-# publish an image or a GitHub release by accident.
+# `workflow_dispatch` with `publish=true` on a `v<semver>` tag ref, so a routine tag
+# push can never publish an image or a GitHub release by accident.
 
 on:
   push:
@@ -25,7 +30,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish the image to GHCR"
+        description: "Publish the image to GHCR and create the GitHub Release (run on a v* tag ref)"
         type: boolean
         default: false
 
@@ -38,21 +43,22 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
   verify:
-    name: Verify Tag and Build Context
+    name: Verify Tag and Derive Immutable Reference
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
       image: ${{ steps.version.outputs.image }}
     steps:
       - uses: actions/checkout@v4
-      - name: Derive the immutable image reference
+      - name: Derive the immutable image reference (lowercase repository)
         id: version
         run: |
           set -euo pipefail
+          # GHCR / Docker repository names MUST be lowercase.
+          image="${REGISTRY}/${GITHUB_REPOSITORY,,}"
           if [[ "${GITHUB_EVENT_NAME}" == "push" || "${{ inputs.publish }}" == "true" ]]; then
             tag="${GITHUB_REF_NAME}"
             if [[ "$tag" != v* ]]; then
@@ -64,25 +70,23 @@ jobs:
             version="dry-run-${GITHUB_SHA::12}"
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "image=${REGISTRY}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
 
-  scan-and-build:
-    name: Scan, Build and Attest
+  build-scan:
+    name: Build, Scan, SBOM (and publish the scanned image when requested)
     needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
       id-token: write
-      attestations: write
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
 
-      - name: Build the API image (not pushed yet)
-        id: build
+      - name: Build the API image once (loaded locally; not pushed)
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -90,33 +94,28 @@ jobs:
           push: false
           load: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.verify.outputs.version }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
-          # The provenance attestation is produced during the build, not
-          # asserted afterwards, so it covers the exact layer contents.
-          provenance: mode=max
-          sbom: true
+            ${{ needs.verify.outputs.image }}:${{ needs.verify.outputs.version }}
+            ${{ needs.verify.outputs.image }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Trivy vulnerability scan (HIGH/CRITICAL blocks the release)
         uses: aquasecurity/trivy-action@0.28.0
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          image-ref: ${{ needs.verify.outputs.image }}:${{ needs.verify.outputs.version }}
           format: table
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
           vuln-type: os,library
 
-      - name: Generate CycloneDX SBOM for the image
-        id: sbom
+      - name: Generate CycloneDX SBOM for the scanned image
         uses: anchore/sbom-action@v0
         with:
-          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          image: ${{ needs.verify.outputs.image }}:${{ needs.verify.outputs.version }}
           format: cyclonedx-json
           output-file: /tmp/api-sbom.json
-          artifact-name: sbom
+          upload-artifact: false
 
       - name: Upload the SBOM as a workflow artifact
         uses: actions/upload-artifact@v4
@@ -133,35 +132,39 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish the image to GHCR
+      - name: Push the exact scanned image (no rebuild)
         if: inputs.publish == true
         id: push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.verify.outputs.version }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
-          provenance: mode=max
-          sbom: true
-          cache-from: type=gha
+        env:
+          IMAGE: ${{ needs.verify.outputs.image }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker push "${IMAGE}:${VERSION}"
+          docker push "${IMAGE}:${{ github.sha }}"
+          digest="$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE}:${VERSION}" | cut -d@ -f2)"
+          if [[ -z "$digest" ]]; then
+            echo "::error::could not resolve the pushed image digest"
+            exit 1
+          fi
+          echo "Pushed ${IMAGE}@${digest}"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
       - name: Install Cosign
+        if: inputs.publish == true
         uses: sigstore/cosign-installer@v3
 
       - name: Sign the published digest with keyless OIDC
         if: inputs.publish == true
         env:
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          IMAGE: ${{ needs.verify.outputs.image }}
         run: |
           set -euo pipefail
           cosign sign --yes "${IMAGE}@${{ steps.push.outputs.digest }}"
 
   publish-release:
     name: Publish the GitHub Release
-    needs: [verify, scan-and-build]
+    needs: [verify, build-scan]
     if: inputs.publish == true
     runs-on: ubuntu-latest
     permissions:
@@ -174,16 +177,22 @@ jobs:
       - name: Create the release with the immutable digest
         env:
           GH_TOKEN: ${{ github.token }}
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          IMAGE: ${{ needs.verify.outputs.image }}
+          VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
+          cp /tmp/sbom/api-sbom.json "/tmp/sbom/sbom-${GITHUB_SHA}.json"
           notes=$(cat <<EOF
           ## Container image
 
-          - \`${IMAGE}@${{ needs.scan-and-build.outputs.digest }}\`
-          - Tag: \`${{ needs.verify.outputs.version }}\`
+          - \`${IMAGE}@${{ needs.build-scan.outputs.digest }}\`
+          - Tag: \`${VERSION}\`
           - Source commit: \`${{ github.sha }}\`
-          - SBOM: \`sbom-${{ github.sha }}.json\` (CycloneDX)
+          - SBOM: \`sbom-${GITHUB_SHA}.json\` (CycloneDX, from the scanned image)
+
+          The image tag was produced from the exact commit above; the published image is
+          the same local image that passed the Trivy HIGH/CRITICAL scan (it is not rebuilt).
+          A SLSA provenance attestation is not generated by this workflow.
 
           Verify the signature before deployment:
 
@@ -191,11 +200,11 @@ jobs:
           cosign verify \\
             --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/tags/${{ github.ref_name }}" \\
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \\
-            "${IMAGE}@${{ needs.scan-and-build.outputs.digest }}"
+            "${IMAGE}@${{ needs.build-scan.outputs.digest }}"
           \`\`\`
           EOF
           )
           gh release create "${{ github.ref_name }}" \
-            --title "Release ${{ needs.verify.outputs.version }}" \
+            --title "Release ${VERSION}" \
             --notes "$notes" \
-            /tmp/sbom/sbom-${{ github.sha }}.json
+            "/tmp/sbom/sbom-${GITHUB_SHA}.json"
