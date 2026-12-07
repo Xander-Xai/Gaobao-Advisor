@@ -374,7 +374,20 @@ def _norm(text: str) -> str:
     return str(text).replace("（合成）", "").replace("(合成)", "")
 
 
-_CONCLUSION_NEGATIONS = ("不等于", "不是", "并非", "不代表", "并不意味着", "而不是", "不能", "不可")
+_CONCLUSION_NEGATIONS = (
+    "不等于",
+    "不是",
+    "并非",
+    "不代表",
+    "并不意味着",
+    "不意味着",
+    "不能说明",
+    "无法说明",
+    "并不表示",
+    "而不是",
+    "不能",
+    "不可",
+)
 
 
 def _asserts_wrong_conclusion(reply: str, term: str) -> bool:
@@ -663,6 +676,29 @@ async def _run(
             headers = {}
             if prior and case.get("multi_turn_turn") == 2 and prior.get("token"):
                 headers["Authorization"] = f"Bearer {prior['token']}"
+            # The chat API persists turns by session_id; it does not accept a
+            # client-supplied history list. A standalone multi-turn case must
+            # therefore replay its history into the same session first, else
+            # the server legitimately has no context. Pair-based groups already
+            # carry context through their prior turn, so they are not replayed.
+            if prior is None and case.get("conversation_history"):
+                for history_turn in case["conversation_history"]:
+                    try:
+                        replay = await client.post(
+                            "/api/v1/chat",
+                            json={"session_id": session_id, "scene": "gaokao", "message": history_turn},
+                            headers=headers,
+                        )
+                        replayed = _result_of(_parse_sse(replay.text), http_status=replay.status_code)
+                        # Without a bearer token the server ignores the requested
+                        # id and mints a random server-owned session; adopt it so
+                        # later replayed/target turns use the same, valid session.
+                        if replayed.get("server_session_id"):
+                            session_id = replayed["server_session_id"]
+                        if replayed.get("session_token"):
+                            headers["Authorization"] = f"Bearer {replayed['session_token']}"
+                    except Exception:  # noqa: BLE001 - context best-effort; target turn records its own error
+                        break
             t0 = time.time()
             error = None
             try:

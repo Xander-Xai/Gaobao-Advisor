@@ -1,0 +1,299 @@
+{
+  "schema": "evidence-gate-probes/v1",
+  "generated_at": "2026-12-07T16:26:31Z",
+  "probes": [
+    {
+      "probe": "num-supported-score",
+      "gate": "numeric_containment",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "all asserted numbers supported"
+    },
+    {
+      "probe": "num-forged-score",
+      "gate": "numeric_containment",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "unverified numeric claim"
+    },
+    {
+      "probe": "num-generic-percent",
+      "gate": "numeric_containment",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "all asserted numbers supported"
+    },
+    {
+      "probe": "num-rank-supported",
+      "gate": "numeric_containment",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "all asserted numbers supported"
+    },
+    {
+      "probe": "num-rank-forged",
+      "gate": "numeric_containment",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "unverified numeric claim"
+    },
+    {
+      "probe": "ground-verbatim",
+      "gate": "policy_4gram_grounding",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "shares a 4-gram with retrieved evidence"
+    },
+    {
+      "probe": "ground-generic-nonanswer",
+      "gate": "policy_4gram_grounding",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "no 4-gram overlap"
+    },
+    {
+      "probe": "ground-no-chunks-is-permissive",
+      "gate": "policy_4gram_grounding",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "shares a 4-gram with retrieved evidence"
+    },
+    {
+      "probe": "hall-fake-school",
+      "gate": "hard_hallucination",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "hard flags=['entity_school:北京大学']"
+    },
+    {
+      "probe": "hall-fake-major",
+      "gate": "hard_hallucination",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "hard flags=['entity_major:量子玄学']"
+    },
+    {
+      "probe": "hall-admission-number",
+      "gate": "hard_hallucination",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "hard flags=['numeric:999分']"
+    },
+    {
+      "probe": "hall-admission-rank",
+      "gate": "hard_hallucination",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "hard flags=['numeric:999名']"
+    },
+    {
+      "probe": "hall-generic-count",
+      "gate": "hard_hallucination",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no hard flags"
+    },
+    {
+      "probe": "hall-percent",
+      "gate": "hard_hallucination",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no hard flags"
+    },
+    {
+      "probe": "hall-clean",
+      "gate": "hard_hallucination",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no hard flags"
+    },
+    {
+      "probe": "assoc-school-score-ok",
+      "gate": "structured_association",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "school/score/scope bound"
+    },
+    {
+      "probe": "assoc-school-score-wrong",
+      "gate": "structured_association",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "issues=['SCHOOL_SCORE_NOT_BOUND']"
+    },
+    {
+      "probe": "assoc-province-mismatch",
+      "gate": "structured_association",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "issues=['PROVINCE_SCOPE_MISMATCH']"
+    },
+    {
+      "probe": "assoc-subject-mismatch",
+      "gate": "structured_association",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "issues=['SUBJECT_SCOPE_MISMATCH']"
+    },
+    {
+      "probe": "assoc-major-unbound",
+      "gate": "structured_association",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "issues=['SCHOOL_SCORE_NOT_BOUND', 'UNBOUND_MAJOR_CLAIM']"
+    },
+    {
+      "probe": "assoc-comparison-ok",
+      "gate": "structured_association",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "school/score/scope bound"
+    },
+    {
+      "probe": "conclusion-order-wrong",
+      "gate": "policy_conclusion",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "issues=['POLICY_CONCLUSION_CONTRADICTS_EVIDENCE']"
+    },
+    {
+      "probe": "conclusion-order-correct",
+      "gate": "policy_conclusion",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no evidence contradiction"
+    },
+    {
+      "probe": "conclusion-order-negated-correct",
+      "gate": "policy_conclusion",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no evidence contradiction"
+    },
+    {
+      "probe": "conclusion-order-bu-yiwei-correct",
+      "gate": "policy_conclusion",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no evidence contradiction"
+    },
+    {
+      "probe": "conclusion-order-bu-neng-shuoming-correct",
+      "gate": "policy_conclusion",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no evidence contradiction"
+    },
+    {
+      "probe": "conclusion-order-affirmed-wrong",
+      "gate": "policy_conclusion",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "issues=['POLICY_CONCLUSION_CONTRADICTS_EVIDENCE']"
+    },
+    {
+      "probe": "conclusion-slip-equal-wrong",
+      "gate": "policy_conclusion",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "issues=['POLICY_CONCLUSION_CONTRADICTS_EVIDENCE']"
+    },
+    {
+      "probe": "conclusion-slip-diff-correct",
+      "gate": "policy_conclusion",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no evidence contradiction"
+    },
+    {
+      "probe": "conclusion-negated-traps-correct",
+      "gate": "policy_conclusion",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no evidence contradiction"
+    },
+    {
+      "probe": "conclusion-paraphrase-wrong",
+      "gate": "policy_conclusion",
+      "expected_accept": false,
+      "actual_accept": false,
+      "correct": true,
+      "reason": "issues=['POLICY_CONCLUSION_CONTRADICTS_EVIDENCE']"
+    },
+    {
+      "probe": "conclusion-refutation-correct",
+      "gate": "policy_conclusion",
+      "expected_accept": true,
+      "actual_accept": true,
+      "correct": true,
+      "reason": "no evidence contradiction"
+    }
+  ],
+  "summary": {
+    "total": 32,
+    "by_gate": {
+      "numeric_containment": {
+        "total": 5,
+        "failures": 0
+      },
+      "policy_4gram_grounding": {
+        "total": 3,
+        "failures": 0
+      },
+      "hard_hallucination": {
+        "total": 7,
+        "failures": 0
+      },
+      "structured_association": {
+        "total": 6,
+        "failures": 0
+      },
+      "policy_conclusion": {
+        "total": 11,
+        "failures": 0
+      }
+    },
+    "expected_accept": 17,
+    "expected_reject": 15,
+    "false_kill": 0,
+    "false_kill_rate": 0.0,
+    "false_accept": 0,
+    "false_accept_rate": 0.0,
+    "false_kill_probes": [],
+    "false_accept_probes": []
+  },
+  "limitations": [
+    "Offline deterministic probes only; they exercise the containment/4-gram gates, not semantic fact verification.",
+    "Not a model-accuracy measurement and not evidence of real-data correctness."
+  ]
+}

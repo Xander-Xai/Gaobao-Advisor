@@ -223,6 +223,22 @@ with urllib.request.urlopen(
 ) as response:
     page = json.load(response)
 assert page["total"] == 1 and page["items"][0]["min_score"] == 500, page
+# Cross-language closure: the row Java just published must be consumable by the
+# Python catalog over the same MySQL, not only by the Java reader.
+py_query = urllib.parse.urlencode(
+    {"school_name": pairs[0]["school_name"], "province": "示例省·写入验证", "year": 2025}
+)
+with urllib.request.urlopen(base + "/api/v1/data/scores?" + py_query, timeout=10) as response:
+    py_page = json.load(response)
+py_rows = [row for row in py_page.get("items", []) if row.get("province") == "示例省·写入验证"]
+assert py_rows, py_page
+assert (
+    py_rows[0]["min_score"] == 500
+    and py_rows[0]["avg_score"] == 540
+    and py_rows[0]["max_score"] == 580
+    and py_rows[0]["min_rank"] == 12345
+), py_page
+print("Java publish -> MySQL -> Python catalog: PASS")
 print("Java admissions write chain (Nginx -> Gateway -> Catalog -> MySQL): PASS")
 PY
 

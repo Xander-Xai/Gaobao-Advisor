@@ -55,7 +55,7 @@ jobs:
         run: mvn -B -ntp -f java-services/pom.xml verify
 
   java-mysql-integration:
-    name: Java MySQL integration (16 real-MySQL IT)
+    name: Java MySQL integration (18 real-MySQL IT)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:

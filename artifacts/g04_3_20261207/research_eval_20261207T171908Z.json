@@ -1,0 +1,378 @@
+{
+  "schema": "synthetic-research-eval/v1",
+  "generated_at": "2026-12-07T17:19:07Z",
+  "data_profile": "SYNTHETIC_EVAL_ONLY",
+  "model_id": "openai:MiniMax-M3.1-Flash",
+  "git_sha": "a3e261cefce1c256793f84afa76ee341d31acd06",
+  "git_tree_sha": "5fe7387117c6a2bc01f55a0d6a8c737f85b6d0b8",
+  "git_dirty": true,
+  "sandbox_image": "sha256:c0f865c2cd477273b1cd728d22cc8108a2e9cc5ee5cb9b64bfe32d5455f91e26",
+  "dataset_ref": "eval-synthetic-research-20261206",
+  "governor_backend": "local",
+  "n": 6,
+  "complete_success": 3,
+  "partial": 2,
+  "expected_refusal": 1,
+  "failed": 0,
+  "transport_failure": 0,
+  "create_rejected": 0,
+  "sandbox_executed": 5,
+  "model_calls": 34,
+  "model_calls_attributed": 34,
+  "model_calls_unattributed": 0,
+  "model_calls_method": "unified LLM request-log boundary: one end/error row per logical call; each row is attributed once by research journal created/updated window; serial execution only, overlapping windows are surfaced not double-counted",
+  "input_tokens": 152722,
+  "output_tokens": 6556,
+  "wall_seconds": 160.1,
+  "tasks": [
+    {
+      "case_id": "DYN-01",
+      "kind": "complete",
+      "scope": {
+        "school_ids": [
+          1,
+          7
+        ],
+        "major_id": 1,
+        "province": "示例省·甲",
+        "subject_type": "物理类",
+        "batch": "本科批",
+        "year_from": 2023,
+        "year_to": 2025
+      },
+      "form_http_status": 200,
+      "create_http_status": 201,
+      "run_id": "research_77e10584b42b9b3ebacebff2b69befb6",
+      "status": "SUCCEEDED",
+      "failure": null,
+      "result_status": "VERIFIED_RESEARCH",
+      "analysis_groups": 6,
+      "coverage": {
+        "admission-history": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": []
+        },
+        "enrollment-plans": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": []
+        }
+      },
+      "provider_usage": {
+        "input_tokens": 36275,
+        "output_tokens": 1361
+      },
+      "receipt_ids": {
+        "admission-history": "5235c13279c37e8f8816c03ac29cac3dfd44b52c710f87ac03845769aa6638c8",
+        "enrollment-plans": "f5de6d398999ef6eadaa1116b7883e29d51c8f9a1e8a2f241643895dab085efc"
+      },
+      "analysis_sha256": "16cc397edd5449e5738eb8dd78525fc1449e3c772534dd228e5cf231b18aec09",
+      "evidence_sha256": "75a0feeb295c1c536a6e7d3c19fc083dfbd0af3161966cea90735a080424fcb4",
+      "report_http_status": 200,
+      "report_len": 1523,
+      "elapsed_s": 33.74,
+      "model_calls": 8
+    },
+    {
+      "case_id": "DYN-02",
+      "kind": "complete",
+      "scope": {
+        "school_ids": [
+          2,
+          8
+        ],
+        "major_id": 2,
+        "province": "示例省·乙",
+        "subject_type": "历史类",
+        "batch": "本科批",
+        "year_from": 2023,
+        "year_to": 2025
+      },
+      "form_http_status": 200,
+      "create_http_status": 201,
+      "run_id": "research_0c57565ddef92dbc815b46b21207ed08",
+      "status": "SUCCEEDED",
+      "failure": null,
+      "result_status": "VERIFIED_RESEARCH",
+      "analysis_groups": 6,
+      "coverage": {
+        "admission-history": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": []
+        },
+        "enrollment-plans": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": []
+        }
+      },
+      "provider_usage": {
+        "input_tokens": 35986,
+        "output_tokens": 1434
+      },
+      "receipt_ids": {
+        "admission-history": "175fad8918ee4ed5ceacee1922fc80b6637320a020e5ebd61ff7365f3c63ea6e",
+        "enrollment-plans": "7b30d42cd9a5bf99aeba0e75a5171039f5568b4365a7d68ed418fd516b3a9cb0"
+      },
+      "analysis_sha256": "86c4a0eeb0ab5ec56aecd9e26c69d9d8da0f42fd3341ecd0740ab888bbd50bcc",
+      "evidence_sha256": "e1c645b73cbc7821bc198684b4ba53ba63a2d69afc2440acf996d8c6738fbcb6",
+      "report_http_status": 200,
+      "report_len": 1519,
+      "elapsed_s": 30.28,
+      "model_calls": 8
+    },
+    {
+      "case_id": "DYN-03",
+      "kind": "complete",
+      "scope": {
+        "school_ids": [
+          3,
+          5
+        ],
+        "major_id": 3,
+        "province": "示例省·丙",
+        "subject_type": "物理类",
+        "batch": "本科批",
+        "year_from": 2023,
+        "year_to": 2025
+      },
+      "form_http_status": 200,
+      "create_http_status": 201,
+      "run_id": "research_a484341de1f5c6583bf42a9030a42057",
+      "status": "SUCCEEDED",
+      "failure": null,
+      "result_status": "VERIFIED_RESEARCH",
+      "analysis_groups": 6,
+      "coverage": {
+        "admission-history": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": []
+        },
+        "enrollment-plans": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": []
+        }
+      },
+      "provider_usage": {
+        "input_tokens": 32400,
+        "output_tokens": 1379
+      },
+      "receipt_ids": {
+        "admission-history": "4e52dc1645bbf0fe20d27280377bb0a7416f5f1b99e0a41106b923076d57ed13",
+        "enrollment-plans": "94c408af4c80c6a78ce73598da3ad4ab60a54475aabcb6a7110f09a2a64d4be9"
+      },
+      "analysis_sha256": "4e1f2f62b9056f3fe1570302a81dfa7f9bb78672e51fa6cb833591a93d16de74",
+      "evidence_sha256": "666db5ff774286027f8d9759b209e38acc43a75ef1ad70b375c6faba96cc2a8e",
+      "report_http_status": 200,
+      "report_len": 1519,
+      "elapsed_s": 40.44,
+      "model_calls": 6
+    },
+    {
+      "case_id": "DYN-04",
+      "kind": "partial_missing_year",
+      "scope": {
+        "school_ids": [
+          1,
+          7
+        ],
+        "major_id": 1,
+        "province": "示例省·甲",
+        "subject_type": "物理类",
+        "batch": "本科批",
+        "year_from": 2021,
+        "year_to": 2025
+      },
+      "form_http_status": 200,
+      "create_http_status": 201,
+      "run_id": "research_86caa35c7d657899a29baecc0acf051e",
+      "status": "NEEDS_REVIEW",
+      "failure": null,
+      "result_status": "VERIFIED_PARTIAL_RESEARCH",
+      "analysis_groups": 6,
+      "coverage": {
+        "admission-history": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": [
+            [
+              1,
+              2021
+            ],
+            [
+              1,
+              2022
+            ],
+            [
+              7,
+              2021
+            ],
+            [
+              7,
+              2022
+            ]
+          ]
+        },
+        "enrollment-plans": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": [
+            [
+              1,
+              2021
+            ],
+            [
+              1,
+              2022
+            ],
+            [
+              7,
+              2021
+            ],
+            [
+              7,
+              2022
+            ]
+          ]
+        }
+      },
+      "provider_usage": {
+        "input_tokens": 25563,
+        "output_tokens": 1020
+      },
+      "receipt_ids": {
+        "admission-history": "800a2ba1e87201f1b0df9e4ee52e7f023df07794b8b145ea643c51aa9d9fef30",
+        "enrollment-plans": "adfafd0d3515e9537b350a4a0ab578bd8635e948965dd8467067f0db1eae8514"
+      },
+      "analysis_sha256": "16cc397edd5449e5738eb8dd78525fc1449e3c772534dd228e5cf231b18aec09",
+      "evidence_sha256": "75a0feeb295c1c536a6e7d3c19fc083dfbd0af3161966cea90735a080424fcb4",
+      "report_http_status": 200,
+      "report_len": 1596,
+      "elapsed_s": 24.31,
+      "model_calls": 7
+    },
+    {
+      "case_id": "DYN-05",
+      "kind": "partial_missing_year",
+      "scope": {
+        "school_ids": [
+          4,
+          6
+        ],
+        "major_id": 4,
+        "province": "示例省·丁",
+        "subject_type": "历史类",
+        "batch": "本科批",
+        "year_from": 2021,
+        "year_to": 2025
+      },
+      "form_http_status": 200,
+      "create_http_status": 201,
+      "run_id": "research_1482c41a97d17947a045ff1c7f2e2a0c",
+      "status": "NEEDS_REVIEW",
+      "failure": null,
+      "result_status": "VERIFIED_PARTIAL_RESEARCH",
+      "analysis_groups": 6,
+      "coverage": {
+        "admission-history": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": [
+            [
+              4,
+              2021
+            ],
+            [
+              4,
+              2022
+            ],
+            [
+              6,
+              2021
+            ],
+            [
+              6,
+              2022
+            ]
+          ]
+        },
+        "enrollment-plans": {
+          "ambiguous": [],
+          "incomplete": [],
+          "missing": [
+            [
+              4,
+              2021
+            ],
+            [
+              4,
+              2022
+            ],
+            [
+              6,
+              2021
+            ],
+            [
+              6,
+              2022
+            ]
+          ]
+        }
+      },
+      "provider_usage": {
+        "input_tokens": 22498,
+        "output_tokens": 1362
+      },
+      "receipt_ids": {
+        "admission-history": "57688b98cbcc8570494b047f25f0ff0c228bde8040c892459600e9f1c3875a42",
+        "enrollment-plans": "385c1a28f704d0d656f964cd128e9fbfeb6e0bb653f1b9ae4167868ab766b7af"
+      },
+      "analysis_sha256": "a7445b96948120bd8092dd3a5aa94b8a763ddb81580326a67dcc79a11fd24958",
+      "evidence_sha256": "110c384730e48e95ef986def17b234e5f029aaec3d12a87ca4dc3abd84bd6ee9",
+      "report_http_status": 200,
+      "report_len": 1598,
+      "elapsed_s": 26.29,
+      "model_calls": 5
+    },
+    {
+      "case_id": "DYN-06",
+      "kind": "no_data",
+      "scope": {
+        "school_ids": [
+          1,
+          7
+        ],
+        "major_id": 1,
+        "province": "示例省·无数据",
+        "subject_type": "物理类",
+        "batch": "本科批",
+        "year_from": 2023,
+        "year_to": 2025
+      },
+      "form_http_status": 200,
+      "create_http_status": 201,
+      "run_id": "research_a4da4e619b31d457380fdf5deb7bd12f",
+      "status": "FAILED",
+      "failure": "no_admission_history",
+      "result_status": null,
+      "analysis_groups": 0,
+      "coverage": null,
+      "provider_usage": null,
+      "receipt_ids": null,
+      "analysis_sha256": null,
+      "evidence_sha256": null,
+      "elapsed_s": 4.14,
+      "model_calls": 0
+    }
+  ],
+  "limitations": [
+    "Synthetic EVAL_SYNTHETIC_ONLY fixture; not real admissions data.",
+    "Provider usage is read from the run aggregate / request log; not a provider invoice.",
+    "model_calls is the per-run request-log total (one end/error row per logical call); per-task attribution uses the research journal window and any gap is reported, not hidden.",
+    "Production admission quality, real quota and data authorization remain out of scope."
+  ]
+}

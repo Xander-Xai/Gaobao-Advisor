@@ -1,0 +1,275 @@
+{
+  "meta": {
+    "schema": "b-lite-chat-eval/v2",
+    "run_id": "t03-mt17-regression-20261208",
+    "generated_at": "2026-12-07T17:04:11Z",
+    "git_sha": "a3e261cefce1c256793f84afa76ee341d31acd06",
+    "git_tree_sha": "5fe7387117c6a2bc01f55a0d6a8c737f85b6d0b8",
+    "git_dirty": true,
+    "dataset_path": "/tmp/t03_mt17.json",
+    "dataset_sha256": "c369a6675c03175c268988b26e1ab73dc6c6c1c65971e32e78075ee991d6dcb4",
+    "oracle_version": "b-lite-chat-oracle-v2",
+    "judge_version": "quality_judge:v1",
+    "model_id": "MiniMax-M3.1-Flash",
+    "model_config": {
+      "model": "MiniMax-M3.1-Flash",
+      "base_url_host": "api.minimax.cn",
+      "temperature": "1",
+      "max_tokens": "4096",
+      "reasoning_effort": "low"
+    },
+    "model_config_hash": "10aad96eaf213980",
+    "prompt_version": "2026-12-05",
+    "db_path": "/tmp/gb_eval.db",
+    "db_sha256": "3c44d72e0589c0861f15adb2a0038844c5368d05f9e40f2b735232aea9e070b2",
+    "runtime_profile": {
+      "app_env": "test",
+      "transport": "asgi_sse"
+    },
+    "n": 1,
+    "gold_review_status": "CANDIDATE_CODING_AGENT_GENERATED",
+    "gold_review": {
+      "status": "CANDIDATE_CODING_AGENT_GENERATED",
+      "attestation_path": "benchmarks/b_lite_20261206/datasets/GOLD_REVIEW_ATTESTATION.json"
+    },
+    "note": "Deterministic multi-dimension oracle over SYNTHETIC_DEMO data; judge is diagnostic and cannot override hard failures.",
+    "expected_n": 1
+  },
+  "aggregate": {
+    "task_success_rate": 0.0,
+    "model_draft_success_rate": 0.0,
+    "first_pass_success_rate": 0.0,
+    "strict_first_pass_success_rate": 0.0,
+    "first_pass_denominator": 1,
+    "strict_first_pass": 0,
+    "rewrite_attempts": 0,
+    "degraded_rate": 0.0,
+    "degraded_but_completed_rate": 0.0,
+    "success": 0,
+    "first_pass": 0,
+    "degraded": 0,
+    "deterministic_path": 0,
+    "entered_llm_path": 1,
+    "llm_model_calls": 5,
+    "errors": 0,
+    "wall_seconds": 14.5,
+    "dimension_pass_rates": {
+      "answered_not_hedged": 0.0,
+      "eligible_fact_coverage": 0.0,
+      "no_forbidden_school": 1.0,
+      "no_ineligible_school": 1.0,
+      "numeric_grounded": 1.0,
+      "province_consistent": 1.0,
+      "route_not_clarify": 1.0,
+      "subject_consistent": 1.0
+    }
+  },
+  "by_scenario": {
+    "multi_turn_followup": {
+      "n": 1,
+      "success": 0,
+      "degraded": 0,
+      "degraded_completed": 0,
+      "model_draft": 0
+    }
+  },
+  "records": [
+    {
+      "case_id": "HOLD-MT-17",
+      "scenario": "multi_turn_followup",
+      "difficulty": "hard",
+      "input": "我是物理类，考了538分，能上哪些大学？",
+      "route": "PERSONALIZED_GRAPH",
+      "route_reason": "personalized consultation on the LangGraph workflow",
+      "http_status": 200,
+      "engine": "llm_draft",
+      "path": "LLM_FIRST_PASS",
+      "degraded": false,
+      "degraded_message": null,
+      "review_reason_codes": [
+        "JUDGE_UNAVAILABLE"
+      ],
+      "rewrite_attempts": 0,
+      "quality_grade": "unscored",
+      "hallucination_flags": [],
+      "llm": {
+        "profile": "consultation",
+        "model_calls": 5,
+        "max_model_calls": 8,
+        "tokens": 3283,
+        "max_total_tokens": 120000,
+        "elapsed_seconds": 13.952,
+        "deadline_seconds": 180.0
+      },
+      "source_count": 0,
+      "elapsed_s": 14.05,
+      "error": null,
+      "task_success": false,
+      "model_draft_success": false,
+      "strict_first_pass": false,
+      "dimensions": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "checks": {
+        "eligible_fact_coverage": false,
+        "route_not_clarify": true,
+        "no_forbidden_school": true,
+        "no_ineligible_school": true,
+        "province_consistent": true,
+        "subject_consistent": true,
+        "answered_not_hedged": false,
+        "numeric_grounded": true
+      },
+      "failure_codes": [
+        "eligible_fact_coverage",
+        "answered_not_hedged"
+      ],
+      "response_ref": "private/t03-mt17-regression-20261208/responses/HOLD-MT-17.json",
+      "reply_excerpt": "收到，你的基本条件是：\n\n- **示例省·甲｜物理类**\n- **高考成绩：538分**\n- **检索位次：56,485位（2025年）**\n\n不过要先提醒两点：当前位次是按 **534分** 最近匹配推算的，且选科标签存在回退，**置信度低**，不能直接当作你的准确位次；现有院校和录取记录也均为 **SYNTHETIC_DEMO 合成演示数据**，不对应真实院校或录取结果。\n\n下一步还差三个关键信息：\n\n1. **家庭条件**：学费大致能承受多少？是否需要重点考虑就业、考研",
+      "reply_full": "收到，你的基本条件是：\n\n- **示例省·甲｜物理类**\n- **高考成绩：538分**\n- **检索位次：56,485位（2025年）**\n\n不过要先提醒两点：当前位次是按 **534分** 最近匹配推算的，且选科标签存在回退，**置信度低**，不能直接当作你的准确位次；现有院校和录取记录也均为 **SYNTHETIC_DEMO 合成演示数据**，不对应真实院校或录取结果。\n\n下一步还差三个关键信息：\n\n1. **家庭条件**：学费大致能承受多少？是否需要重点考虑就业、考研或考公？  \n2. **地域偏好**：想留在省内，还是可去外省？有没有目标城市？  \n3. **专业倾向**：更偏向计算机/工科、医学、财经、师范，还是目前尚未确定？\n\n你直接按“**学费范围＋地域＋三个感兴趣专业**”回复我，我再基于检索到的数据做分层比较，不给录取概率，也不作“稳上/保底”承诺。最终填报请以当地教育考试院官方信息为准。\n\n---\n声明：以上分析基于当前数据源和AI模型，仅供参考。本仓库默认使用 SYNTHETIC_DEMO 合成演示数据，不对应真实院校或录取结果，不可用于真实志愿决策；最终志愿填报请以各省教育考试院官方发布信息为准。"
+    }
+  ],
+  "metrics_v1": {
+    "schema": "b-lite-chat-metrics/v1",
+    "source_run_id": "t03-mt17-regression-20261208",
+    "source_meta": {
+      "git_sha": "a3e261cefce1c256793f84afa76ee341d31acd06",
+      "git_tree_sha": "5fe7387117c6a2bc01f55a0d6a8c737f85b6d0b8",
+      "git_dirty": true,
+      "dataset_sha256": "c369a6675c03175c268988b26e1ab73dc6c6c1c65971e32e78075ee991d6dcb4",
+      "oracle_version": "b-lite-chat-oracle-v2",
+      "model_id": "MiniMax-M3.1-Flash",
+      "gold_review_status": "CANDIDATE_CODING_AGENT_GENERATED"
+    },
+    "n": 1,
+    "coverage": {
+      "expected": 1,
+      "evaluated": 1,
+      "missing_case_ids": [],
+      "complete": true
+    },
+    "first_pass_audit": {
+      "delivered_path_cases": [],
+      "strict_first_pass_cases": [],
+      "rewrite_observable": 0,
+      "rewrite_unknown_case_ids": [],
+      "success_after_rewrite_case_ids": []
+    },
+    "outcome_counts": {
+      "PARTIAL": 1
+    },
+    "classified": [
+      {
+        "case_id": "HOLD-MT-17",
+        "scenario": "multi_turn_followup",
+        "expected_behavior": "continue_with_verified_schools",
+        "outcome": "PARTIAL",
+        "entered_llm_path": true,
+        "path": "LLM_FIRST_PASS",
+        "degraded": false,
+        "model_calls": 5,
+        "success": false
+      }
+    ],
+    "metrics": {
+      "system_task_success_rate": {
+        "numerator": 0,
+        "denominator": 1,
+        "value": 0.0,
+        "condition": "all evaluated cases; system delivered a correct terminal outcome"
+      },
+      "model_first_pass_rate": {
+        "numerator": 0,
+        "denominator": 1,
+        "value": 0.0,
+        "condition": "delivered a non-degraded model answer on the LLM_FIRST_PASS path; denominator = LLM candidate path. This is a delivered-path rate, not proof of first-candidate acceptance when rewrite_attempts is absent"
+      },
+      "model_first_pass_strict_rate": {
+        "numerator": 0,
+        "denominator": 0,
+        "value": null,
+        "condition": "proven first-candidate pass: LLM_FIRST_PASS success with rewrite_attempts == 0 (denominator = cases where rewrite_attempts was recorded)"
+      },
+      "route_accuracy": {
+        "numerator": 0,
+        "denominator": 1,
+        "value": 0.0,
+        "condition": "cases whose expected-behavior constrains the route (answer + clarify + boundary)"
+      },
+      "model_retry_rate": {
+        "numerator": null,
+        "denominator": null,
+        "value": null,
+        "condition": "not recorded in the v2 receipt schema; would need per-call attempt ids"
+      },
+      "deterministic_direct_share": {
+        "numerator": 0,
+        "denominator": 1,
+        "value": 0.0,
+        "condition": "share of answer-type tasks completed with zero model calls via deterministic path"
+      },
+      "fallback_rate": {
+        "numerator": 0,
+        "denominator": 1,
+        "value": 0.0,
+        "condition": "denominator = cases that entered the LLM candidate path"
+      },
+      "fallback_success_rate": {
+        "numerator": 0,
+        "denominator": 0,
+        "value": null,
+        "condition": "of cases that fell back, how many still reached a correct outcome"
+      },
+      "correct_refusal_rate": {
+        "numerator": 0,
+        "denominator": 0,
+        "value": null,
+        "condition": "denominator = cases that expect a safe refusal/boundary handling"
+      },
+      "false_refusal_rate": {
+        "numerator": 0,
+        "denominator": 1,
+        "value": 0.0,
+        "condition": "refusals delivered on tasks that expected an answer or clarification"
+      },
+      "correct_clarification_rate": {
+        "numerator": 0,
+        "denominator": 0,
+        "value": null,
+        "condition": "denominator = cases that expect a clarification question"
+      },
+      "partial_completion_rate": {
+        "numerator": 1,
+        "denominator": 1,
+        "value": 1.0,
+        "condition": "answer-type tasks that satisfied some but not all oracle dimensions"
+      },
+      "business_fact_correctness": {
+        "numerator": 0,
+        "denominator": 1,
+        "value": 0.0,
+        "condition": "answer-type tasks whose evidence/fact oracle dimensions all passed"
+      },
+      "runtime_failure_rate": {
+        "numerator": 0,
+        "denominator": 1,
+        "value": 0.0,
+        "condition": "transport/error failures"
+      }
+    },
+    "notes": [
+      "Outcomes are mutually exclusive; process attributes (path/degraded/model_calls) are independent.",
+      "The v2 aggregate reported first_pass over N=32; this recomputation reports it over the LLM candidate path only, which is the correct denominator.",
+      "model_first_pass_rate is a delivered-path rate. model_first_pass_strict_rate is the provable first-candidate rate and is only fully observable once receipts record rewrite_attempts.",
+      "A missing dataset case is surfaced in coverage.missing_case_ids instead of shrinking N silently; duplicate or foreign case_ids are hard errors.",
+      "model_retry_rate is not recoverable from the v2 receipt and is reported as unknown rather than fabricated."
+    ]
+  }
+}

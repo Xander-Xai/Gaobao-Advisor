@@ -19,10 +19,16 @@ number — recompute from it, or supersede it.
   the paired receipt; the dynamic `141.8 s` is the **whole-group total** of the
   separate clean 6-scope rerun. They are different units and must not be
   subtracted or presented as one comparison.
-- **Resume candidate metrics (whole-group, same frozen 22-case set):** pass
-  `12/22 = 54.5% → 22/22 = 100%`; calls `90 → 30 (-66.7%)`; wall
-  `298.9 s → 93.9 s (-68.6%)`. Synthetic, frozen regression set
-  (`independence=false`), single run; not production accuracy.
+- **Resume candidate metrics — three separate comparisons on the same frozen
+  22-case set (do not merge into one before→after):**
+  - strict pass: `12/22 = 54.5%` (`hardgate-final-0f335f8`, 82 calls / 357.1 s)
+    → `22/22 = 100%` (default product config, 30 calls / 93.9 s);
+  - model calls: `90 → 30 (-66.7%)` — model-path ablation (22/22, 298.9 s) →
+    default product config (22/22, 93.9 s);
+  - whole-group eval wall: `298.9 s → 93.9 s (-68.6%)` — same model-path
+    ablation → default product config.
+  Synthetic, frozen regression set (`independence=false`), single run; not
+  production accuracy.
 
 ## Current (2026-12-07 final calibration)
 
@@ -38,15 +44,18 @@ Final hard/dynamic runs are on clean SHA `d0528b8` (`git_dirty=false`). The
 | Research paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T010559Z.json` | CURRENT (with `git_dirty=true`) | contract 12/12 both; fact hash 11/11. |
 | Research call-count smoke | `artifacts/remediation_20261206/research_call_count_smoke_rs4.json` | CURRENT | 1 task, 7 calls, 7 attributed, 0 unattributed. |
 | Research transient-fail | `artifacts/remediation_20261206/research_call_count_transient_fail_rs3.json` | CURRENT | 1 task, 8 calls incl. 1 `error` row (not hidden). |
-| Evidence-gate probes | `artifacts/remediation_20261207/evidence_gate_probes.json` | CURRENT | **29 offline probes** (5 numeric, 3 4-gram, 7 hard-flag, 6 structured-association, 8 policy-conclusion); 0 false-kill / 0 false-accept. |
-| Hard chat set, default product config | `artifacts/remediation_20261207/chat_eval_hard-default-clean2-20261207.json` | CURRENT | N=22 sha `5ac374f5…`; **22/22**, 12 det, 6 LLM, 6/6 first-pass, 0 degraded, 30 calls, 93.9s, 0 errors, clean SHA. |
+| Evidence-gate probes | `artifacts/g04_3_20261207/evidence_gate_probes.json` | CURRENT (G04.3) | **32 offline probes** (5 numeric, 3 4-gram, 7 hard-flag, 6 structured-association, 11 policy-conclusion); 0 false-kill / 0 false-accept. Adds `不意味着` / `不能说明` negation regressions. The 29-probe `artifacts/remediation_20261207/evidence_gate_probes.json` is historical. |
+| Hard chat set, default product config | `artifacts/remediation_20261207/chat_eval_hard-default-clean2-20261207.json` | CURRENT | N=22 dataset sha256 `5ac374f5…` (clean commit `d0528b8`); **22/22**, 12 det, 6 LLM, 6/6 first-pass on the 6 LLM-path tasks (n=6/22), 0 degraded, 30 calls, 93.9s, 0 errors. |
 | Hard chat set, model path | `artifacts/remediation_20261207/chat_eval_hard-model-clean-20261207.json` | CURRENT | `DETERMINISTIC_FIRST=0`: **22/22**, 16/18 first-pass, 2 degraded, 90 calls, 298.9s, 0 errors, clean SHA. Earlier repeats 21/22 (13/18, 15/18) observed; pre-final repeat raw files not retained for the tracked-size budget. |
-| Evidence Gate A/B/C, clean | `artifacts/remediation_20261207/evidence_gate_abc_20261206T185029Z.json` | CURRENT | same real candidates: 18/18 correct in A/B/C, 0 leak, 0 false-kill, 0 gate reject. |
+| Evidence Gate A/B/C, clean | `artifacts/remediation_20261207/evidence_gate_abc_20261206T185029Z.json` | CURRENT | same real candidates: 18/18 correct in A/B/C (model-draft/capture subset, n=18/22), 0 leak, 0 false-kill, 0 gate reject. |
+| Evidence Gate G04.3 targeted A/B/C | `artifacts/g04_3_20261207/evidence_gate_abc_20261207T163252Z.json` | CURRENT (G04.3) | 16 targeted historical candidates, one real model run; A/B/C all 16/16 fact-correct, 0 wrong-pass, 0 false-kill, 0 gate reject. `ADV-POL-16` false-kill replay in `artifacts/g04_3_20261207/adv_pol_16_replay.json`. |
+| Independent holdout (30) | `artifacts/g04_3_20261207/chat_eval_t03-holdout-initial-20261208.json` | DIAGNOSTIC (G04.3, dirty) | N=30 dataset sha256 `c047bbda…`, 6/6/5/5/4/4; first run **23/30 = 76.7%**, first-pass 9/17, 5 degraded, 73 calls, 623.4s; human review pending, not model accuracy. Regression subset 6/8 in `chat_eval_t03-holdout-regression-20261208.json`. |
+| Dynamic research (6), G04.3 recheck | `artifacts/g04_3_20261207/research_eval_20261207T171908Z.json` | DIAGNOSTIC (G04.3, dirty) | 6/6: 3 complete / 2 partial / 1 expected refusal; 34 calls, 34 attributed, 0 unattributed; 5 sandbox; 152,722/6,556 tokens; 160.1s. Same research code; dirty flag comes from unrelated G04.3 eval fixes. |
 | Evidence Gate A/B/C, adversarial catch | `artifacts/remediation_20261207/evidence_gate_abc_20261206T172006Z.json` | HISTORICAL PRE-FINAL (dirty tree on base `9941b73`, tree `8c406c6`, `git_dirty=true`; not part of clean `d0528b8`) | Retained adversarial catch: A 16/18, 1 wrong-conclusion leak (`ADV-POL-16`) → B/C 0/18; wrong-pass 0/1; false-kill 0/16; rescue 1/1; C 17/18. |
 | Dynamic research (6) | `artifacts/remediation_20261207/research_eval_20261206T185307Z.json` | CURRENT | **6/6**: 3 complete / 2 `partial_missing_year` / 1 expected refusal; 0 failed, 0 transport; 36 calls, 36 attributed, 0 unattributed; 5 sandbox; 164,052/7,097 tokens; 141.8s; clean SHA. DYN-05 succeeded after the transport-retry fix. |
 | Dynamic paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json` (paired) + clean dynamic above (rerun) | CURRENT | Paired 2026-12-06 per-task mean: A 0 calls / 0.0159 s/task, B 30 calls / 29.36 s/task. Clean 2026-12-07 rerun is a 6-scope whole-group 141.8 s / 36 calls (≈23.6 s/task). Different units; do not subtract. **No accuracy/contract advantage; cost/latency materially higher.** |
-| Java unit | `mvn test` (catalog 69 + gateway 8) | CURRENT | 77 unit; no DB. |
-| Java MySQL IT | `AdmissionImportMySqlIT` | CURRENT | 16 IT; CI job `java-mysql-integration`; MySQL 8.4 @ head `20261206_0013`. |
+| Java unit | `mvn test` (catalog 72 + gateway 8) | CURRENT (`a3e261c`) | 80 unit; no DB. `v3.3.0` (`7f0c0a2`) was 77/16. |
+| Java MySQL IT | `AdmissionImportMySqlIT` | CURRENT (`a3e261c`) | 18 IT; CI job `java-mysql-integration`; MySQL 8.4 @ head `20261206_0013`. `v3.3.0` was 16. |
 
 ## Historical (do not cite as current)
 
