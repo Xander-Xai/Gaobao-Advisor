@@ -8,10 +8,14 @@ Covers the P1 findings:
 
 from __future__ import annotations
 
+import asyncio
+import threading
+import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
 import server.auth as auth
 from server.main import app
@@ -79,3 +83,51 @@ class TestHealthProbes:
             response = client.get("/api/v1/health/ready")
         assert response.status_code == 503
         assert response.json()["status"] == "not_ready"
+
+    @pytest.mark.asyncio
+    async def test_slow_database_probe_does_not_block_liveness(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A stalled DB probe must never freeze the event loop.
+
+        Regression for the Java Compose smoke failure where ``/health`` blocked
+        the ASGI loop while waiting for MySQL, so even dependency-free liveness
+        and unrelated routes timed out.
+        """
+        started = threading.Event()
+        release = threading.Event()
+
+        def slow_probe() -> bool:
+            started.set()
+            release.wait(5)
+            return True
+
+        monkeypatch.setattr("server.routes.health.is_db_connected", slow_probe)
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            probe = asyncio.create_task(client.get("/api/v1/health/ready"))
+            assert await asyncio.to_thread(started.wait, 2)
+            began = time.monotonic()
+            live = await asyncio.wait_for(client.get("/api/v1/health/live"), timeout=1.5)
+            elapsed = time.monotonic() - began
+            release.set()
+            await probe
+        assert live.status_code == 200
+        assert elapsed < 1.5
+
+    @pytest.mark.asyncio
+    async def test_hanging_database_probe_times_out_off_loop(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        release = threading.Event()
+
+        def hung_probe() -> bool:
+            release.wait(10)
+            return True
+
+        monkeypatch.setattr("server.routes.health.is_db_connected", hung_probe)
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            began = time.monotonic()
+            response = await client.get("/api/v1/health/ready")
+            elapsed = time.monotonic() - began
+            release.set()
+        assert response.status_code == 503
+        assert response.json()["status"] == "not_ready"
+        assert elapsed < 5.0

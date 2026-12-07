@@ -239,16 +239,36 @@ if [[ "${RUN_LOAD_BENCHMARK:-1}" == "1" ]]; then
   # Amplify only the synthetic CI MySQL dataset; never import real records.
   "${compose[@]}" exec -T api python -m benchmarks.load.seed_scale --schools 500 --confirm-synthetic-only
   python3 scripts/verify_java_distributed_ci.py parity
-  python3 benchmarks/load/run_suite.py --scenario catalog --tiers 50 --duration 8 --label single-gateway --informational
+  python3 benchmarks/load/run_suite.py --scenario catalog --tiers 50 --duration 20 --label single-gateway --informational
   "${compose[@]}" up --no-deps --detach --scale java-gateway=2 java-gateway
   sleep 5
-  python3 benchmarks/load/run_suite.py --scenario catalog --tiers 50,100,200 --duration 8 --label dual-gateway --informational
-  python3 benchmarks/load/run_suite.py --scenario python --tiers 50,100,200 --duration 8 --label dual-gateway --informational
+  python3 benchmarks/load/run_suite.py --scenario catalog --tiers 50,100,200 --duration 20 --label dual-gateway --informational
+  python3 benchmarks/load/run_suite.py --scenario python --tiers 50,100,200 --duration 20 --label dual-gateway --informational
   # All load tiers are observational: no calibrated performance SLO exists.
   # Zero/all-failed/partially-failed samples remain visible in uploaded JSON/CSV.
   # Functional API, SSE, permission and failure-injection checks remain hard gates.
-  python3 benchmarks/load/run_suite.py --scenario python-overview --tiers 50 --duration 8 --label dual-gateway --informational
-  python3 benchmarks/load/run_suite.py --scenario chat --tiers 5,10 --duration 8 --label dual-gateway --informational
+  # Measurement windows must exceed the per-request client timeout, otherwise a
+  # slow aggregate is recorded as zero samples instead of a measurable result.
+  python3 benchmarks/load/run_suite.py --scenario python-overview --tiers 50 --duration 30 --label dual-gateway --informational
+  python3 benchmarks/load/run_suite.py --scenario chat --tiers 5,10 --duration 45 --label dual-gateway --informational
+
+  # Recovery is a hard functional gate even though throughput/latency is not:
+  # informational load must not be able to leave the service wedged.
+  recovered=0
+  for i in $(seq 1 30); do
+    if curl --silent --fail --max-time 5 http://127.0.0.1/api/v1/health/ready >/dev/null &&
+       curl --silent --fail --max-time 5 http://127.0.0.1/api/v1/data/overview >/dev/null; then
+      recovered=1
+      break
+    fi
+    sleep 2
+  done
+  if ((recovered != 1)); then
+    echo "API did not recover after informational load (readiness + overview failed for 60s)" >&2
+    "${compose[@]}" ps || true
+    "${compose[@]}" logs --tail=120 api nginx || true
+    exit 1
+  fi
 fi
 
 # Scale the same live cluster to two gateways with a deliberately tiny shared

@@ -86,3 +86,41 @@ def test_formal_research_engine_does_not_import_lab_assets():
             assert not module.startswith(LAB_PREFIXES), (module_path.name, module)
             assert module != "scripts.seed_demo_data", module_path.name
             assert module != "server.routes.agent_experiments", module_path.name
+
+
+def _module_level_imports(tree: ast.Module) -> set[str]:
+    parents: dict[ast.AST, ast.AST] = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parents[child] = node
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
+        ancestor = parents.get(node)
+        while ancestor is not None and not isinstance(ancestor, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
+            ancestor = parents.get(ancestor)
+        if ancestor is not None:
+            # Import lives inside a function/lambda; allowed.
+            continue
+        if isinstance(node, ast.ImportFrom):
+            if node.module:
+                modules.add(node.module)
+        else:
+            modules.update(alias.name for alias in node.names)
+    return modules
+
+
+def test_server_runtime_has_no_import_time_eval_or_fixture_coupling():
+    """Importing the server must not pull in eval benchmarks or the fixture script."""
+    offenders: dict[str, list[str]] = {}
+    for path in sorted((ROOT / "server").rglob("*.py")):
+        modules = _module_level_imports(ast.parse(path.read_text(encoding="utf-8")))
+        bad = sorted(
+            module
+            for module in modules
+            if module == "scripts.seed_demo_data" or module == "benchmarks" or module.startswith("benchmarks.")
+        )
+        if bad:
+            offenders[str(path.relative_to(ROOT))] = bad
+    assert not offenders, offenders

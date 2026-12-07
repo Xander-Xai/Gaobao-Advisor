@@ -105,7 +105,35 @@ def _create_engine(url: str) -> Engine:
     )
 
 
+def _create_health_engine(url: str) -> Engine | None:
+    """Bounded, isolated connection for readiness probes.
+
+    Readiness must never wait on the request pool or hold a pooled connection
+    for a stalled database: a probe that blocks the event loop turns a slow
+    database into a total API outage. MySQL gets its own single connection with
+    short socket/connect timeouts; SQLite reuses the main engine.
+    """
+    if _is_sqlite(url):
+        return None
+    return create_engine(
+        url,
+        pool_pre_ping=False,
+        pool_size=1,
+        max_overflow=0,
+        pool_recycle=int(os.getenv("DB_HEALTH_POOL_RECYCLE", "300")),
+        pool_timeout=float(os.getenv("DB_HEALTH_POOL_TIMEOUT", "2")),
+        connect_args={
+            "connect_timeout": int(os.getenv("DB_HEALTH_CONNECT_TIMEOUT", "2")),
+            "read_timeout": int(os.getenv("DB_HEALTH_READ_TIMEOUT", "3")),
+            "write_timeout": int(os.getenv("DB_HEALTH_WRITE_TIMEOUT", "3")),
+            "charset": "utf8mb4",
+        },
+        echo=False,
+    )
+
+
 engine = _create_engine(DATABASE_URL)
+health_engine = _create_health_engine(DATABASE_URL)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -136,8 +164,9 @@ def is_db_connected() -> bool:
     Returns:
         True if the engine can execute a simple query, False otherwise.
     """
+    probe_engine = health_engine if health_engine is not None else engine
     try:
-        with engine.connect() as conn:
+        with probe_engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         return True
     except Exception:

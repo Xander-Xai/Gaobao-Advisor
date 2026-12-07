@@ -188,6 +188,28 @@ public class AdmissionImportService {
     public PublishOutcome publish(long batchId, AdminPrincipal principal, String requestId) {
         AdmissionImportWriteRepository.BatchRow batch = requireBatch(batchId);
         AdmissionImportState from = AdmissionImportState.parse(batch.state());
+        if (from == AdmissionImportState.PUBLISHED) {
+            // A client that retries the *same* publish (same X-Request-Id) after a
+            // lost response gets a read-only replay of the committed outcome. A
+            // different/new request still gets 409, so concurrent duplicates keep
+            // the documented one-winner/one-409 contract and never re-upsert.
+            String retryRequestId = validatedRequestId(requestId);
+            String originalRequestId = repository.findPublishAuditRequestId(batchId).orElse(null);
+            if (retryRequestId == null || !retryRequestId.equals(originalRequestId)) {
+                throw CatalogException.conflict(
+                        "PUBLISH_ALREADY_COMMITTED",
+                        "Batch is already published; retry with the original X-Request-Id to replay");
+            }
+            AdmissionImportWriteRepository.PublishLogRow published = repository.findPublishLog(batchId)
+                    .orElseThrow(() -> CatalogException.conflict(
+                            "PUBLISH_LOG_MISSING", "Published batch is missing its publish log"));
+            return new PublishOutcome(
+                    batchId,
+                    AdmissionImportState.PUBLISHED.name(),
+                    published.recordCount(),
+                    published.insertedCount(),
+                    published.updatedCount());
+        }
         AdmissionImportState.assertTransition(from, AdmissionImportState.PUBLISHED);
 
         List<AdmissionImportWriteRepository.StagedRow> records = repository.findRecords(batchId);
@@ -264,20 +286,26 @@ public class AdmissionImportService {
 
     private void audit(
             String requestId, AdminPrincipal principal, String action, long batchId, String outcome, String detail) {
-        String safeRequestId;
-        if (requestId == null || requestId.isBlank()) {
+        String safeRequestId = validatedRequestId(requestId);
+        if (safeRequestId == null) {
             safeRequestId = UUID.randomUUID().toString();
-        } else {
-            safeRequestId = requestId.trim();
-            if (safeRequestId.length() > MAX_REQUEST_ID) {
-                throw CatalogException.badRequest(
-                        "INVALID_REQUEST_ID", "X-Request-Id must be at most " + MAX_REQUEST_ID + " characters");
-            }
         }
         repository.insertAudit(
                 safeRequestId,
                 principal.actor(), principal.role(), action, RESOURCE_TYPE,
                 Long.toString(batchId), outcome, detail);
+    }
+
+    private static String validatedRequestId(String requestId) {
+        if (requestId == null || requestId.isBlank()) {
+            return null;
+        }
+        String trimmed = requestId.trim();
+        if (trimmed.length() > MAX_REQUEST_ID) {
+            throw CatalogException.badRequest(
+                    "INVALID_REQUEST_ID", "X-Request-Id must be at most " + MAX_REQUEST_ID + " characters");
+        }
+        return trimmed;
     }
 
     private static void requireCreateRequest(CreateImportBatchRequest request, String idempotencyKey) {

@@ -212,4 +212,66 @@ class AdmissionImportServiceTest {
         assertEquals("UNKNOWN_SCHOOL", failure.code());
         verify(repository, never()).markPublished(anyLong(), anyString(), anyInt(), anyString());
     }
+
+    @Test
+    void republishOfPublishedBatchReplaysLogWithoutWrites() {
+        when(repository.findBatch(12)).thenReturn(Optional.of(batch(12, "PUBLISHED", 4)));
+        when(repository.findPublishAuditRequestId(12)).thenReturn(Optional.of("retry-1"));
+        when(repository.findPublishLog(12)).thenReturn(Optional.of(
+                new AdmissionImportWriteRepository.PublishLogRow(2, 1, 1)));
+
+        PublishOutcome outcome = service.publish(
+                12, new AdminPrincipal("paul", "publisher"), "retry-1");
+
+        assertEquals(12L, outcome.batchId());
+        assertEquals("PUBLISHED", outcome.state());
+        assertEquals(2, outcome.publishedRecords());
+        assertEquals(1, outcome.insertedCount());
+        assertEquals(1, outcome.updatedCount());
+        verify(repository, never()).markPublished(anyLong(), anyString(), anyInt(), anyString());
+        verify(repository, never()).upsertAdmissionScore(any());
+        verify(repository, never()).insertPublishLog(anyLong(), anyString(), anyInt(), anyInt(), anyInt(), anyString());
+        verify(repository, never()).insertAudit(
+                anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void republishWithNewRequestIdKeepsConcurrencyContract() {
+        when(repository.findBatch(13)).thenReturn(Optional.of(batch(13, "PUBLISHED", 4)));
+        when(repository.findPublishAuditRequestId(13)).thenReturn(Optional.of("retry-1"));
+
+        var failure = assertThrows(CatalogException.class,
+                () -> service.publish(13, new AdminPrincipal("paul", "publisher"), "another-request"));
+
+        assertEquals("PUBLISH_ALREADY_COMMITTED", failure.code());
+        assertEquals(409, failure.status().value());
+        verify(repository, never()).findPublishLog(anyLong());
+        verify(repository, never()).upsertAdmissionScore(any());
+        verify(repository, never()).insertPublishLog(anyLong(), anyString(), anyInt(), anyInt(), anyInt(), anyString());
+    }
+
+    @Test
+    void rejectClosesDraftAndValidationFailedBatches() {
+        when(repository.findBatch(20))
+                .thenReturn(Optional.of(batch(20, "DRAFT", 0)))
+                .thenReturn(Optional.of(batch(20, "REJECTED", 1)));
+        when(repository.reject(20, "DRAFT", 0, "rita", "duplicate batch")).thenReturn(1);
+        when(repository.findRecords(20)).thenReturn(List.of());
+
+        var detail = service.reject(20, "duplicate batch", new AdminPrincipal("rita", "reviewer"), null);
+
+        assertEquals("REJECTED", detail.batch().state());
+        verify(repository).reject(20, "DRAFT", 0, "rita", "duplicate batch");
+        verify(repository, never()).markPublished(anyLong(), anyString(), anyInt(), anyString());
+
+        when(repository.findBatch(21))
+                .thenReturn(Optional.of(batch(21, "VALIDATION_FAILED", 2)))
+                .thenReturn(Optional.of(batch(21, "REJECTED", 3)));
+        when(repository.reject(21, "VALIDATION_FAILED", 2, "rita", null)).thenReturn(1);
+        when(repository.findRecords(21)).thenReturn(List.of());
+
+        var failed = service.reject(21, null, new AdminPrincipal("rita", "reviewer"), null);
+        assertEquals("REJECTED", failed.batch().state());
+        verify(repository).reject(21, "VALIDATION_FAILED", 2, "rita", null);
+    }
 }

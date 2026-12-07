@@ -37,6 +37,7 @@ import os
 import time
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -91,8 +92,9 @@ class RagCache:
 
         # Initialize Redis client if available
         self._redis: redis.Redis | None = None
-        if REDIS_AVAILABLE:
-            redis_url = redis_url or os.getenv("REDIS_URL", "redis://localhost:6379/0")
+        configured_url = redis_url or os.getenv("REDIS_URL")
+        if REDIS_AVAILABLE and configured_url:
+            redis_url = configured_url
             try:
                 # Fail fast: a missing/unreachable Redis must fall back to the
                 # in-memory cache immediately instead of blocking module import
@@ -112,9 +114,9 @@ class RagCache:
                     pass
                 self._redis = redis.from_url(redis_url, **connect_kwargs)
                 self._redis.ping()
-                logger.info("Connected to Redis at %s", redis_url)
+                logger.info("Connected to Redis at %s", urlsplit(redis_url).hostname or "redis")
             except Exception as e:
-                logger.warning("Failed to connect to Redis (%s) — using in-memory cache", e)
+                logger.warning("Failed to connect to Redis (%s) — using in-memory cache", type(e).__name__)
                 self._redis = None
 
     def _compute_query_hash(self, user_msg: str, slots: dict) -> str:

@@ -34,7 +34,7 @@ def _profile_digest(profile: DecisionCardProfile, model_id: str, contract_sha256
         raise ValueError("Invalid fixed model identifier")
     if not isinstance(contract_sha256, str) or not _HEX_SHA.fullmatch(contract_sha256):
         raise ValueError("Missing frozen model and tool contract SHA")
-    from scripts.seed_demo_data import DATASET_VERSION, DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR
+    from server.agent.synthetic_fixtures import DATASET_VERSION, DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR
 
     if (
         profile.school_a not in {row[0] for row in DEMO_SCHOOLS}
