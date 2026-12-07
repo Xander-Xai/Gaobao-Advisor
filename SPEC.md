@@ -22,14 +22,18 @@ operator and independently reviewed before use.
 3. Administrator operations for data-quality review and asynchronous jobs.
 4. A narrowly routed, structured complex-research request that is available by
    default in a runtime with the required configuration. Chat classifies each
-   request into one of seven paths and links to a form only for the dynamic
-   research path; the user supplies scope, an authenticated session owns the
-   run, and a deterministic server-side policy auto-authorizes only low-risk
-   scopes while all other scopes require independent operator approval of the
-   immutable request. An in-process supervisor or operator worker invokes Deep
-   Agents on approved runs only. The report is private, records its authorized
-   dataset reference, and contains validated aggregates, not generated
-   admission probabilities.
+   request into one of seven paths, but only `DYNAMIC_RESEARCH` changes
+   scheduling: it bypasses the consultation graph and links to a form. The other
+   six labels (`SQL_FACT`, `POLICY_RAG`, `PERSONALIZED_GRAPH`,
+   `DETERMINISTIC_STAT`, `CLARIFY`, `REFUSE`) are observability/reason labels
+   emitted by the same preparation graph, with refusal and clarification still
+   governed by its deterministic gates. The user supplies scope, an
+   authenticated session owns the run, and a deterministic server-side policy
+   auto-authorizes only low-risk scopes while all other scopes require
+   independent operator approval of the immutable request. An in-process
+   supervisor or operator worker invokes Deep Agents on approved runs only. The
+   report is private, records its authorized dataset reference, and contains
+   validated aggregates, not generated admission probabilities.
 
 The research request route is on by default in a standard configured runtime;
 a missing data reference, journal, model, pinned sandbox image, approval policy
@@ -44,8 +48,12 @@ execution.
 ## Runtime architecture
 
 - Vue 3 SPA for chat, data browsing and administration.
-- Nginx as the HTTP entry point; Java Spring Gateway routes API traffic and
-  Java Catalog provides bounded read-only catalog endpoints.
+- Nginx as the HTTP entry point; Java Spring Gateway routes API traffic. Java
+  Catalog serves bounded read-only `/api/v1/catalog/**` endpoints over a
+  SELECT-only reader pool, and a separate admin admissions-import write path
+  (`/api/v1/admin/admissions/import-batches/**`) uses a dedicated least-privilege
+  writer pool for validation, review and transactional publish into
+  `admission_scores`.
 - FastAPI owns session authentication, chat/SSE, data and operator APIs.
 - LangGraph is the deterministic consultation workflow. Optional LLM calls can
   draft ordinary consultation text when configured; evidence gates and
@@ -72,6 +80,10 @@ and [`docs/admissions-research-taskrun.md`](docs/admissions-research-taskrun.md)
 - The checked-in sample dataset and corpus are synthetic. Missing or invalid
   required evidence must produce a bounded failure, review state or refusal,
   not fabricated results.
+- Admissions import is write-side governance, not a second read model. Staged
+  rows are invisible to the read catalog until a batch passes validation,
+  review and an all-or-nothing publish; a published batch is the only import
+  state that changes `admission_scores`.
 - Session credentials are capability tokens scoped to an anonymous session;
   they do not establish an account or real-world identity.
 - Cross-task preferences are explicit opt-in, separately revocable and

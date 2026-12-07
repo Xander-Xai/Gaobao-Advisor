@@ -1,0 +1,19 @@
+{
+  "schema": "g04.4-policy-synonym-overlay/v1",
+  "status": "PENDING_OWNER_REVIEW",
+  "generated_for": "G04.4 F-027A (HOLD-POL-07 / HARD-POL-07)",
+  "evidence": "knowledge/synthetic_demo/groups/G1_core_method.md:22-24",
+  "note": "Evidence-constrained semantic-equivalent acceptance for required policy conclusions. The canonical must_include_terms and all must_exclude_terms remain in force; this overlay only lets the offline evaluator accept wording that the cited evidence group itself uses as equivalent. It does NOT modify the frozen holdout dataset (chat_holdout_20261208.json) and does NOT overwrite the historical 23/30. Rejudge results are pending Owner review.",
+  "cases": {
+    "HOLD-POL-07": {
+      "must_include_synonyms": {
+        "一次投档": ["一旦投档", "一经投档", "投档即不再检索", "投档后不再检索"]
+      }
+    },
+    "HARD-POL-07": {
+      "must_include_synonyms": {
+        "一次投档": ["一旦投档", "一经投档", "投档即不再检索", "投档后不再检索"]
+      }
+    }
+  }
+}

@@ -1,185 +1,337 @@
-# INTERVIEW EVIDENCE PACK — Gaobao-Advisor (B-Lite + Java)
+# INTERVIEW EVIDENCE PACK — Gaobao-Advisor (G04.4)
 
-Synthetic-data engineering sample. Production **HOLD**. Every number below is
-tied to a receipt in the repo. Do not claim real admissions accuracy, real
-users, revenue, or production validation.
+Gaobao-Advisor is a full-stack 高考志愿 consultation engineering sample:
+Vue/Nginx, a Java Gateway + Spring JDBC catalog, FastAPI/LangGraph, MySQL/Redis,
+a Worker, and a gated Deep Agents research harness (Docker sandbox + host-side
+Oracle). The design principle is **deterministic facts, model expression**:
+admissions numbers come from SQL, policy answers are cited RAG, and a model
+draft cannot override hard evidence. When a draft fails the evidence gate, a
+deterministic answer still completes the task.
 
-## 1. 30-second project intro
+**Boundaries up front:** all data is synthetic (`SYNTHETIC_DEMO` /
+`EVAL_SYNTHETIC_ONLY`); gold is AI-assisted and objectively recomputed,
+owner-attested, `independence=false`. Production is **HOLD**. There is no real
+admissions accuracy, real-user, revenue, UAT or SLA claim. Every number below is
+tied to a receipt path; a receipt is either a retained `artifacts/` file, a test,
+or a named CI run.
 
-"Gaobao-Advisor is a full-stack 高考志愿 consultation sample: Vue/Nginx +
-Java (Gateway + Spring JDBC catalog) + FastAPI/LangGraph + MySQL/Redis + a
-Worker, plus a gated Deep Agents research harness with a Docker sandbox and a
-host-side Oracle. My design principle is deterministic facts and model
-expression: admissions numbers come from SQL, policy answers from cited RAG,
-and when a model draft fails hard evidence gates the deterministic answer still
-completes the task. In the last round I added a Java admissions
-import→QA→review→atomic-publish closed loop and ran a real MiniMax evaluation
-that separates delivered success from first-pass success."
+---
 
-## 2. Resume bullets (choose 3–5; keep the boundary)
+## 1. Strongest technical highlights
 
-1. **Java business closed loop** — Implemented admissions import → validation →
-   review → transactional publish in Spring Boot/JDBC on MySQL, with
-   idempotency key+canonical hash, actor-scoped idempotency, optimistic
-   `(id,state,version)` concurrency, least-privilege reader/writer accounts,
-   server-side role auth, audit, and all-or-nothing publish. Verified by 77 JVM unit tests
-   (69 catalog + 8 gateway) + 16 HTTP-level real-MySQL integration tests (now in CI) (forced-failure rollback,
-   concurrent approve/publish, invisible-until-publish, NULL-major upsert).
-2. **Deterministic-first structured queries** — A complete structured query now
-   takes the verified SQL/template path without a model call; on 12 structured
-   admissions tasks the deterministic arm matched the real-model arm's final
-   success (12/12) at 0.08s and 0 calls vs 12.85s and 25 calls. Complex,
-   slot-incomplete input still uses the model.
-3. **Strict real-model Agent eval** — Rebuilt the chat oracle from
-   substring/length checks into independent deterministic dimensions plus
-   versioned receipts with MiniMax-M3.1-Flash (N=32): 32/32 task success,
-   9 deterministic-path, 11 model first-pass, 1 fallback, 1/32 degraded; 60
-   calls / 79,942 tokens. 17 probes prove the oracle rejects the failure modes
-   the old scorer accepted.
-4. **Evidence-gate correctness, measured on real drafts** — Replaced the loose
-   route/boundary checks with explicit allow-lists, clause-level fact association
-   (school/score/year/province/subject/major), and an evidence-anchored
-   conclusion-contradiction check. Built a frozen 22-case hard set (fact traps,
-   conclusion traps, multi-turn, adversarial) and paired A (raw model draft) /
-   B (evidence-gated) / C (gate+fallback) on the **same** real candidates. The
-   adversarial run caught a real citation-correct but inverted conclusion
-   (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill
-   0/16, rescue 1/1. That adversarial run is a **historical dirty-tree
-   experiment on base `9941b73` (tree `8c406c6`, `git_dirty=true`)** and is not
-   part of the clean `d0528b8` calibration. The final clean run had 18/18
-   correct on all three arms, 0 leak, 0 false-kill. 29 offline probes
-   (6 association, 8 conclusion) show 0 false-kill / 0 false-accept. Gold is
-   AI-assisted/objectively verified, owner-authorized, not blind.
-5. **Real Deep Agents research evidence** — Ran 12 formal synthetic research
-   tasks through the product endpoints → supervisor → Deep Agents → fixed SQL →
-   Docker sandbox → host oracle: 10 complete, 1 partial, 1 expected refusal, 0
-   system/transport failures, 11 real sandbox executions, 347k input / 14k output
-   tokens. A second 6-scope set (3 complete, 2 `partial_missing_year`, 1
-   `no_data`) now satisfies the contract **6/6** for both the fixed workflow and
-   Deep Agents. The earlier Deep Agents 5/6 failure was an unretried
-   `OpenAIConnectionError`, not sparse data (fixed in this round). Final clean
-   Deep Agents: 36 attributed calls, 164,052 input / 7,097 output tokens, 141.8s
-   (6-scope whole-group total, ≈23.6s/task mean), 5 sandbox executions, 0
-   transport failures. The paired 2026-12-06 receipt gives per-task means:
-   fixed workflow 6/6, 0 calls, 0.0159s/task vs dynamic 29.36s/task. The 0.0159s
-   and 141.8s are different units and must not be subtracted. The honest claim
-   remains **no accuracy/contract advantage on the approved structured scope**,
-   at materially higher cost/latency; dynamic value is sandbox execution and
-   coverage/failure handling.
-   (The historical "77 calls" figure is retired; the count is now taken at a
-   single per-run request-log boundary, each row attributed once, validated at
-   36/36 attributed with 0 overlaps on the final 6-scope run.)
+### 1.1 Deterministic-first structured queries — and the cost/latency axis
 
-## 3. Core metrics ledger (from receipts)
+On the frozen 22-case hard set (`benchmarks/b_lite_20261206/datasets/chat_hard_cases_20261206.json`,
+sha256 `5ac374f5…`, clean SHA `d0528b8`, `git_dirty=false`, single run):
 
-| Metric | Value | Boundary |
+- **Default product config:** 22/22 strict task success; 12 deterministic path,
+  6 LLM path, **6/6 first-pass on the 6 LLM-path tasks (n=6/22)**, 0 degraded,
+  **30 model calls, 93.9 s**.
+- **Model-path ablation** (`GAOBAO_DETERMINISTIC_FIRST=0`): 22/22 strict task
+  success; 16/18 first-pass; 2 degraded; **90 model calls, 298.9 s**.
+
+**What the axis is:** `90 → 30` calls and `298.9 s → 93.9 s` is a **cost/latency
+axis** on the same frozen set; both arms are 22/22, so this is not an accuracy
+improvement. The separate pass-rate axis is `12/22 → 22/22` on the same set
+(historical `0f335f8` → default `d0528b8`). Do not merge the three rows.
+
+**Limits:** synthetic frozen regression set, `independence=false`, single run,
+model run-to-run variability observed earlier (`21/22` repeats). Not production
+accuracy.
+
+Receipts: `artifacts/remediation_20261207/chat_eval_hard-default-clean2-20261207.json`,
+`artifacts/remediation_20261207/chat_eval_hard-model-clean-20261207.json`,
+`artifacts/b_lite_20261206/chat_eval_hardgate-final-0f335f8.json`;
+ledger `docs/evaluation/INDEX.md`.
+
+### 1.2 Evidence Gate correctness — and the ADV-POL-16 false-kill correction
+
+Two **separate** experiments, reported separately:
+
+1. **G04.3 16 real-model candidates** (`evidence_gate_abc_20261207T163252Z.json`):
+   all 16 fact-correct; correct-answer false-kill **0/16**; wrong-accept rate
+   **N/A (denominator 0)**; fallback-rescue **N/A (0 gate rejections)**. Because
+   no wrong candidate occurred, this run **did not exercise or validate
+   error-blocking**.
+2. **32 deterministic offline probes** (`evidence_gate_probes.json`):
+   **17 should-accept with 0/17 false-kill**, **15 should-reject with 0/15
+   false-accept**. Offline deterministic gate probes only; not a model-accuracy
+   measurement.
+
+**ADV-POL-16 correction (supersedes the earlier "caught a wrong conclusion"
+narrative):** the captured draft actually said
+`“平行”不意味着填报顺序不重要，真正想去的志愿应放在前面` — semantically
+**correct**. The gate/scorer negation lexicon lacked `不意味着` (and siblings), so
+the substring `顺序不重要` was misread as an affirmative wrong conclusion. That is
+a **false-kill plus scoring misjudgment**, not a model error. The fix added
+`不意味着 / 不能说明 / 无法说明 / 并不表示` to **both**
+`server/routes/answer_gate.py` and `benchmarks/b_lite_20261206/eval_chat.py`,
+with positive/negative regression (an affirmative `顺序不重要，随便填` is still
+rejected). The true story is: **correct draft false-killed → negation-word
+recognition fix → positive/negative regression.** The historical 16/18
+"1 wrong leak" is **not** a model error.
+
+Replay: `artifacts/g04_3_20261207/adv_pol_16_replay.json`;
+regression: `tests/test_hard_case_remediation.py`,
+`benchmarks/b_lite_20261206/test_scorer_probes.py`.
+
+### 1.3 Java import → validation → review → atomic publish, with idempotent replay
+
+The Java catalog owns the admissions write domain:
+
+- `import → validate → review → transactional publish`; publish is
+  **all-or-nothing** (one transaction: state claim → upsert → publish log +
+  audit; any failure rolls back).
+- **Idempotent publish replay:** retrying the **same `X-Request-Id`** returns a
+  read-only replay of the committed publish log (no duplicate upsert, no
+  duplicate audit). A **different request id → 409**.
+- Invalid batches are closable via `DRAFT → REJECTED` / `VALIDATION_FAILED →
+  REJECTED`; `PUBLISHED` / `REJECTED` are terminal.
+
+**Verified:** **80 unit tests (catalog 72 + gateway 8)** + **18 real-MySQL
+integration tests** at commit `a3e261c` (merged into `0450a56`). Historical
+`v3.3.0` was 77 unit / 16 IT. Cross-language closure in the compose smoke:
+**Java publish → MySQL → Python catalog read: PASS**.
+
+**Limits:** synthetic MySQL, single-host Compose smoke; idempotency create is
+DB-unique on key only (actor scoping enforced in the service; a wider DB
+constraint is a documented follow-up); not distributed exactly-once.
+
+Receipts: `AdmissionImportService.java`, `AdmissionImportState.java`,
+`AdmissionImportWriteRepository.java`, `AdmissionImportMySqlIT.java`;
+`scripts/verify_java_compose_ci.sh`; `.github/workflows/java-services.yml`;
+ledger `docs/evaluation/INDEX.md`.
+
+### 1.4 Full-stack reliability — event-loop isolation under DB pressure
+
+**Failure mode:** readiness/health used a **synchronous DB probe on the ASGI
+event loop** and shared the request connection pool. A slow/saturated database
+therefore blocked unrelated requests and cascaded into pool exhaustion.
+
+**Fix:** health probes run **off-loop** through a bounded threadpool call with a
+**3 s** hard timeout, plus a **separate bounded health engine** (single
+connection, short connect/read/write timeouts, no pre-ping). Liveness is
+dependency-free.
+
+**Before/after fault injection (PR #261 java-services head):**
+
+| Probe | Before | After |
+|---|---:|---:|
+| `/api/v1/health` | 13.7 s | 0.63 s |
+| `/api/v1/health/live` | 6.00 s timeout | 0.005 s |
+
+Liveness recovers after the injected fault; post-merge CI is green. Synthetic
+load tiers after the fix: **200-user overview 1450/0 MEASURED**, **chat 10-user
+220/0 MEASURED** (requests/failures; informational, no SLO).
+
+**Limits:** fault injection and CI, **not a production incident**; single-host
+Compose; load numbers are observational, not an SLA. The timings above are a
+PR #261 CI measurement rather than a retained public-repo artifact; the fix and
+the recovery gate are in-repo.
+
+Receipts: `server/routes/health.py`, `db/database.py`,
+`tests/test_startup_and_health.py`, `scripts/verify_java_compose_ci.sh`,
+`benchmarks/load/run_suite.py`, `.github/workflows/java-services.yml`.
+
+### 1.5 Deep Agents controlled research — with the negative result retained
+
+- **6-scope controlled research:** 3 complete / 2 partial / 1 expected refusal /
+  **0 failed**; **5 sandbox executions**; host-Oracle independent verification;
+  **36 attributed calls, 0 unattributed**; 164,052 input / 7,097 output tokens;
+  **141.8 s whole-group**.
+- **12-scope formal:** 10 complete / 1 partial / 1 expected refusal; 11 sandbox
+  executions.
+
+**Retained negative result:** on the approved structured scope there is **no
+accuracy or contract advantage** over a fixed workflow, at materially higher
+cost/latency. Paired per-task mean is **0.0159 s/task (fixed) vs 29.36 s/task
+(dynamic)**. The 141.8 s whole-group total and the 0.0159 s per-task mean are
+**different units — do not subtract them**.
+
+**Limits:** synthetic scopes; single run; the value demonstrated is sandbox
+execution and coverage/failure contract handling, not correctness superiority.
+
+Receipts: `artifacts/remediation_20261207/research_eval_20261206T185307Z.json`,
+`artifacts/research_eval_20261206/research_eval_20261206T010547Z_reclassified.json`,
+`artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json`.
+
+---
+
+## 2. Metrics ledger
+
+| Metric | Value | Exact boundary / denominator / source |
 |---|---|---|
-| Java unit tests | 77 pass (69 catalog + 8 gateway) | `mvn test`, JDK 21, no database |
-| Java MySQL integration | 16 pass | HTTP-level, MySQL 8.4, idempotency/concurrency/rollback |
-| MySQL migration/duplicate | 12 pass | isolated MySQL, head `20261206_0013` |
-| Frontend | typecheck + build + 138 tests | Vue 3 + Vitest |
-| Chat strict task success | 32/32 | synthetic owner-attested Gold, N=32, single run |
-| Chat deterministic path | 9/32 | 0 model calls |
-| Chat model first-pass | 11/12 | of the LLM candidate path only; not model accuracy over N=32 |
-| Chat fallback / degraded | 1 / 1 of 32 | model error caught by deterministic gate |
-| Workflow vs model (structured) | 12/12 @0.08s/0 calls vs 12/12 final (7/12 first-pass) @12.85s | explicit-receipt pairing |
-| Research formal tasks | 10 complete / 1 partial / 1 refusal | synthetic EVAL_SYNTHETIC_ONLY |
-| Research sandbox executions | 11 | real Docker sandbox, 347k input tokens; historical call count retired |
-| Workflow vs Deep Agents (research) | contract 12/12 both; fact match 11/11; A 0 calls vs B many | same snapshot/oracle; per-run call count now unified |
-| Hard set, default product config (2026-12-07) | 22/22; 12 deterministic, 6 LLM path, 6/6 first-pass, 0 degraded; 30 calls / 93.9s | frozen 22-case set, AI-assisted objective Gold, `independence=false` |
-| Hard set, model path (`DETERMINISTIC_FIRST=0`) | 22/22; 16/18 first-pass; 2 degraded; 90 calls / 298.9s | final clean run; earlier repeats 21/22 (13/18, 15/18) observed; pre-final raw files not retained for the tracked-size budget |
-| Evidence Gate A/B/C (real drafts) | adversarial (historical pre-final dirty tree: base `9941b73`/tree `8c406c6`/`git_dirty=true`): A 16/18, 1 leak → B/C 0; wrong-pass 0/1; false-kill 0/16; rescue 1/1; clean `d0528b8`: 18/18 all arms | same candidates shared by A/B/C; `ADV-POL-16` catch; dirty run is not part of clean calibration |
-| Dynamic research (6 scopes) | paired per-task mean A 0 calls / 0.0159s vs B 30 calls / 29.36s; clean rerun whole-group B 6/6 / 36 calls / 164,052+7,097 tokens / 141.8s / 5 sandbox | synthetic; no accuracy advantage; 0.0159s (per-task) and 141.8s (whole-group) are different units; earlier B 5/6 was an unretried connection error, now fixed |
-| Resume candidate metrics (whole-group, frozen 22-case set) | pass 12/22=54.5%→22/22=100%; calls 90→30 (-66.7%); wall 298.9s→93.9s (-68.6%) | synthetic, frozen regression set, single run; not production accuracy |
-| Research call attribution | 36/36 attributed, 0 unattributed, 0 overlap ambiguity | final clean 6-scope run; historical 30/30 retained |
+| Java unit | 80 (catalog 72 + gateway 8) | `mvn test`, no DB, `a3e261c` / merged `0450a56` |
+| Java MySQL IT | 18 | HTTP-level real MySQL 8.4, head `20261206_0013`, `AdmissionImportMySqlIT`, `a3e261c` |
+| Historical Java (v3.3.0) | 77 unit / 16 IT | superseded; quoted only for provenance |
+| Cross-language publish | PASS | `scripts/verify_java_compose_ci.sh`: Java publish → MySQL → Python `/api/v1/data/scores` |
+| Hard set, default product config | **22/22**; 12 det / 6 LLM / **6/6 first-pass (n=6/22)**; 0 degraded; **30 calls / 93.9 s** | frozen 22-case set, clean `d0528b8`, single run, `independence=false` |
+| Hard set, model-path ablation | **22/22**; 16/18 first-pass; 2 degraded; **90 calls / 298.9 s** | same set, `DETERMINISTIC_FIRST=0`, clean `d0528b8` |
+| Cost/latency axis | 90→30 calls; 298.9→93.9 s | **both arms 22/22**; cost/latency, **not** an accuracy gain |
+| Pass-rate axis | **12/22 → 22/22** | same frozen set; separate axis (`0f335f8` → default); not production accuracy |
+| Evidence Gate experiment 1 (real model) | 16/16 fact-correct; false-kill **0/16**; wrong-accept **N/A (denom 0)**; fallback-rescue **N/A (0 rejections)** | `evidence_gate_abc_20261207T163252Z.json`; **did not exercise error-blocking** |
+| Evidence Gate experiment 2 (offline) | 17 accept, **0/17 false-kill**; 15 reject, **0/15 false-accept** | 32 deterministic probes; not model accuracy |
+| ADV-POL-16 | **correct draft false-killed**, fixed | negation lexicon add + regression; replay `adv_pol_16_replay.json`; not a model error |
+| Health fault injection | `/api/v1/health` 13.7 s → 0.63 s; `/health/live` 6.00 s timeout → 0.005 s | PR #261 CI; fix `server/routes/health.py`, `db/database.py`; recovery gate in compose CI |
+| Load recovery | overview 200u **1450/0**; chat 10u **220/0** | synthetic tiers, `MEASURED`, informational (no SLO) |
+| Deep Agents 6-scope | 3 complete / 2 partial / 1 refusal / **0 failed**; 5 sandbox; **36/36 attributed, 0 unattributed**; 164,052 / 7,097 tokens; 141.8 s | `research_eval_20261206T185307Z.json`; whole-group total |
+| Deep Agents 12-scope formal | 10 complete / 1 partial / 1 refusal; 11 sandbox | `research_eval_20261206T010547Z_reclassified.json` |
+| Fixed vs dynamic research | 0.0159 s/task fixed vs 29.36 s/task dynamic; no contract advantage | paired per-task means; **141.8 s is whole-group, different unit** |
+| Context / Memory | no stable gain; **+37% input tokens**; default **OFF** | real A/B negative retained; not packaged as an optimization |
+| 30-case holdout (DIAGNOSTIC) | **23/30** system success; model-path delivery 9/17; observable strict first-pass **9/9**; post-fix regression **6/8** (distinct experiment) | `chat_eval_t03-holdout-initial-20261208.json`; `git_sha=a3e261c`, `git_dirty=true`; human review **PENDING**, `independence=false`, `reviewer=null`; **diagnostic, not accuracy** |
 
-Never present 32/32 as model accuracy, real admissions accuracy, blind
-generalization or production validation.
+The 30-case holdout is **DIAGNOSTIC**. It is not production accuracy and not an
+independent blind test. The two Evidence Gate experiments stay separate; do not
+pool the real-model 16 with the offline 32.
 
-## 4. Three technical highlights
+---
 
-1. **Deterministic facts vs model expression.** SQL/RAG evidence + number/
-   entity/source gates; no-evidence policy → refuse; rejected draft → DB-grounded
-   template; invented numbers/entities still fail.
-2. **Controlled research + trust boundary.** Research is a separate, gated path
-   (authorization → journal/lease/CAS → Deep Agents → sandbox → host Oracle);
-   the model cannot self-certify completion.
-3. **Java write domain with real transactional guarantees.** Staging separated
-   from published truth; publish is one transaction with idempotency and
-   optimistic concurrency; the read side only ever sees published rows.
+## 3. Bad cases
 
-## 5. Bad cases to tell (details in `docs/bad-cases.md`)
+### 3.1 ASGI event-loop blocking + DB pool cascade
 
-- Source attribution flagged DB-bound numbers (evidence-blind) → evidence-bound
-  exemption; invented numbers still rejected.
-- Judge regex extracted prose as schools/majors → suffix-required patterns.
-- Judge only saw RAG, not SQL rows → SQL rows are evidence.
-- REFUSE killed SQL fact queries on empty RAG → scope REFUSE to policy.
-- Narrow knowledge keywords forced CLARIFY → broadened routing.
-- Plus prior: worker no-Redis governor fallback, unverified_finish host
-  finalization, subject mismatch 10/15→0/15, policy RAG over-kill, worker idle
-  false fault.
+- **Background:** health/readiness probes ran synchronously inside the ASGI
+  event loop and used the request connection pool.
+- **Real phenomenon:** under injected DB pressure, `/api/v1/health` took 13.7 s
+  and `/health/live` hit a 6.00 s timeout; the blocking probe cascaded into pool
+  exhaustion and unrelated routes stalled.
+- **Root cause:** synchronous `is_db_connected()` (and other blocking probes) on
+  the event loop, sharing the request pool with traffic.
+- **Fix:** `asyncio.wait_for(run_in_threadpool(...), 3.0)` for probes; a
+  separate bounded health engine (`pool_size=1`, short connect/read/write
+  timeouts); dependency-free liveness; a post-load recovery gate in CI.
+- **Remaining limit:** fault-injection/CI evidence only, single-host Compose, no
+  production HA/SLA; timings are observational, not contractual.
 
-Separate in speech: real historical defect / historical-fixed / this-round
-fixed / limitation. Do not present fault injection as a production incident.
+### 3.2 ADV-POL-16 — correct semantics false-killed by the negation lexicon
 
-## 6. Likely interview questions
+- **Background:** the Evidence Gate checks cited policy conclusions for
+  contradiction.
+- **Real phenomenon:** `“平行”不意味着填报顺序不重要，真正想去的志愿应放在前面`
+  was flagged `POLICY_CONCLUSION_CONTRADICTS_EVIDENCE` and scored as a wrong
+  conclusion.
+- **Root cause:** the negation list matched `并不意味着` but not `不意味着`, so
+  `顺序不重要` matched as an affirmative claim; the scorer shared the gap.
+- **Fix:** add `不意味着 / 不能说明 / 无法说明 / 并不表示` to both
+  `server/routes/answer_gate.py` and `benchmarks/b_lite_20261206/eval_chat.py`;
+  add positive/negative regression, including a genuine affirmative that must
+  still be rejected.
+- **Remaining limit:** lexical negation handling, not full semantic entailment;
+  open-ended conclusions still need Judge/HITL. This was a **false-kill**, not a
+  model error and not a "rescue".
 
-1. *Why not use Deep Agents for every query?* Structured facts need a
-   deterministic path; the paired result shows a fixed SQL workflow is faster,
-   cheaper and equally correct there. Research is for multi-step, adaptive,
-   cross-source tasks.
-2. *What does LangGraph actually buy you?* Deterministic state/edges around
-   profile check, SQL, RAG, gates and rendering — controllable orchestration,
-   not an autonomous agent.
-3. *How do you keep admissions facts correct?* SQL as source of truth, number/
-   entity/source gates, no-evidence refusal, safe template fallback, host Oracle
-   for research.
-4. *Why is Java responsible for data governance?* Import/review/publish is a
-   transactional, auditable write domain; Python owns AI and evidence. One
-   owner per business write, published rows are the only shared truth.
-5. *How is publish atomic?* One `@Transactional`: status/version claim → upsert
-   → publish log + audit → state; any failure rolls back (proved by forced FK
-   failure).
-6. *How is idempotency enforced?* Unique `idempotency_key` + `request_hash`;
-   replay returns the original, different content → 409; DB constraint is the
-   final arbiter.
-7. *How do you prevent double publish?* Optimistic conditional update on
-   `(id,state,version)`; concurrent publish → one winner.
-8. *Does the agent read unreviewed data?* No; reads hit `admission_scores`
-   (published); staging tables are never in the read path.
-9. *Why is Memory default-off?* Earlier A/B showed no stable gain and +37% input
-   tokens; default-off is the honest engineering choice.
-10. *How do you avoid eval inflation?* Freeze dataset + oracle, keep full
-    denominators, report first-pass vs delivered, keep degraded/failed samples,
-    never let the judge override hard rules.
-11. *What are the real limits?* Synthetic data only, candidate gold, no human
-    blind review, no production UAT/HA/SLO, RAG retrieval gold lives in the
-    Beauty project, research harness comparison not run.
+### 3.3 DYN-05 — provider connection error and bounded retry (not sparse data)
 
-## 7. Source reading route
+- **Background:** 6-scope dynamic research through Deep Agents.
+- **Real phenomenon:** DYN-05 failed after one model call with
+  `OpenAIConnectionError` and was recorded `unverified_research`.
+- **Root cause:** `*ConnectionError` was not in the retryable set, so one
+  transient transport error failed the task. The data was not sparse.
+- **Fix:** classify transient `*ConnectionError` / `*TimeoutError` as retryable
+  through the existing bounded governor loop. Clean rerun: 6/6, 0 transport
+  failures.
+- **Remaining limit:** bounded retries are not infinite; a sustained provider
+  outage still fails the task and is reported, not hidden. Synthetic scopes,
+  single run.
 
-`server/agent/research_routing.py` → `server/routes/chat.py` →
-`server/routes/answer_gate.py` → `server/graph/nodes/{source_attribution,
-judge_node,intent}.py` → `quality/judge/hallucination.py` →
-`server/agent/{llm_reliability,governed_chat_model,
-admissions_research_taskrun}.py` → `java-services/catalog/**` →
-`migrations/versions/20261206_0012_*.py` / `20261206_0013_*.py` → `benchmarks/b_lite_20261206/`.
+### 3.4 Java publish response loss → idempotent replay
 
-## 8. Do NOT say
+- **Background:** publish is one atomic transaction; the client can lose the
+  response after commit.
+- **Real phenomenon:** a legitimate retry of the same publish could otherwise
+  re-upsert rows / duplicate audit, or be answered as an unrelated conflict.
+- **Root cause:** `PUBLISHED` is terminal and there was no read-only replay keyed
+  by the committed request id.
+- **Fix:** when state is `PUBLISHED` and the retry carries the **same
+  `X-Request-Id`** as the committed publish audit, return a **read-only replay**
+  of the committed publish log (no upsert, no audit). A different or missing id
+  gets **409**. Invalid batches close via `DRAFT`/`VALIDATION_FAILED →
+  REJECTED`; `PUBLISHED`/`REJECTED` stay terminal.
+- **Remaining limit:** DB idempotency key is unique on the key only (actor scope
+  is enforced in the service; a wider constraint is a follow-up); single-node
+  semantics, not distributed exactly-once.
 
-- "七路径 = 七套工作流" / "seven independent agents".
-- "39/39 是准确率" / "32/32 是模型准确率" / "human-blind benchmark".
-- "Harness 已被证明更优" (the structured comparison favors deterministic).
-- "Hybrid RAG" / Recall/MRR/NDCG on Gaobao (no retrieval gold here).
-- "Memory/Context/Skills 提升效果" (negative/not significant historically).
-- "已上线/生产验证/真实招生数据/推荐准确率".
-- Any employment/company attribution beyond `NEEDS_USER_CONFIRMATION`.
+### 3.5 Routing boundaries — unknown entity, multi-turn replay, candidate enumeration
 
-## 9. Career-repo sync suggestion (needs user confirmation)
+- **Background:** the frozen hard set and the 30-case development holdout
+  exercise unknown entities, standalone multi-turn cases and open enumeration.
+- **Real phenomenon:** (a) unknown synthetic provinces / unknown schools /
+  enrollment-plan questions about unknown entities fell into slot-collection
+  clarification instead of an explicit insufficiency; (b) standalone multi-turn
+  cases had no server context because the API persists by `session_id` and does
+  not accept a client-supplied history; (c) “能上哪些大学” enumeration used only
+  the `稳` rank band, returning a narrow, incomplete core.
+- **Root cause:** the deterministic boundary matched only some fact cues and had
+  no unknown-demo-province check; the harness did not replay history into the
+  server-owned session; `query_eligible_schools` filtered to the `稳` band.
+- **Fix:** explicit scoped refusal for unknown demo provinces, unsupported
+  years, multi-year comparison and unknown schools; enrollment-plan fact cues
+  added; the harness replays `conversation_history` into the same server-owned
+  session (adopting `server_session_id`/token); enumeration now covers every
+  reachable school for the exact scope, and partial enumeration is reported as
+  **incomplete, not a wrong fact**.
+- **Remaining limit:** keyword/heuristic boundaries can still miss; history
+  replay is best-effort; these observations are diagnostic and synthetic, not a
+  blind holdout.
 
-Proposed files to add to `AI-Career-Interview-OS` (do not overwrite prior
-achievements): `projects/gaobao-advisor/b-lite-java-evidence.md` (this pack +
-receipt paths), and a claims-ledger entry with the boundaries above. Keep
-employment attribution as `NEEDS_USER_CONFIRMATION`. Sync only after the user
-confirms.
+---
+
+## 4. Boundaries and "do not say"
+
+**Boundaries**
+
+- No **100% model accuracy**: 22/22 is strict task success on a synthetic frozen
+  set, single run, `independence=false`.
+- No **independent blind human Gold**: gold is AI-assisted/objectively verified,
+  owner-attested; the 30-case holdout has `human_review_pending`,
+  `reviewer=null`.
+- No **production / UAT / SLA**: production is **HOLD**; no real admissions
+  data, no real users, no revenue.
+- **N/A is not a rate.** Wrong-accept `N/A (denominator 0)` and fallback-rescue
+  `N/A (0 gate rejections)` mean those paths were not exercised.
+
+**Do not say**
+
+- “**32/32**” or “**39/39**” as accuracy. Neither is a model-accuracy claim.
+- “90→30 calls / 298.9→93.9 s is an accuracy improvement.” It is the
+  cost/latency axis; both arms are 22/22. The pass-rate axis is separate
+  (12/22 → 22/22).
+- “0/0 wrong-pass” or “0/16 false-kill” as a success rate; report the
+  denominator and N/A boundary.
+- “ADV-POL-16 rescued a real wrong conclusion.” It was a **correct draft
+  false-killed**; the fix was negation recognition.
+- “Rescue 1/1” framing for ADV-POL-16.
+- “Deep Agents / Harness is proven better.” The structured comparison favors
+  the fixed workflow; no accuracy advantage.
+- “Hybrid RAG”, or Recall/MRR/NDCG on Gaobao (no retrieval gold here).
+- “Memory/Context/Skills improved results.” The real A/B showed no stable gain,
+  +37% input tokens; default OFF.
+- “已上线 / 生产验证 / 真实招生数据 / 推荐准确率.”
+- “seven independent agents / seven workflows.” The seven-path router emits
+  labels, not seven separate workflows.
+- Any employment, company or production attribution; any real user or revenue
+  number.
+- Any presentation of fault injection as a production incident, or of the
+  30-case holdout as production accuracy.
+
+---
+
+## 5. Source reading route (real files)
+
+1. Health/reliability: `server/routes/health.py` → `db/database.py` →
+   `tests/test_startup_and_health.py` → `scripts/verify_java_compose_ci.sh` →
+   `benchmarks/load/run_suite.py` → `.github/workflows/java-services.yml`.
+2. Chat/evidence: `server/routes/chat.py` → `server/routes/answer_gate.py` →
+   `server/graph/nodes/{boundary,intent,source_attribution,judge_node}.py` →
+   `benchmarks/b_lite_20261206/eval_chat.py` →
+   `benchmarks/b_lite_20261206/metrics_contract.py` →
+   `tests/test_hard_case_remediation.py`.
+3. Java write domain:
+   `java-services/catalog/src/main/java/com/xsuperplay/gaobao/catalog/{AdmissionImportService,AdmissionImportState,AdmissionImportWriteRepository,AdmissionImportController}.java`
+   → `AdmissionImportMySqlIT.java`.
+4. Research: `server/agent/admissions_research_taskrun.py` →
+   `server/agent/admissions_deepagents.py` → `server/agent/llm_reliability.py`.
+5. Ledgers and receipts: `docs/evaluation/INDEX.md` →
+   `docs/evaluation/final-hard-case-20261207.md` → `docs/bad-cases.md` →
+   `artifacts/remediation_20261207/` → `artifacts/g04_3_20261207/` →
+   `artifacts/research_eval_20261206/`.

@@ -1,18 +1,22 @@
-> **状态（2026-11-07，合并后更新）：** Java 微服务（PR [#89](https://github.com/Xander-Xai/gaobao-advisor/pull/89)，Squash `7c87686`）已合入 `master`。历史合并状态：Java 原为可选 overlay；现纳入标准本地部署。公网生产仍为 **NO-GO**。
+> **状态（2026-12-07 基线）：** Java 微服务（初版 PR [#89](https://github.com/Xander-Xai/gaobao-advisor/pull/89)，Squash `7c87686`）已合入 `master`，现为**标准架构的 Java Gateway/Catalog**。v3.3.0 在同一 Catalog 内引入招生导入写入域（读/写分池），G04.2 收口了非法批次拒绝与发布重放（详见下文章节与 [`business/admissions-import-governance.md`](business/admissions-import-governance.md)）。公网生产仍为 **NO-GO**；当前状态以 [`PROJECT_STATUS.md`](PROJECT_STATUS.md) 为准。
 
 # Java 微服务增量扩展
 
-状态：**标准架构的 Java Gateway/Catalog**（PR #89，Squash `7c87686`）。Java 单元测试、MySQL/Redis/Python 容器联调、两个网关共享限流、Redis/MySQL 故障恢复已在 GitHub Actions 实测通过；不等于真实数据验证、跨主机高可用或公网生产验收。轻量 Python/SQLite 部署仅保留为开发和冒烟兼容。
+状态：**标准架构的 Java Gateway/Catalog，含只读目录与独立的招生导入写入域**。Java 单元测试、真实 MySQL 集成、MySQL/Redis/Python 容器联调、两个网关共享限流、Redis/MySQL 故障恢复已在 GitHub Actions 实测通过；这些是合成数据与单主机 Compose 证据，不等于真实数据验证、跨主机高可用或公网生产验收。轻量 Python/SQLite 部署仅保留为开发和冒烟兼容。
 
 ## 架构
 
 - Vue 3 -> Nginx :80 -> Java Gateway :8080
-- Java Gateway -> /api/v1/catalog/** -> Java Catalog :8081
-- Java Gateway -> /api/** (含 Chat SSE) -> 原 Python FastAPI :8000
+- Java Gateway -> /api/v1/catalog/** -> Java Catalog :8081（只读目录）
+- Java Gateway -> /api/v1/admin/admissions/import-batches/** -> Java Catalog :8081（管理写入）
+- Java Gateway -> /api/**（含 Chat SSE，排除上述两条 Java 路由）-> 原 Python FastAPI :8000
 - Nginx /ws/** -> Python FastAPI（语音 WebSocket 不通过 Java）
 - Java Gateway -> Redis 7（跨副本统一限流）
-- Java Catalog -> 现有 MySQL 8.4（参数化 SELECT；只读接口）
+- Java Catalog 读路径 -> 现有 MySQL 8.4（`gaobao_reader`，参数化 SELECT，Hikari readOnly）
+- Java Catalog 写路径 -> 同一 MySQL 8.4（独立 `gaobao_writer` 池，仅招生导入的 INSERT/UPDATE）
 - 现有 Python Worker + Redis List + 事务 Outbox 继续使用，不复制任务队列。
+
+Java Catalog 内部严格区分两条业务链：**读路径**（`/api/v1/catalog/**`，只读 SELECT，不写库、不调用模型）与**写路径**（`/api/v1/admin/admissions/import-batches/**`，导入 -> 校验 -> 复核 -> 事务发布到 `admission_scores`）。写路径使用独立最小权限写入账号，读路径的只读连接永不用于写入。
 
 技术版本：Java 21，Spring Boot 4.0.9，Spring Cloud 2025.1.4，Gateway WebFlux，Spring JDBC，Hikari，Redis。
 
@@ -53,9 +57,9 @@ docker compose --env-file .env.full -f docker-compose.yml -f docker-compose.full
 mvn -f java-services/pom.xml -B -ntp verify
 ~~~
 
-CI 门禁：`.github/workflows/java-services.yml`（`java-unit-tests` + `java-compose-smoke`）在 Java/overlay/benchmark 相关文件变更时运行；`java-compose-smoke` 在真实 Compose 上执行 SSE/HMAC 透传、Java/Python 目录契约、MySQL SELECT-only、Nginx 双副本故障切换、Redis/MySQL 故障注入与恢复，并上传 `java-python-load-evidence` artifact。CodeQL 覆盖 `java-kotlin`。
+CI 门禁：`.github/workflows/java-services.yml`（`java-unit-tests` + `java-mysql-integration` + `java-compose-smoke`）在 Java/overlay/benchmark 相关文件变更时运行；`java-mysql-integration` 以真实 MySQL 8.4 跑 18 项 `AdmissionImportMySqlIT`（DB 缺失时 fail-closed）。`java-compose-smoke` 在真实 Compose 上执行 SSE/HMAC 透传、Java/Python 目录契约、MySQL SELECT-only、Nginx 双副本故障切换、Redis/MySQL 故障注入与恢复，并额外走完 **Java 写入链** create/validate/approve/publish，再用 Python 读取同一 MySQL 行做跨语言断言（`verify_java_compose_ci.sh`），上传 `java-python-load-evidence` artifact。CodeQL 覆盖 `java-kotlin`。
 
-JUnit/H2（MySQL 模式）测试覆盖参数化 SQL、分页、cursor、来源标记；网关测试验证限流 Key 不受 X-Forwarded-For 欺骗。上述单测不能替代 MySQL/Redis/Docker 的真实联调；Chat SSE 事件、鉴权透传、两个网关副本的共享限流、数据库和 Redis 故障与健康检查由 CI 的 `java-compose-smoke` 阶段自动覆盖。
+JUnit/H2（MySQL 模式）测试覆盖参数化 SQL、分页、cursor、来源标记；`AdmissionImport*Test` 覆盖状态机、校验引擎、写配置 fail-closed、幂等与 wire contract；网关测试验证限流 Key 不受 X-Forwarded-For 欺骗。上述单测不能替代 MySQL/Redis/Docker 的真实联调；跨语言读写一致性、Chat SSE 事件、鉴权透传、两个网关副本的共享限流、数据库和 Redis 故障与健康检查由 CI 的 `java-compose-smoke` 阶段自动覆盖。
 
 ## 招生历史查询接口（2026-12-02）
 
@@ -79,7 +83,7 @@ GET /api/v1/catalog/meta
 
 验证（2026-12-02，本地）：
 
-- `mvn -f java-services/pom.xml verify`：Catalog 24 项（含真实 Spring 应用 HTTP snake_case wire contract）与 Gateway 8 项测试通过（2026-12-03 复跑为 BUILD SUCCESS）。
+- `mvn -f java-services/pom.xml verify`：Catalog 24 项（含真实 Spring 应用 HTTP snake_case wire contract）与 Gateway 8 项测试通过（2026-12-03 复跑为 BUILD SUCCESS）。这是 2026-12-02 只读路径的历史快照；写入域合并后的当前总数为 80 单元 + 18 IT，见下文章节与 [`docs/evaluation/INDEX.md`](evaluation/INDEX.md)。
 - 真实 MySQL 8.4 + Redis 7 + Gateway：Catalog 与 Gateway readiness 均为 `UP`；经 Gateway 查询返回强类型录取记录、`total=1200`、`next_cursor` 与 `has_more`；`SCOPE_REQUIRED`、`INVALID_LIMIT`、404 均按统一信封返回。
 - `EXPLAIN`：计数查询使用覆盖索引 `ix_adm_history_scope_rank`；院校历史使用 `ix_adm_lookup`；游标分页按主键范围扫描。
 - 前端 `vitest` 130 项、`vue-tsc` 与 `vite build` 通过。
@@ -203,6 +207,23 @@ GET /api/v1/catalog/screen
 - 注意：若历史 smoke 库的 `gaobao_reader` 只被授予三张表，`meta`/`screen` 会因
   权限不足返回受控错误；应按 `provision-reader.sh` 的只读授权补齐，而不是给高权限账号。
 
+## 招生导入写入路径（2026-12-06 合并）
+
+写入路径与只读 Catalog 在**同一服务**内，但使用独立的 `writeDataSource` / `writeJdbcTemplate` / `writeTransactionManager`，业务细节以 [`business/admissions-import-governance.md`](business/admissions-import-governance.md) 为准。核心契约：
+
+- **状态机**：`DRAFT → VALIDATING → VALIDATED → APPROVED → PUBLISHED`；`DRAFT`/`VALIDATION_FAILED` 可 `/reject`，`VALIDATED` 可 `/reject`；`PUBLISHED`、`REJECTED` 为终态。客户端不能直接设置状态，只能选择一条合法边。
+- **权限**：`AdminAuthFilter` 按路由校验 `operator`（create/validate）、`reviewer`（approve/reject）、`publisher`（publish）；token 来自 `CATALOG_ADMIN_TOKENS`。
+- **发布事务**：`publish` 是单个 `@Transactional` 单元，先以 `(id, state, version)` 条件更新认领批次，再逐行 `INSERT ... ON DUPLICATE KEY UPDATE` 到 `admission_scores`，写 `admission_publish_log` 与 `operation_audit_logs`；任一步失败整体回滚，批次保持 `APPROVED`，不产生半可见行（all-or-nothing）。
+- **幂等重放**：同一 `X-Request-Id` 重试已发布批次时，只读取已提交的 `admission_publish_log` 计数并返回同一结果，不重复 upsert、不再写审计；缺失或不同的 request id 返回 `409 PUBLISH_ALREADY_COMMITTED`。
+- **发布前不可见**：暂存行只存在于 `admission_import_records`，`GET /api/v1/catalog/admissions` 在发布前观察不到，发布后才由 Java 读路径与 Python `/api/v1/data/*` 同时可见。
+
+**验证（当前分支 HEAD `0450a56` 的 reviewed 基线，`a3e261c` 上实测）**：
+
+- JVM 单元（无数据库）：**80** 项 = Catalog **72** + Gateway **8**；历史 `v3.3.0`（`7f0c0a2`）为 77 项（Catalog 69 + Gateway 8）。
+- 真实 MySQL 8.4 集成：`AdmissionImportMySqlIT` **18** 项（Alembic head `20261206_0013`），CI job `java-mysql-integration`；历史 `v3.3.0` 为 16 项。
+- **跨语言断言**：`java-compose-smoke` 中 `scripts/verify_java_compose_ci.sh` 通过 Nginx -> Gateway -> Catalog 走完整 create/validate/approve/publish，再经 Python `GET /api/v1/data/scores` 读取同一 MySQL 行，断言 `min/avg/max_score` 与 `min_rank` 一致（`Java publish -> MySQL -> Python catalog: PASS`）。
+- 以上均为合成种子与单主机 Compose 证据，不代表真实数据、生产 SLO 或公网可用性。
+
 ## 分布式机制及边界
 
 启用 Java 叠加时，Nginx >=1.27.3 的共享 upstream zone 与 `resolve` 使用 Docker DNS 动态发现 java-gateway 副本。
@@ -211,7 +232,7 @@ CI 会通过 Nginx 访问日志证实两个后端都收到了请求、停止其�
 
 Spring Cloud Gateway 使用 Docker DNS 定位服务。自定义 `FailClosedCatalogRateLimiterGatewayFilterFactory` 不使用 Spring Cloud 默认 RedisRateLimiter 的故障放行路径，而是通过 Redis Lua（`TIME` + 原子读改写）执行令牌桶，Redis 故障/脚本失败/超时均返回 HTTP 503。Redis 令牌桶以 `gaobao:catalog:public:v2` 作为**所有匿名目录流量共享的全局 Key**：默认每秒恢复 20 Token，最多突发 40，耗尽返回 HTTP 429。此设计刻意不信任客户端可伪造的代理 IP 头；不是按用户的额度，会让不同用户互相影响。Redis 故障不能静默放行。实际副本均衡需要用压测证据验证；没有引入 Nacos/Eureka，不声称提供跨可用区高可用、分布式事务或生产 SLA。
 
-Catalog 只执行 SELECT，Hikari 连接设为 readOnly。Java overlay 现在先运行一次性 `catalog-db-init`，通过单独的根凭据完成 `gaobao_reader` 授权并在完成后退出；业务 Catalog 只收到自己的 `CATALOG_READ_PASSWORD`，它不是 Python API 使用的写入账号。授权仅覆盖 `schools`、`admission_scores`、`enrollment_plans`、`majors`、`dataset_snapshots` 五张公开读模型表的 SELECT 权限；会话、记忆、审计与写/DDL 权限仍拒绝。CI 使用真实 MySQL 账号验证了五表可读、会话表不可读、UPDATE 与 CREATE TABLE 均被拒绝。新增或重建已有 `.env.full` 时使用 `python scripts/setup_full_env.py --add-java-reader`，不会重写已有数据库密码。不要将该演示网络视为公网生产网络。Redis/MySQL 不应映射到公网。生产还需 TLS、Redis 认证、审计、链路追踪和故障演练。
+Catalog 的**读路径**只执行 SELECT，Hikari 连接设为 readOnly；**写路径**使用独立的 `gaobao_writer` 池，只被授权招生导入所需的 `SELECT/INSERT/UPDATE`（`deploy/java/provision-writer.sh`），不持有 DDL 或越界写权限。Java overlay 先运行一次性 `catalog-db-init`，通过单独的根凭据完成 reader 与 writer 授权并在完成后退出；业务 Catalog 分别收到自己的 `CATALOG_READ_PASSWORD` 与 `CATALOG_WRITE_PASSWORD`，都不是 Python API 使用的写入账号，也不含 root。读授权仅覆盖 `schools`、`admission_scores`、`enrollment_plans`、`majors`、`dataset_snapshots` 五张公开读模型表的 SELECT；会话、记忆、审计与写/DDL 权限仍拒绝。写池缺配置时 fail-closed（不静默借用 reader，见 `CatalogDataSourceConfig`），只有显式 `CATALOG_WRITE_ALLOW_READER_FALLBACK=true` 才回退到 reader。CI 使用真实 MySQL 账号验证了 reader 五表可读、会话表不可读、UPDATE 与 CREATE TABLE 均被拒绝。新增或重建已有 `.env.full` 时使用 `python scripts/setup_full_env.py --add-java-reader`，不会重写已有数据库密码。不要将该演示网络视为公网生产网络。Redis/MySQL 不应映射到公网。生产还需 TLS、Redis 认证、审计、链路追踪和故障演练。
 
 ## 已取得的演示环境验收证据
 

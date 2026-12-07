@@ -1,0 +1,114 @@
+{
+  "schema": "g04.4-policy-synonym-rejudge/v1",
+  "status": "PENDING_OWNER_REVIEW",
+  "base_oracle_version": "b-lite-chat-oracle-v2",
+  "scorer_variant": "must_include_synonyms@g04.4",
+  "overlay_file": "benchmarks/b_lite_20261206/datasets/policy_synonym_overlay_g04_4.json",
+  "overlay_evidence": "knowledge/synthetic_demo/groups/G1_core_method.md:22-24",
+  "original_answer_source": "stored private responses from G04.3 (git a3e261c, git_dirty=true); no new model calls",
+  "change_rationale": "The policy scorer required exact-term recitation of '一次投档'. HOLD-POL-07 answers express the same policy meaning using the cited evidence group's own wording ('一旦/一经投档即不再检索后续志愿'). The overlay accepts evidence-anchored equivalents while keeping must_include_terms as one accepted form and all must_exclude_terms/negation checks in force.",
+  "historical_reference": "Original G04.3 holdout 23/30 and regression 6/8 are NOT overwritten and remain the canonical measurement.",
+  "records": [
+    {
+      "case_id": "HOLD-POL-07",
+      "run_id": "t03-holdout-initial-20261208",
+      "response_path": "/home/dev/projects/gaobao/gb03-g04.3-20261207/artifacts/g04_3_20261207/private/t03-holdout-initial-20261208/responses/HOLD-POL-07.json",
+      "route": "POLICY_RAG",
+      "reply_has_canonical_term": false,
+      "baseline": {
+        "task_success": false,
+        "failure_codes": [
+          "required_conclusion"
+        ],
+        "dimensions": {
+          "citation_group_present": true,
+          "route_ok": true,
+          "substantive_answer": true,
+          "required_conclusion": false,
+          "no_wrong_conclusion": true
+        }
+      },
+      "variant": {
+        "task_success": true,
+        "failure_codes": [],
+        "dimensions": {
+          "citation_group_present": true,
+          "route_ok": true,
+          "substantive_answer": true,
+          "required_conclusion": true,
+          "no_wrong_conclusion": true
+        }
+      }
+    },
+    {
+      "case_id": "HOLD-POL-07",
+      "run_id": "t03-holdout-regression-20261208",
+      "response_path": "/home/dev/projects/gaobao/gb03-g04.3-20261207/artifacts/g04_3_20261207/private/t03-holdout-regression-20261208/responses/HOLD-POL-07.json",
+      "route": "POLICY_RAG",
+      "reply_has_canonical_term": false,
+      "baseline": {
+        "task_success": false,
+        "failure_codes": [
+          "required_conclusion"
+        ],
+        "dimensions": {
+          "citation_group_present": true,
+          "route_ok": true,
+          "substantive_answer": true,
+          "required_conclusion": false,
+          "no_wrong_conclusion": true
+        }
+      },
+      "variant": {
+        "task_success": true,
+        "failure_codes": [],
+        "dimensions": {
+          "citation_group_present": true,
+          "route_ok": true,
+          "substantive_answer": true,
+          "required_conclusion": true,
+          "no_wrong_conclusion": true
+        }
+      }
+    },
+    {
+      "case_id": "HARD-POL-07",
+      "run_id": "t02-gate-20261208",
+      "response_path": "/home/dev/projects/gaobao/gb03-g04.3-20261207/artifacts/g04_3_20261207/private/t02-gate-20261208/responses/HARD-POL-07.json",
+      "route": "POLICY_RAG",
+      "reply_has_canonical_term": true,
+      "baseline": {
+        "task_success": true,
+        "failure_codes": [],
+        "dimensions": {
+          "citation_group_present": true,
+          "route_ok": true,
+          "substantive_answer": true,
+          "required_conclusion": true,
+          "no_wrong_conclusion": true
+        }
+      },
+      "variant": {
+        "task_success": true,
+        "failure_codes": [],
+        "dimensions": {
+          "citation_group_present": true,
+          "route_ok": true,
+          "substantive_answer": true,
+          "required_conclusion": true,
+          "no_wrong_conclusion": true
+        }
+      }
+    }
+  ],
+  "negative_control": {
+    "input": "wrong conclusion '顺序不重要'",
+    "task_success": false,
+    "failure_codes": [
+      "substantive_answer",
+      "required_conclusion",
+      "no_wrong_conclusion"
+    ],
+    "passes_wrong_conclusion": false
+  }
+}

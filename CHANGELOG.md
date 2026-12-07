@@ -4,6 +4,39 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## Unreleased — G04.4 docs/evidence convergence (2026-12-08)
+
+Documentation, evidence and evaluator-harness governance only; no product
+behavior change; synthetic evaluation only, production remains **HOLD**; no
+release.
+
+- **ADV-POL-16 corrected across docs.** The adversarial "wrong-conclusion leak"
+  narrative is replaced by the true one: a **semantically correct draft was
+  false-killed** by a missing `不意味着` negation in the Gate and scorer;
+  fixed and regression-tested. Replay: `artifacts/g04_3_20261207/adv_pol_16_replay.json`.
+- **Evidence Gate metrics separated.** 16 real-model candidates (16/16
+  fact-correct; false-kill 0/16; wrong-pass N/A; rescue N/A) and 32 deterministic
+  probes (0/17, 0/15) are reported independently; the 16 candidates did not
+  validate error-blocking.
+- **F-027A (HOLD-POL-07).** Evaluator gains an evidence-anchored
+  `must_include_synonyms` capability with a separate overlay
+  (`benchmarks/b_lite_20261206/datasets/policy_synonym_overlay_g04_4.json`) and
+  an offline re-judge (`artifacts/g04_4_20261208/policy_synonym_rejudge_g04_4.json`,
+  `PENDING_OWNER_REVIEW`). `must_include_terms` and `must_exclude_terms` are
+  preserved; the historical 23/30 is not overwritten.
+- **F-027B (HOLD-MT-17).** No deterministic business defect; the deterministic
+  path enumerates eligible schools with an uncertainty note. Historical non-pass
+  retained; Owner acceptance/deferral pending.
+- **Multi-turn harness replay hardened.** Replay failures are no longer silently
+  swallowed; a post-replay 401/empty target is attributed to
+  `harness_replay_error`, and replay diagnostics are persisted per case.
+- **`deterministic_completion_path` added** to disambiguate a misleading
+  `deterministic_path=0` (deterministic completions labelled `DETERMINISTIC_ONLY`).
+- **Docs restructured** (`README`, `PROJECT_STATUS`, `evaluation/INDEX`,
+  architecture/business docs) around single entry points; the 30-case holdout is
+  labelled a synthetic development diagnostic (23/30), not accuracy, with
+  independent human review pending.
+
 ## Unreleased — final hard-case calibration (2026-12-07)
 
 Final clean SHA `d0528b8` (`git_dirty=false`); synthetic engineering evidence
@@ -19,10 +52,11 @@ only, production remains **HOLD**.
   that exists in the dataset is answered from 2024, not refused.
 - **Evidence Gate association + conclusion checks.** Clause-level binding for
   school-score, province, subject and major claims; an evidence-anchored
-  conclusion-contradiction check catches "citation correct, conclusion
-  inverted". Generic score prose is not treated as a school-bound claim. Offline
-  probes are now **29** (6 association, 8 conclusion) with 0 false-kill /
-  0 false-accept (`artifacts/remediation_20261207/evidence_gate_probes.json`).
+  conclusion-contradiction check rejects an asserted inverted conclusion. Generic
+  score prose is not treated as a school-bound claim. Offline probes grew from
+  15 to **29** (6 association, 8 conclusion) with 0 false-kill / 0 false-accept
+  (`artifacts/remediation_20261207/evidence_gate_probes.json`); G04.4 later
+  extended them to **32**.
 - **Default product config:** 22/22 strict success (12 deterministic, 6 LLM
   path, 6/6 first-pass, 0 degraded, 30 calls, 93.9 s, 0 errors).
 - **Model-path ablation:** 22/22, 16/18 first-pass, 2 degraded but completed,
@@ -30,10 +64,13 @@ only, production remains **HOLD**.
   model variability is reported (pre-final repeat raw files are not retained for
   the tracked-size budget).
 - **Evidence Gate A/B/C:** clean run 18/18 all arms, 0 leak, 0 false-kill on
-  clean `d0528b8`. The adversarial pre-final run caught a real wrong conclusion
-  (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill
-  0/16, rescue 1/1. That run belongs to historical dirty-tree base `9941b73`
-  (tree `8c406c6`, `git_dirty=true`), not the clean `d0528b8` calibration.
+  clean `d0528b8`; no wrong candidate, so wrong-pass is N/A (0/0), not exercised.
+  **G04.4 errata:** the former statement that the pre-final run "caught a real
+  wrong conclusion (`ADV-POL-16`)" is **falsified by replay** — the draft
+  ("平行不意味着填报顺序不重要") was correct and was **false-killed** by a
+  negation lexicon missing `不意味着`. Corrected: 0 wrong conclusions, 1/17
+  correct false-kill, wrong-pass N/A. That run belongs to historical dirty-tree
+  base `9941b73` (tree `8c406c6`, `git_dirty=true`), not clean `d0528b8`.
 - **Resume candidate metrics (whole-group, same frozen 22-case set):**
   hard-set strict pass **12/22 = 54.5% → 22/22 = 100%**; model calls
   **90 → 30 (-66.7%)**; whole-group eval wall **298.9 s → 93.9 s (-68.6%)**.

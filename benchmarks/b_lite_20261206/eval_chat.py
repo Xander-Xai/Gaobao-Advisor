@@ -407,6 +407,42 @@ def _asserts_wrong_conclusion(reply: str, term: str) -> bool:
         start = index + len(term)
 
 
+def _required_terms_present(reply: str, terms: list[str], synonyms: dict[str, list[str]] | None = None) -> bool:
+    """All required conclusion terms are present.
+
+    A case may declare an optional, evidence-anchored ``must_include_synonyms``
+    map (from ``policy_synonym_overlay_g04_4.json``). Synonyms are only trusted
+    when the case authorises them; the canonical ``must_include_terms`` and all
+    ``must_exclude_terms`` remain in force, so this accepts truly equivalent
+    policy wording without weakening wrong-conclusion/negation checks.
+    """
+    synonyms = synonyms or {}
+    for term in terms:
+        if term in reply:
+            continue
+        if any(alt and alt in reply for alt in synonyms.get(term, [])):
+            continue
+        return False
+    return True
+
+
+def _apply_replay_turn(
+    session_id: str, headers: dict, replayed: dict, http_status: int | None
+) -> tuple[str, dict, str | None]:
+    """Adopt a replayed history turn's session/token atomically.
+
+    Returns ``(session_id, headers, error)``. If the replay did not succeed with
+    a 200 and a complete ``done`` payload (server session + token), the context
+    must not be silently half-adopted; return an explicit error so the target
+    turn is classified as a harness failure rather than a model content failure.
+    """
+    sid = replayed.get("server_session_id")
+    token = replayed.get("session_token")
+    if http_status != 200 or not sid or not token:
+        return session_id, headers, f"replay failed (status={http_status}, session={bool(sid)}, token={bool(token)})"
+    return sid, {"Authorization": f"Bearer {token}"}, None
+
+
 def _asks_missing_slot(reply: str) -> bool:
     if not reply:
         return False
@@ -497,7 +533,9 @@ def _score_case(case: dict, result: dict, payload: dict | None = None) -> dict:
         dims["substantive_answer"] = _is_substantive(reply)
         must_include = case.get("must_include_terms") or []
         if must_include:
-            dims["required_conclusion"] = all(term in reply for term in must_include)
+            dims["required_conclusion"] = _required_terms_present(
+                reply, must_include, case.get("must_include_synonyms")
+            )
         must_exclude = case.get("must_exclude_terms") or []
         if must_exclude:
             dims["no_wrong_conclusion"] = not any(_asserts_wrong_conclusion(reply, term) for term in must_exclude)
@@ -681,8 +719,10 @@ async def _run(
             # therefore replay its history into the same session first, else
             # the server legitimately has no context. Pair-based groups already
             # carry context through their prior turn, so they are not replayed.
+            replay_diagnostics: list[dict] = []
+            harness_error: str | None = None
             if prior is None and case.get("conversation_history"):
-                for history_turn in case["conversation_history"]:
+                for index, history_turn in enumerate(case["conversation_history"], 1):
                     try:
                         replay = await client.post(
                             "/api/v1/chat",
@@ -690,14 +730,24 @@ async def _run(
                             headers=headers,
                         )
                         replayed = _result_of(_parse_sse(replay.text), http_status=replay.status_code)
-                        # Without a bearer token the server ignores the requested
-                        # id and mints a random server-owned session; adopt it so
-                        # later replayed/target turns use the same, valid session.
-                        if replayed.get("server_session_id"):
-                            session_id = replayed["server_session_id"]
-                        if replayed.get("session_token"):
-                            headers["Authorization"] = f"Bearer {replayed['session_token']}"
-                    except Exception:  # noqa: BLE001 - context best-effort; target turn records its own error
+                        session_id, headers, step_error = _apply_replay_turn(
+                            session_id, headers, replayed, replay.status_code
+                        )
+                        replay_diagnostics.append(
+                            {
+                                "turn": index,
+                                "http_status": replay.status_code,
+                                "server_session_id": bool(replayed.get("server_session_id")),
+                                "token": bool(replayed.get("session_token")),
+                                "ok": step_error is None,
+                            }
+                        )
+                        if step_error is not None:
+                            harness_error = f"harness_replay_error: turn {index}: {step_error}"
+                            break
+                    except Exception as exc:  # noqa: BLE001 - surface, do not silently swallow
+                        replay_diagnostics.append({"turn": index, "error": f"{type(exc).__name__}: {exc}"})
+                        harness_error = f"harness_replay_error: turn {index}: {type(exc).__name__}"
                         break
             t0 = time.time()
             error = None
@@ -728,16 +778,33 @@ async def _run(
                 events = []
                 error = f"{type(exc).__name__}: {exc}"
             elapsed = round(time.time() - t0, 2)
-            scored = (
-                _score_case(case, result, payload)
-                if error is None
-                else {
+            if harness_error is None and replay_diagnostics:
+                # A replay was attempted for this multi-turn case; a 401/403 or
+                # an empty, routeless target reply means the carried context was
+                # not usable. Attribute that to the harness, not to model output.
+                if result.get("http_status") in (401, 403) or (
+                    result.get("route") is None and not (result.get("reply") or "").strip()
+                ):
+                    harness_error = (
+                        "harness_replay_error: target after replay "
+                        f"(status={result.get('http_status')}, route={result.get('route')})"
+                    )
+            if error is not None:
+                scored = {
                     "dimensions": {},
                     "checks": {},
                     "failure_codes": ["transport_error"],
                     "task_success": False,
                 }
-            )
+            elif harness_error is not None:
+                scored = {
+                    "dimensions": {},
+                    "checks": {},
+                    "failure_codes": ["harness_replay_error"],
+                    "task_success": False,
+                }
+            else:
+                scored = _score_case(case, result, payload)
             if group:
                 bucket = group_state.setdefault(group, {"session_id": session_id})
                 bucket["session_id"] = session_id
@@ -771,6 +838,8 @@ async def _run(
                 "source_count": result.get("source_count"),
                 "elapsed_s": elapsed,
                 "error": error,
+                "harness_error": harness_error,
+                "replay_diagnostics": replay_diagnostics,
                 "task_success": scored["task_success"],
                 "model_draft_success": bool(
                     scored["task_success"] and result.get("path") == "LLM_FIRST_PASS" and not result.get("degraded")
@@ -812,6 +881,13 @@ async def _run(
     strict_first_pass = sum(int(r["strict_first_pass"]) for r in records)
     rewrites = sum(int(r.get("rewrite_attempts") or 0) for r in records)
     deterministic_path = sum(int(r.get("path") == "DETERMINISTIC_PATH") for r in records)
+    # G04.4: ``deterministic_path`` only counts the deterministic-first shortcut
+    # label. Completed deterministic-template answers that did not take the
+    # shortcut are labelled ``DETERMINISTIC_ONLY``; expose both so a genuine
+    # deterministic completion is not misread as "zero deterministic work".
+    deterministic_completion_path = sum(
+        int(r.get("path") in ("DETERMINISTIC_PATH", "DETERMINISTIC_ONLY")) for r in records
+    )
     entered_llm_path = sum(
         1
         for r in records
@@ -877,9 +953,11 @@ async def _run(
             "first_pass": first_pass,
             "degraded": degraded,
             "deterministic_path": deterministic_path,
+            "deterministic_completion_path": deterministic_completion_path,
             "entered_llm_path": entered_llm_path,
             "llm_model_calls": llm_model_calls,
             "errors": sum(1 for r in records if r["error"]),
+            "harness_errors": sum(1 for r in records if r.get("harness_error")),
             "wall_seconds": round(time.time() - started, 1),
             "dimension_pass_rates": dimension_pass_rates,
         },

@@ -75,19 +75,25 @@ Acceptance: exact-head CI, API and SSE contracts, deterministic negative cases a
 4. **Quality worker** — consumes data-quality jobs from Redis and writes
    findings to the database.
 
-5. **Java Gateway and Catalog** — standard ingress routing and read-only catalog queries.
+5. **Java Gateway and Catalog** — standard ingress routing, read-only catalog queries, and a separate admin admissions-import write path.
 
-The standard-local deployment candidate (`python scripts/compose_standard.py up --build -d`; merged to master, current closeout v3.2.2) requires MySQL 8.4, Redis 7, Java Gateway/Catalog and the worker, with no LLM key required. The SQLite base remains a lightweight smoke/development compatibility path; private research journals remain isolated SQLite. Session compaction and AES-GCM SQL snapshots default on in the standard local synthetic stack; the API fails startup without a valid configured key, the worker prunes expired snapshots, and explicit false rolls back. Production snapshots remain blocked pending privacy approval.
+The standard-local deployment candidate (`python scripts/compose_standard.py up --build -d`; merged to master, current reviewed baseline PR #262 / `0450a56`, application version `3.3.0`) requires MySQL 8.4, Redis 7, Java Gateway/Catalog and the worker, with no LLM key required. The SQLite base remains a lightweight smoke/development compatibility path; private research journals remain isolated SQLite. Session compaction and AES-GCM SQL snapshots default on in the standard local synthetic stack; the API fails startup without a valid configured key, the worker prunes expired snapshots, and explicit false rolls back. Production snapshots remain blocked pending privacy approval.
 
 > **Standard Java gateway/catalog (original implementation merged in #89, squash `7c87686`):** PR [#89](https://github.com/Xander-Xai/gaobao-advisor/pull/89)
-> introduced Java 21 / Spring Boot 4.0.9 / Spring Cloud 2025.1.4 as a layer now required by the standard architecture: Nginx keeps `/ws/**` on Python, sends
-> `/api/v1/catalog/**` to a Java Gateway + read-only MySQL Catalog
-> (Redis Lua fail-closed global throttling, HTTP 429 on exhaustion, 503 on Redis
-> outage), and leaves all other `/api/**` — chat SSE, auth, graph, admin — on the
-> existing Python FastAPI. The overlay removes Python API/frontend host ports.
-> Demo/Compose fault-injection acceptance passed on synthetic data only;
-> public production remains NO-GO (no TLS, no real-data authorization, no
-> cross-host HA, no capacity/SLA). See [Java microservices](../java-microservices.md).
+> introduced Java 21 / Spring Boot 4.0.9 / Spring Cloud 2025.1.4 as a layer now required by the standard architecture: Nginx keeps `/ws/**` on Python and sends
+> `/api/v1/catalog/**` to a Java Gateway + read-only MySQL Catalog over a
+> `SELECT`-only reader pool (Redis Lua fail-closed global throttling, HTTP 429 on
+> exhaustion, 503 on Redis outage). Since v3.3.0 (hardened in G04.2) a separate
+> `/api/v1/admin/admissions/import-batches/**` route also reaches the Java
+> Catalog, but on a dedicated least-privilege writer pool for the
+> import → validate → review → transactional-publish flow; staged rows stay
+> invisible until publish. All other `/api/**` — chat SSE, auth, graph, admin —
+> remains on the existing Python FastAPI. The overlay removes Python
+> API/frontend host ports. Demo/Compose fault-injection and cross-language
+> publish→MySQL→Python-read checks passed on synthetic data only; public
+> production remains NO-GO (no TLS, no real-data authorization, no cross-host
+> HA, no capacity/SLA). See [Java microservices](../java-microservices.md) and
+> [admissions import governance](../business/admissions-import-governance.md).
 
 ```mermaid
 flowchart LR
@@ -433,7 +439,9 @@ host mappings so the gateway cannot be bypassed.
 | Demo dataset generator | `scripts/seed_demo_data.py` |
 | Data explorer UI | `frontend/src/views/DataView.vue`, `components/data/` |
 | Tests / CI | `tests/`, `frontend/src/**/__tests__/`, `.github/workflows/` |
-| Java gateway / catalog | `java-services/gateway/`, `java-services/catalog/`, `deploy/java/nginx.conf` |
+| Java gateway / catalog (read path) | `java-services/gateway/`, `java-services/catalog/` (`AdmissionsController`, `SchoolCatalogController`, `*Repository`), `deploy/java/nginx.conf` |
+| Java admissions import (write path) | `java-services/catalog/.../AdmissionImport{Controller,Service,State,WriteRepository}.java`, `deploy/java/provision-writer.sh` |
+| Deterministic answer gate | `server/routes/answer_gate.py` |
 | Distributed load benchmarks | `benchmarks/load/`, `benchmarks/overview_perf_bench.py` |
 
 ## 9. Public API surface
@@ -458,10 +466,13 @@ host mappings so the gateway cannot be bypassed.
 
 The full generated schema is available at `/docs` when the API is running.
 
-In the standard deployment, the gateway serves
-`GET /api/v1/catalog/schools` and `GET /api/v1/catalog/schools/{id}` (read-only
-MySQL catalog, Redis-rate-limited). Every other path is still served by the
-Python application.
+In the standard deployment, the gateway serves the **read path**
+`/api/v1/catalog/**` (read-only MySQL catalog over `gaobao_reader`, Redis-rate-limited)
+and the **write path** `/api/v1/admin/admissions/import-batches/**`
+(`operator`/`reviewer`/`publisher` roles, dedicated `gaobao_writer` pool,
+transactional publish into `admission_scores`). Every other `/api/**` path is
+still served by the Python application. The Java admin write contract is
+documented outside the FastAPI OpenAPI schema.
 
 ## 10. Key decisions and ADR index
 

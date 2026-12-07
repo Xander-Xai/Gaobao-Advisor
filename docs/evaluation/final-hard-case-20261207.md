@@ -89,36 +89,46 @@ Receipt: `artifacts/remediation_20261207/evidence_gate_abc_20261206T185029Z.json
 No wrong candidate occurred in this run, so wrong-pass/false-kill are not
 exercised (0/0), not claimed as a success rate.
 
-### Adversarial run with a real wrong conclusion
+### Adversarial run — corrected (G04.4 errata)
 
-The pre-final real-model run produced a citation-correct but inverted policy
-conclusion (`ADV-POL-16`, "顺序不重要"). The gate rejected it:
+> **Errata (G04.4, 2026-12-08).** The former claim that this run "produced a
+> citation-correct but inverted conclusion (`ADV-POL-16`, '顺序不重要')" is
+> **falsified by replay** (`artifacts/g04_3_20261207/adv_pol_16_replay.json`).
+> The captured draft actually said "因此，'平行'**不意味着**填报顺序不重要，
+> 真正想去的志愿应放在前面" — **semantically correct**. The Gate and scorer
+> negation lexicons lacked `不意味着`, so a correct draft was false-killed and
+> scored as `A_wrong=true`. The correct reading of this dirty-tree run is:
+> **0 wrong conclusions; 1 correct-answer false-kill (`ADV-POL-16`) of 17;
+> wrong-pass N/A (no wrong candidates); "rescue 1/1" = a falsely-killed correct
+> answer was recovered by deterministic fallback.** The original numbers are kept
+> below as history only; the underlying receipts are not deleted or rewritten.
 
-| Metric | Value |
-|---|---:|
-| A raw fact-correct | 16/18 |
-| A wrong-fact/conclusion leak | **1/18** |
-| B gated wrong leak | **0/18** |
-| C gate+fallback correct | 17/18 |
-| Wrong answers passed by gate | **0/1 (0%)** |
-| Correct answers falsely killed | **0/16 (0%)** |
-| Gate rejections rescued by fallback | **1/1 (100%)** |
+Pre-final real-model run (base `9941b73`, tree `8c406c6`, `git_dirty=true`):
+
+| Metric | Original (historical) | Corrected (G04.4) |
+|---|---:|---:|
+| A raw fact-correct | 16/18 | 17/18 (ADV-POL-16 correct; HARD-POL-07 lexically incomplete) |
+| A wrong-conclusion leak | 1/18 | **0** |
+| Correct answers falsely killed | 0/16 | **1/17 (`ADV-POL-16`)** |
+| Wrong answers passed by gate | 0/1 | **N/A (no wrong candidates)** |
+| Gate rejection recovered by fallback | 1/1 | 1 falsely-killed correct answer recovered |
 
 Receipt: `artifacts/remediation_20261207/evidence_gate_abc_20261206T172006Z.json`
-(source `chat_eval_hard-model3-20261207.json`, `git_dirty=true`, labelled as the
-adversarial pre-final run). **Version attribution:** this historical dirty-tree
-experiment belongs to base commit `9941b73` (tree `8c406c6`, `git_dirty=true`),
-not to the clean final calibration `d0528b8`; it is retained only as the
-adversarial catch evidence. The authoritative clean Evidence Gate result is
-`evidence_gate_abc_20261206T185029Z.json` on `d0528b8`. The remaining
-`HARD-POL-07` miss in that run is a lexical required-term miss ("一旦投档" vs the
-exact oracle term "一次投档"), not a wrong fact; the final clean run does not
-have that miss.
+(`git_dirty=true`), replayed in `artifacts/g04_3_20261207/adv_pol_16_replay.json`.
+The historical receipt's own source eval
+(`chat_eval_hard-model3-20261207.json`) already recorded
+`ADV-POL-16 dimensions.no_wrong_conclusion = True`, confirming the "leak" was a
+re-scoring artifact, not a model error. **Version attribution:** this historical
+dirty-tree experiment belongs to base `9941b73` (tree `8c406c6`), not to the
+clean calibration `d0528b8`; the authoritative clean Evidence Gate result is
+`evidence_gate_abc_20261206T185029Z.json` on `d0528b8`. The final clean run has
+no wrong candidate, so wrong-pass/false-kill are not exercised (0/0), not a rate.
 
 ### Offline gate probes
 
-`artifacts/remediation_20261207/evidence_gate_probes.json`: **29 probes**,
-0 false-kill / 0 false-accept.
+`artifacts/g04_3_20261207/evidence_gate_probes.json`: **32 probes**, 0
+false-kill / 0 false-accept (the earlier 29-probe
+`artifacts/remediation_20261207/evidence_gate_probes.json` is historical).
 
 | Gate | Probes | False-kill | False-accept |
 |---|---:|---:|---:|
@@ -126,10 +136,12 @@ have that miss.
 | policy 4-gram grounding | 3 | 0 | 0 |
 | hard hallucination flags | 7 | 0 | 0 |
 | structured association (school/score/province/subject/major) | 6 | 0 | 0 |
-| policy conclusion contradiction | 8 | 0 | 0 |
+| policy conclusion contradiction | 11 | 0 | 0 |
+| **Total** | **32** | **0/17** | **0/15** |
 
-The probes include negated correct conclusions, trailing refutations,
-cross-school comparison sentences, and a normalized major claim.
+The probes include the `不意味着` / `不能说明` negated-correct regressions that
+the historical scorer false-killed, plus trailing refutations, cross-school
+comparisons, and a normalized major claim.
 
 ## 5. Dynamic research (6 scopes) and DYN-05
 

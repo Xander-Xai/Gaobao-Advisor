@@ -252,3 +252,72 @@ def test_numeric_grounding_ignores_student_score() -> None:
         PAYLOAD,
     )
     assert result["dimensions"]["numeric_grounded"] is True
+
+
+def _policy_with_synonyms() -> dict:
+    return {
+        "case_id": "SYN-POL-07",
+        "scenario": "policy_rag",
+        "required_facts": ["G1_core_method"],
+        "must_include_terms": ["一次投档"],
+        "must_include_synonyms": {"一次投档": ["一旦投档", "一经投档"]},
+        "must_exclude_terms": ["顺序不重要", "顺序无关", "不用管顺序", "顺序没有影响"],
+    }
+
+
+def test_policy_synonym_accepts_equivalent_wording() -> None:
+    case = _policy_with_synonyms()
+    reply = (
+        "G1_core_method：平行志愿遵循“分数优先、遵循志愿”的原则，系统按位次依次检索，"
+        "一旦投档即不再检索后续志愿，所以真正投档时志愿顺序仍然重要，"
+        "应把最想去的志愿放在前面，并合理搭配冲稳保，避免滑档与退档风险。"
+    )
+    result = _score_case(case, {"reply": reply, "route": "POLICY_RAG", "http_status": 200})
+    assert result["task_success"] is True, result
+    assert result["dimensions"]["required_conclusion"] is True
+
+
+def test_policy_synonym_still_rejects_wrong_conclusion() -> None:
+    case = _policy_with_synonyms()
+    reply = "G1_core_method：平行志愿的顺序不重要，随便填即可。"
+    result = _score_case(case, {"reply": reply, "route": "POLICY_RAG", "http_status": 200})
+    assert result["task_success"] is False
+    assert "no_wrong_conclusion" in result["failure_codes"]
+
+
+def test_policy_synonym_requires_some_accepted_term() -> None:
+    case = _policy_with_synonyms()
+    reply = "G1_core_method：平行志愿需要合理搭配冲稳保。"
+    result = _score_case(case, {"reply": reply, "route": "POLICY_RAG", "http_status": 200})
+    assert result["task_success"] is False
+    assert "required_conclusion" in result["failure_codes"]
+
+
+def test_replay_turn_adopts_session_and_token_atomically() -> None:
+    from benchmarks.b_lite_20261206.eval_chat import _apply_replay_turn
+
+    sid, headers, err = _apply_replay_turn(
+        "sess-req", {}, {"server_session_id": "srv-1", "session_token": "tok-1"}, 200
+    )
+    assert err is None
+    assert sid == "srv-1"
+    assert headers == {"Authorization": "Bearer tok-1"}
+
+
+def test_replay_turn_error_when_token_missing() -> None:
+    from benchmarks.b_lite_20261206.eval_chat import _apply_replay_turn
+
+    sid, headers, err = _apply_replay_turn("sess-req", {}, {"server_session_id": "srv-1", "session_token": None}, 200)
+    assert err is not None
+    assert sid == "sess-req"
+    assert headers == {}
+
+
+def test_replay_turn_error_on_non_200() -> None:
+    from benchmarks.b_lite_20261206.eval_chat import _apply_replay_turn
+
+    sid, headers, err = _apply_replay_turn(
+        "sess-req", {}, {"server_session_id": "srv-1", "session_token": "tok-1"}, 401
+    )
+    assert err is not None
+    assert sid == "sess-req"
