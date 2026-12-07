@@ -1,6 +1,27 @@
 {
   "schema": "g04.4-policy-synonym-rejudge/v1",
-  "status": "PENDING_OWNER_REVIEW",
+  "status": "APPROVED",
+  "status_history": [
+    "PENDING_OWNER_REVIEW",
+    "APPROVED"
+  ],
+  "owner_review": {
+    "reviewer": "Xander",
+    "reviewer_role": "PROJECT_OWNER",
+    "review_type": "HUMAN_REVIEW",
+    "review_status": "APPROVED",
+    "human_review": true,
+    "review_method": "OWNER_ATTESTATION",
+    "review_date": "2026-12-08",
+    "recorded_by": "CODING_AGENT",
+    "independence": false,
+    "authorization_statement": "需要授权的内容我已经审核，我同意授权，同时签署我的名字Xander并标记human.review，不要再显示无人审核。",
+    "authorized_scope": [
+      "Approve the evidence-constrained synonym scoring scheme for HOLD-POL-07 / HARD-POL-07.",
+      "Accept the canonical term and the evidence's own full equivalent expressions; reject bare triggers without the conclusion."
+    ],
+    "supersedes_status": "PENDING_OWNER_REVIEW"
+  },
   "base_oracle_version": "b-lite-chat-oracle-v2",
   "scorer_variant": "must_include_synonyms@g04.4",
   "overlay_file": "benchmarks/b_lite_20261206/datasets/policy_synonym_overlay_g04_4.json",
@@ -12,7 +33,7 @@
     {
       "case_id": "HOLD-POL-07",
       "run_id": "t03-holdout-initial-20261208",
-      "response_path": "/home/dev/projects/gaobao/gb03-g04.3-20261207/artifacts/g04_3_20261207/private/t03-holdout-initial-20261208/responses/HOLD-POL-07.json",
+      "response_path": "/home/dev/gaobao-g04.4-evidence-preservation-20261208/g04_3_private_artifacts/t03-holdout-initial-20261208/responses/HOLD-POL-07.json",
       "route": "POLICY_RAG",
       "reply_has_canonical_term": false,
       "baseline": {
@@ -43,7 +64,7 @@
     {
       "case_id": "HOLD-POL-07",
       "run_id": "t03-holdout-regression-20261208",
-      "response_path": "/home/dev/projects/gaobao/gb03-g04.3-20261207/artifacts/g04_3_20261207/private/t03-holdout-regression-20261208/responses/HOLD-POL-07.json",
+      "response_path": "/home/dev/gaobao-g04.4-evidence-preservation-20261208/g04_3_private_artifacts/t03-holdout-regression-20261208/responses/HOLD-POL-07.json",
       "route": "POLICY_RAG",
       "reply_has_canonical_term": false,
       "baseline": {
@@ -74,7 +95,7 @@
     {
       "case_id": "HARD-POL-07",
       "run_id": "t02-gate-20261208",
-      "response_path": "/home/dev/projects/gaobao/gb03-g04.3-20261207/artifacts/g04_3_20261207/private/t02-gate-20261208/responses/HARD-POL-07.json",
+      "response_path": "/home/dev/gaobao-g04.4-evidence-preservation-20261208/g04_3_private_artifacts/t02-gate-20261208/responses/HARD-POL-07.json",
       "route": "POLICY_RAG",
       "reply_has_canonical_term": true,
       "baseline": {

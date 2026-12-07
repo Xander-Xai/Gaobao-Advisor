@@ -293,6 +293,61 @@ def test_policy_synonym_requires_some_accepted_term() -> None:
     assert "required_conclusion" in result["failure_codes"]
 
 
+def _policy_with_groups() -> dict:
+    return {
+        "case_id": "SYN-POL-07-GROUPS",
+        "scenario": "policy_rag",
+        "required_facts": ["G1_core_method"],
+        "must_include_terms": ["一次投档"],
+        "must_include_synonym_groups": {
+            "一次投档": [
+                ["一旦投档", "不再检索"],
+                ["一经投档", "不再检索"],
+                ["投档后", "不再继续检索"],
+            ]
+        },
+        "must_exclude_terms": ["顺序不重要", "顺序无关", "不用管顺序", "顺序没有影响"],
+    }
+
+
+def test_policy_groups_accept_canonical_term() -> None:
+    case = _policy_with_groups()
+    reply = "G1_core_method：平行志愿遵循分数优先、遵循志愿、一次投档，因此志愿顺序仍然重要。"
+    result = _score_case(case, {"reply": reply, "route": "POLICY_RAG", "http_status": 200})
+    assert result["dimensions"]["required_conclusion"] is True, result
+
+
+def test_policy_groups_accept_full_equivalent_phrases() -> None:
+    case = _policy_with_groups()
+    for phrase in (
+        "一旦投档即不再检索后续志愿",
+        "一经投档即不再检索后续志愿",
+        "一旦投档，就不再检索后续志愿",
+        "投档后不再继续检索后续志愿",
+    ):
+        reply = f"G1_core_method：平行志愿仍按顺序检索，{phrase}，所以顺序仍然重要。"
+        result = _score_case(case, {"reply": reply, "route": "POLICY_RAG", "http_status": 200})
+        assert result["dimensions"]["required_conclusion"] is True, (phrase, result)
+
+
+def test_policy_groups_reject_bare_trigger_without_conclusion() -> None:
+    # A trigger word alone does not express the one-shot policy conclusion.
+    case = _policy_with_groups()
+    for bare in ("一旦投档", "一经投档"):
+        reply = f"G1_core_method：平行志愿会{bare}，所以志愿顺序很重要。"
+        result = _score_case(case, {"reply": reply, "route": "POLICY_RAG", "http_status": 200})
+        assert result["dimensions"]["required_conclusion"] is False, (bare, result)
+        assert "required_conclusion" in result["failure_codes"], result
+
+
+def test_policy_groups_still_reject_wrong_conclusion() -> None:
+    case = _policy_with_groups()
+    reply = "G1_core_method：平行志愿的顺序不重要，随便填即可。"
+    result = _score_case(case, {"reply": reply, "route": "POLICY_RAG", "http_status": 200})
+    assert result["task_success"] is False
+    assert "no_wrong_conclusion" in result["failure_codes"]
+
+
 def test_replay_turn_adopts_session_and_token_atomically() -> None:
     from benchmarks.b_lite_20261206.eval_chat import _apply_replay_turn
 

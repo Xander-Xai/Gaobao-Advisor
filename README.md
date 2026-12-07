@@ -158,7 +158,7 @@ sequenceDiagram
 | Java 业务 | **80 JVM unit（catalog 72 + gateway 8）+ 18 真实 MySQL IT**（`a3e261c`）；导入→审核→原子发布、丢响应幂等重放、跨语言读取断言 | 历史 v3.3.0 为 77/16；合成数据，非生产 SLA |
 | 全栈可靠性（故障注入） | 暂停 MySQL：`/api/v1/health` **13.7s → 0.63s**、`/health/live` 6s 超时 → 0.005s，liveness 恢复；合并后 CI/Java/CodeQL 全绿 | 本地/CI 最小栈，非生产 HA/SLO |
 | Deep Agents 受控研究 | 6 个范围：**3 完整 / 2 部分 / 1 预期拒答 / 0 失败**，5 次 Sandbox，宿主独立校验；12 条正式：10/1/1 | **保留反面结论**：结构化范围内相对固定 Workflow **无准确率/契约优势**，成本/时延更高；非生产 |
-| 30 条合成开发 holdout（诊断） | 系统 **23/30**、模型路径交付 **9/17**、可观测严格首过 **9/9**、回归 **6/8**（另一次实验） | dirty 诊断（`a3e261c`），非干净 master、非准确率、非独立盲测；人工审核**待定** |
+| 30 条合成开发 holdout（诊断） | 系统 **23/30**、模型路径交付 **9/17**、可观测严格首过 **9/9**、回归 **6/8**（另一次实验） | dirty 诊断（`a3e261c`），非干净 master、非准确率、非独立盲测；已由 Owner Xander 签署 `human.review`（2026-12-08，owner-attested） |
 
 面试指标与 Bad Case 的完整口径见 `INTERVIEW-EVIDENCE-PACK.md`；本文不逐日罗列历史测试计数。
 
@@ -261,4 +261,4 @@ docker compose --env-file .env.industrial -f docker-compose.industrial.yml down
 - [数据库结构](docs/database-schema-matrix.md) · [Java Catalog/导入治理](docs/java-microservices.md) · [工业部署与发布门禁](docs/architecture/industrial-release-contract.md)
 - [安全政策](SECURITY.md) · [隐私边界](PRIVACY.md) · [数据许可](DATA_LICENSE.md) · [版本变更](CHANGELOG.md)
 
-**版本与许可**：应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.3.0`）；发布版本与变更见 [CHANGELOG.md](CHANGELOG.md)，最新 Release 为 [`v3.3.0`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.3.0)。所有版本均为合成数据/本地工程验证，生产验收仍为 **HOLD**。代码采用 [MIT License](LICENSE)；演示数据与合成语料授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。
+**版本与许可**：应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.4.0`）；发布版本与变更见 [CHANGELOG.md](CHANGELOG.md)，最新 Release 为 [`v3.4.0`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.0)。所有版本均为合成数据/本地工程验证，生产验收仍为 **HOLD**。代码采用 [MIT License](LICENSE)；演示数据与合成语料授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。

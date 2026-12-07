@@ -407,20 +407,37 @@ def _asserts_wrong_conclusion(reply: str, term: str) -> bool:
         start = index + len(term)
 
 
-def _required_terms_present(reply: str, terms: list[str], synonyms: dict[str, list[str]] | None = None) -> bool:
+def _required_terms_present(
+    reply: str,
+    terms: list[str],
+    synonyms: dict[str, list[str]] | None = None,
+    synonym_groups: dict[str, list[list[str]]] | None = None,
+) -> bool:
     """All required conclusion terms are present.
 
-    A case may declare an optional, evidence-anchored ``must_include_synonyms``
-    map (from ``policy_synonym_overlay_g04_4.json``). Synonyms are only trusted
-    when the case authorises them; the canonical ``must_include_terms`` and all
-    ``must_exclude_terms`` remain in force, so this accepts truly equivalent
-    policy wording without weakening wrong-conclusion/negation checks.
+    A case may declare optional, evidence-anchored synonyms (from
+    ``policy_synonym_overlay_g04_4.json``). Two forms are supported:
+
+    * ``must_include_synonyms`` — a single alternative phrase is enough.
+    * ``must_include_synonym_groups`` — every phrase in at least one group must
+      be present. This expresses "trigger **and** conclusion" equivalences so a
+      bare trigger (e.g. ``一旦投档`` without ``不再检索``) is *not* accepted as a
+      complete policy conclusion.
+
+    Synonyms are only trusted when the case authorises them; the canonical
+    ``must_include_terms`` and all ``must_exclude_terms`` remain in force, so
+    this accepts truly equivalent policy wording without weakening
+    wrong-conclusion/negation checks.
     """
     synonyms = synonyms or {}
+    synonym_groups = synonym_groups or {}
     for term in terms:
         if term in reply:
             continue
         if any(alt and alt in reply for alt in synonyms.get(term, [])):
+            continue
+        groups = synonym_groups.get(term) or []
+        if any(group and all(alt in reply for alt in group) for group in groups):
             continue
         return False
     return True
@@ -534,7 +551,10 @@ def _score_case(case: dict, result: dict, payload: dict | None = None) -> dict:
         must_include = case.get("must_include_terms") or []
         if must_include:
             dims["required_conclusion"] = _required_terms_present(
-                reply, must_include, case.get("must_include_synonyms")
+                reply,
+                must_include,
+                case.get("must_include_synonyms"),
+                case.get("must_include_synonym_groups"),
             )
         must_exclude = case.get("must_exclude_terms") or []
         if must_exclude:

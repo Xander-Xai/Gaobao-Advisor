@@ -178,7 +178,7 @@ Receipts: `artifacts/remediation_20261207/research_eval_20261206T185307Z.json`,
 | Deep Agents 12-scope formal | 10 complete / 1 partial / 1 refusal; 11 sandbox | `research_eval_20261206T010547Z_reclassified.json` |
 | Fixed vs dynamic research | 0.0159 s/task fixed vs 29.36 s/task dynamic; no contract advantage | paired per-task means; **141.8 s is whole-group, different unit** |
 | Context / Memory | no stable gain; **+37% input tokens**; default **OFF** | real A/B negative retained; not packaged as an optimization |
-| 30-case holdout (DIAGNOSTIC) | **23/30** system success; model-path delivery 9/17; observable strict first-pass **9/9**; post-fix regression **6/8** (distinct experiment) | `chat_eval_t03-holdout-initial-20261208.json`; `git_sha=a3e261c`, `git_dirty=true`; human review **PENDING**, `independence=false`, `reviewer=null`; **diagnostic, not accuracy** |
+| 30-case holdout (DIAGNOSTIC) | **23/30** system success; model-path delivery 9/17; observable strict first-pass **9/9**; post-fix regression **6/8** (distinct experiment) | `chat_eval_t03-holdout-initial-20261208.json`; `git_sha=a3e261c`, `git_dirty=true`; human review **APPROVED by Owner Xander (2026-12-08, owner-attested)**, `independence=false`; **diagnostic, not accuracy** |
 
 The 30-case holdout is **DIAGNOSTIC**. It is not production accuracy and not an
 independent blind test. The two Evidence Gate experiments stay separate; do not
@@ -283,8 +283,9 @@ pool the real-model 16 with the offline 32.
 - No **100% model accuracy**: 22/22 is strict task success on a synthetic frozen
   set, single run, `independence=false`.
 - No **independent blind human Gold**: gold is AI-assisted/objectively verified,
-  owner-attested; the 30-case holdout has `human_review_pending`,
-  `reviewer=null`.
+  owner-attested; the 30-case holdout is Owner-approved (`human.review=true`,
+  `reviewer=Xander`, 2026-12-08) but owner-attested, not an independent blind
+  review (`independence=false`).
 - No **production / UAT / SLA**: production is **HOLD**; no real admissions
   data, no real users, no revenue.
 - **N/A is not a rate.** Wrong-accept `N/A (denominator 0)` and fallback-rescue
