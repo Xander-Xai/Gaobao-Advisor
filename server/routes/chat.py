@@ -88,6 +88,7 @@ from server.routes.answer_gate import (  # noqa: E402,F401  (re-exported for cal
     _grounded_in_retrieved_evidence,
     _hard_hallucination_flags,
     _unsupported_numbers,
+    capture_gate_candidate,
 )
 
 _MANAGED_RESEARCH_PATTERNS = None  # retained for backward-compatible imports
@@ -203,10 +204,30 @@ def _finalize_chat_answer(
     _sql_ok = _sql_evidence_present(final)
     _policy_no_evidence = final.get("knowledge_query") and not final.get("rag_evidence") and not _sql_ok
     _route_refuse = final.get("route_path") == "REFUSE" and not _sql_ok
+    _raw_candidate = candidate
+    _was_model_generated = model_generated
     if model_generated and (_route_refuse or _policy_no_evidence):
         # A SQL score row does not establish the text of an admissions policy.
         candidate = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
         model_generated = False
+    if _was_model_generated:
+        try:
+            _gate_codes = _deterministic_gate_issues(final, _raw_candidate)
+        except Exception:  # pragma: no cover - capture must never break the turn
+            _gate_codes = ["CAPTURE_GATE_ERROR"]
+        if _policy_no_evidence:
+            _gate_codes = ["POLICY_NO_EVIDENCE", *_gate_codes]
+        if _route_refuse:
+            _gate_codes = ["ROUTE_REFUSE", *_gate_codes]
+        capture_gate_candidate(
+            final,
+            candidate=_raw_candidate,
+            fallback=candidate,
+            issues=_gate_codes,
+            model_generated=True,
+            policy_no_evidence=_policy_no_evidence,
+            route_refuse=_route_refuse,
+        )
 
     def check(text: str) -> dict:
         draft = dict(final)
@@ -226,7 +247,16 @@ def _finalize_chat_answer(
         review_reasons = _deterministic_gate_issues(final, candidate)
         if review_reasons:
             # Reject the untrusted draft, not just its offending sentence.
-            checked = check(fallback)
+            if "YEAR_SCOPE_MISMATCH" in review_reasons:
+                # The deterministic template is built from the supported year,
+                # so using it here would leak another year's numbers under the
+                # requested year. Refuse the scope instead.
+                checked = check(
+                    "当前数据只覆盖已核验的演示年份，无法为你请求的年份提供已核验的分数或院校结论。"
+                    "请改问已支持的年份，或以官方招生来源为准。"
+                )
+            else:
+                checked = check(fallback)
             degraded = True
 
     try:
@@ -426,7 +456,10 @@ async def _sse_generator(
             clarification = (
                 bool(missing_fields) and "question_generate" in trace_nodes and not result.get("knowledge_query")
             )
-            if clarification:
+            if result.get("boundary_reply"):
+                result["route_path"] = CLARIFY
+                result["route_reason"] = "safe boundary: unsupported scope or unknown entity"
+            elif clarification:
                 result["route_path"] = CLARIFY
                 result["route_reason"] = "missing required profile slots; asked a follow-up"
             else:
@@ -634,6 +667,7 @@ async def _sse_generator(
         "degraded": bool(degraded),
         "degraded_message": degraded_message,
         "review_reason_codes": final.get("review_reason_codes") or [],
+        "rewrite_attempts": final.get("rewrite_attempts", 0),
         "quality_grade": final.get("quality_grade"),
         "rejected_hallucination_flags": final.get("rejected_hallucination_flags") or [],
         "llm": turn_budget.snapshot(),

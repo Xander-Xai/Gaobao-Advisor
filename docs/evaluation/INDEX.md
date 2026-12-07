@@ -1,0 +1,89 @@
+# Evaluation index (single source of truth)
+
+This file decides which receipt is **current** and which is a **historical
+snapshot**. Dated receipts are immutable: never edit a raw receipt to change a
+number — recompute from it, or supersede it.
+
+## How metrics are produced
+
+- Raw receipts live under `artifacts/`; they are written by the harness and
+  never hand-edited.
+- Chat metrics are **recomputed from the raw receipt** by
+  `benchmarks/b_lite_20261206/metrics_contract.py` (mutually exclusive outcomes
+  + explicit numerator/denominator/condition). The authoritative recomputation
+  is `artifacts/b_lite_20261206/metrics_recomputed_232231Z.json`.
+- Research model-call counts are taken at a single boundary: one `end`/`error`
+  row per logical model call in a **fresh per-run** request log
+  (`artifacts/remediation_20261206/research_call_count_*.json`).
+- **Latency units:** the fixed-workflow `0.0159 s` is a **per-task mean** from
+  the paired receipt; the dynamic `141.8 s` is the **whole-group total** of the
+  separate clean 6-scope rerun. They are different units and must not be
+  subtracted or presented as one comparison.
+- **Resume candidate metrics (whole-group, same frozen 22-case set):** pass
+  `12/22 = 54.5% → 22/22 = 100%`; calls `90 → 30 (-66.7%)`; wall
+  `298.9 s → 93.9 s (-68.6%)`. Synthetic, frozen regression set
+  (`independence=false`), single run; not production accuracy.
+
+## Current (2026-12-07 final calibration)
+
+Final hard/dynamic runs are on clean SHA `d0528b8` (`git_dirty=false`). The
+2026-12-06 hard/dynamic rows are retained in the historical table below.
+
+| Area | Receipt | Status | Notes |
+|---|---|---|---|
+| Chat strict (final) | `artifacts/b_lite_20261206/chat_eval_20261205T232231Z-final.json` | CURRENT | N=32, MiniMax-M3.1-Flash, owner-attested gold. Recomputed metrics below. |
+| Chat recomputed | `artifacts/b_lite_20261206/metrics_recomputed_232231Z.json` | CURRENT | system success 32/32; model first-pass 11/12 (LLM path); det 9; fallback 1; clarify 7/7; refusal 4/4. |
+| Workflow vs model (structured) | `artifacts/b_lite_20261206/workflow_vs_agent_v2_20261205T230413Z.json` | CURRENT | 12/12 pairs; A 12/12 @~0.08s/0 calls; B final 12/12 (7/12 first-pass) @~12.85s/25 calls. |
+| Research (formal, 12) | `artifacts/research_eval_20261206/research_eval_20261206T010547Z_reclassified.json` | CURRENT (results) | 10/1/1; 0 transport; 11 sandbox. **Call count retired** (see note). |
+| Research paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T010559Z.json` | CURRENT (with `git_dirty=true`) | contract 12/12 both; fact hash 11/11. |
+| Research call-count smoke | `artifacts/remediation_20261206/research_call_count_smoke_rs4.json` | CURRENT | 1 task, 7 calls, 7 attributed, 0 unattributed. |
+| Research transient-fail | `artifacts/remediation_20261206/research_call_count_transient_fail_rs3.json` | CURRENT | 1 task, 8 calls incl. 1 `error` row (not hidden). |
+| Evidence-gate probes | `artifacts/remediation_20261207/evidence_gate_probes.json` | CURRENT | **29 offline probes** (5 numeric, 3 4-gram, 7 hard-flag, 6 structured-association, 8 policy-conclusion); 0 false-kill / 0 false-accept. |
+| Hard chat set, default product config | `artifacts/remediation_20261207/chat_eval_hard-default-clean2-20261207.json` | CURRENT | N=22 sha `5ac374f5…`; **22/22**, 12 det, 6 LLM, 6/6 first-pass, 0 degraded, 30 calls, 93.9s, 0 errors, clean SHA. |
+| Hard chat set, model path | `artifacts/remediation_20261207/chat_eval_hard-model-clean-20261207.json` | CURRENT | `DETERMINISTIC_FIRST=0`: **22/22**, 16/18 first-pass, 2 degraded, 90 calls, 298.9s, 0 errors, clean SHA. Earlier repeats 21/22 (13/18, 15/18) observed; pre-final repeat raw files not retained for the tracked-size budget. |
+| Evidence Gate A/B/C, clean | `artifacts/remediation_20261207/evidence_gate_abc_20261206T185029Z.json` | CURRENT | same real candidates: 18/18 correct in A/B/C, 0 leak, 0 false-kill, 0 gate reject. |
+| Evidence Gate A/B/C, adversarial catch | `artifacts/remediation_20261207/evidence_gate_abc_20261206T172006Z.json` | HISTORICAL PRE-FINAL (dirty tree on base `9941b73`, tree `8c406c6`, `git_dirty=true`; not part of clean `d0528b8`) | Retained adversarial catch: A 16/18, 1 wrong-conclusion leak (`ADV-POL-16`) → B/C 0/18; wrong-pass 0/1; false-kill 0/16; rescue 1/1; C 17/18. |
+| Dynamic research (6) | `artifacts/remediation_20261207/research_eval_20261206T185307Z.json` | CURRENT | **6/6**: 3 complete / 2 `partial_missing_year` / 1 expected refusal; 0 failed, 0 transport; 36 calls, 36 attributed, 0 unattributed; 5 sandbox; 164,052/7,097 tokens; 141.8s; clean SHA. DYN-05 succeeded after the transport-retry fix. |
+| Dynamic paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json` (paired) + clean dynamic above (rerun) | CURRENT | Paired 2026-12-06 per-task mean: A 0 calls / 0.0159 s/task, B 30 calls / 29.36 s/task. Clean 2026-12-07 rerun is a 6-scope whole-group 141.8 s / 36 calls (≈23.6 s/task). Different units; do not subtract. **No accuracy/contract advantage; cost/latency materially higher.** |
+| Java unit | `mvn test` (catalog 69 + gateway 8) | CURRENT | 77 unit; no DB. |
+| Java MySQL IT | `AdmissionImportMySqlIT` | CURRENT | 16 IT; CI job `java-mysql-integration`; MySQL 8.4 @ head `20261206_0013`. |
+
+## Historical (do not cite as current)
+
+## Historical (do not cite as current)
+
+| Receipt | Why historical |
+|---|---|
+| `artifacts/b_lite_20261206/chat_eval_hardgate-final-0f335f8.json` | 2026-12-06 hard run: 12/22, 10/18; superseded by the 2026-12-07 clean runs. |
+| `artifacts/b_lite_20261206/evidence_gate_abc_20261206T145946Z.json` | 2026-12-06 A/B/C: 16/17 → B/C 0/17; superseded by the 2026-12-07 runs. |
+| `artifacts/research_eval_20261206/research_eval_20261206T150333Z.json` | 2026-12-06 dynamic: DYN-05 failed `unverified_research` due to an unretried transport error; fixed and rerun 6/6 on 2026-12-07. |
+| `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json` | 2026-12-06 paired: B 5/6; the failure cause was transport retry, not sparse data. |
+| `artifacts/remediation_20261206/evidence_gate_probes.json` | 2026-12-06 offline probes: 15 across 3 gates; superseded by 29 probes across 5 gates. |
+| `chat_eval_20261205T193522Z.json` | Early run (16/32 first-pass, 16 degraded). Superseded by `232231Z-final`. |
+| `chat_eval_20261205T223550Z-f36da3.json` | Intermediate ablation. |
+| `chat_eval_20261205T225557Z-strict.json` | LLM-first ablation (25/32 model-draft, 7 degraded). Kept for the deterministic-first comparison only. |
+| `chat_eval_20261205T231706Z-detfirst.json` | Intermediate deterministic-first run. |
+| `workflow_vs_agent_20261205T193911Z.json` | Early paired run; superseded by `workflow_vs_agent_v2_20261205T230413Z.json`. |
+| `research_eval_20261205T235022Z.json` / `235636Z` / `010527Z` | Reused-log runs; `model_calls` over-counted by cross-run accumulation (90→172→249). |
+| `research_eval_20261205T235915Z_reclassified.json` | Early journal-window reclassification (82). |
+| `docs/evaluation/b-lite-real-model-eval-20261206.md` | Round write-up citing the early receipt; historical. |
+
+## Research model-call note (why "77" is retired)
+
+The historical "77 calls" (and 90/172/82/249) came from a request log reused
+across runs — 90+82+77 = 249 cumulative lines — plus post-hoc journal-window
+attribution. It is not reproducible from the retained artifacts, so it is
+**retired as a resume/measurement claim**. The harness now counts at one
+boundary in a fresh per-run log and reports attributed vs unattributed calls
+explicitly; each row is attributed to exactly one task (overlapping windows are
+surfaced, not double-counted). A live 1-task run produced 7 calls, 7 attributed,
+0 unattributed; the 6-scope dynamic run produced 35/35 attributed, 0 unattributed,
+0 overlap ambiguity.
+
+## Gold status
+
+Gold is `HUMAN_REVIEWED_OWNER_ATTESTED` (`benchmarks/b_lite_20261206/datasets/GOLD_REVIEW_ATTESTATION.json`),
+**owner-attested, not an independent blind review**, and `review_completed_at` is
+not recorded. This is a development/regression set, not a model-unseen holdout.
+The separate 22-case hard set is `AI_ASSISTED_OBJECTIVE_VERIFIED_OWNER_AUTHORIZED`
+(`HARD_GOLD_REVIEW_ATTESTATION_20261206.json`), `independence=false`.

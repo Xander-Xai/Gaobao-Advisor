@@ -22,8 +22,8 @@ that separates delivered success from first-pass success."
    review → transactional publish in Spring Boot/JDBC on MySQL, with
    idempotency key+canonical hash, actor-scoped idempotency, optimistic
    `(id,state,version)` concurrency, least-privilege reader/writer accounts,
-   server-side role auth, audit, and all-or-nothing publish. Verified by 85 unit
-   + 16 HTTP-level real-MySQL integration tests (forced-failure rollback,
+   server-side role auth, audit, and all-or-nothing publish. Verified by 77 JVM unit tests
+   (69 catalog + 8 gateway) + 16 HTTP-level real-MySQL integration tests (now in CI) (forced-failure rollback,
    concurrent approve/publish, invisible-until-publish, NULL-major upsert).
 2. **Deterministic-first structured queries** — A complete structured query now
    takes the verified SQL/template path without a model call; on 12 structured
@@ -34,33 +34,64 @@ that separates delivered success from first-pass success."
    substring/length checks into independent deterministic dimensions plus
    versioned receipts with MiniMax-M3.1-Flash (N=32): 32/32 task success,
    9 deterministic-path, 11 model first-pass, 1 fallback, 1/32 degraded; 60
-   calls / 78.6k tokens. 17 probes prove the oracle rejects the failure modes
+   calls / 79,942 tokens. 17 probes prove the oracle rejects the failure modes
    the old scorer accepted.
-4. **Evidence-gate correctness at scale** — Fixed a systemic false positive
-   where generic “…专业” prose was treated as a fabricated major (it rejected all
-   6 SQL drafts and 5 policy drafts); added a regression test and re-measured.
+4. **Evidence-gate correctness, measured on real drafts** — Replaced the loose
+   route/boundary checks with explicit allow-lists, clause-level fact association
+   (school/score/year/province/subject/major), and an evidence-anchored
+   conclusion-contradiction check. Built a frozen 22-case hard set (fact traps,
+   conclusion traps, multi-turn, adversarial) and paired A (raw model draft) /
+   B (evidence-gated) / C (gate+fallback) on the **same** real candidates. The
+   adversarial run caught a real citation-correct but inverted conclusion
+   (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill
+   0/16, rescue 1/1. That adversarial run is a **historical dirty-tree
+   experiment on base `9941b73` (tree `8c406c6`, `git_dirty=true`)** and is not
+   part of the clean `d0528b8` calibration. The final clean run had 18/18
+   correct on all three arms, 0 leak, 0 false-kill. 29 offline probes
+   (6 association, 8 conclusion) show 0 false-kill / 0 false-accept. Gold is
+   AI-assisted/objectively verified, owner-authorized, not blind.
 5. **Real Deep Agents research evidence** — Ran 12 formal synthetic research
    tasks through the product endpoints → supervisor → Deep Agents → fixed SQL →
    Docker sandbox → host oracle: 10 complete, 1 partial, 1 expected refusal, 0
-   system/transport failures, 11 real sandbox executions, 77 calls / 361k
-   tokens. Paired workflow arm matched fact-for-fact (11/11) at near-zero cost.
+   system/transport failures, 11 real sandbox executions, 347k input / 14k output
+   tokens. A second 6-scope set (3 complete, 2 `partial_missing_year`, 1
+   `no_data`) now satisfies the contract **6/6** for both the fixed workflow and
+   Deep Agents. The earlier Deep Agents 5/6 failure was an unretried
+   `OpenAIConnectionError`, not sparse data (fixed in this round). Final clean
+   Deep Agents: 36 attributed calls, 164,052 input / 7,097 output tokens, 141.8s
+   (6-scope whole-group total, ≈23.6s/task mean), 5 sandbox executions, 0
+   transport failures. The paired 2026-12-06 receipt gives per-task means:
+   fixed workflow 6/6, 0 calls, 0.0159s/task vs dynamic 29.36s/task. The 0.0159s
+   and 141.8s are different units and must not be subtracted. The honest claim
+   remains **no accuracy/contract advantage on the approved structured scope**,
+   at materially higher cost/latency; dynamic value is sandbox execution and
+   coverage/failure handling.
+   (The historical "77 calls" figure is retired; the count is now taken at a
+   single per-run request-log boundary, each row attributed once, validated at
+   36/36 attributed with 0 overlaps on the final 6-scope run.)
 
 ## 3. Core metrics ledger (from receipts)
 
 | Metric | Value | Boundary |
 |---|---|---|
-| Java unit tests | 85 pass | `mvn -pl catalog -am test`, JDK 21 |
+| Java unit tests | 77 pass (69 catalog + 8 gateway) | `mvn test`, JDK 21, no database |
 | Java MySQL integration | 16 pass | HTTP-level, MySQL 8.4, idempotency/concurrency/rollback |
 | MySQL migration/duplicate | 12 pass | isolated MySQL, head `20261206_0013` |
 | Frontend | typecheck + build + 138 tests | Vue 3 + Vitest |
 | Chat strict task success | 32/32 | synthetic owner-attested Gold, N=32, single run |
 | Chat deterministic path | 9/32 | 0 model calls |
-| Chat model first-pass | 11/32 | model draft accepted |
+| Chat model first-pass | 11/12 | of the LLM candidate path only; not model accuracy over N=32 |
 | Chat fallback / degraded | 1 / 1 of 32 | model error caught by deterministic gate |
 | Workflow vs model (structured) | 12/12 @0.08s/0 calls vs 12/12 final (7/12 first-pass) @12.85s | explicit-receipt pairing |
 | Research formal tasks | 10 complete / 1 partial / 1 refusal | synthetic EVAL_SYNTHETIC_ONLY |
-| Research sandbox executions | 11 | real Docker sandbox, 77 calls / 347k input tokens |
-| Workflow vs Deep Agents (research) | contract 12/12 both; fact match 11/11; A 0 calls vs B 77 | same snapshot/oracle |
+| Research sandbox executions | 11 | real Docker sandbox, 347k input tokens; historical call count retired |
+| Workflow vs Deep Agents (research) | contract 12/12 both; fact match 11/11; A 0 calls vs B many | same snapshot/oracle; per-run call count now unified |
+| Hard set, default product config (2026-12-07) | 22/22; 12 deterministic, 6 LLM path, 6/6 first-pass, 0 degraded; 30 calls / 93.9s | frozen 22-case set, AI-assisted objective Gold, `independence=false` |
+| Hard set, model path (`DETERMINISTIC_FIRST=0`) | 22/22; 16/18 first-pass; 2 degraded; 90 calls / 298.9s | final clean run; earlier repeats 21/22 (13/18, 15/18) observed; pre-final raw files not retained for the tracked-size budget |
+| Evidence Gate A/B/C (real drafts) | adversarial: A 16/18, 1 leak → B/C 0; wrong-pass 0/1; false-kill 0/16; rescue 1/1; clean: 18/18 all arms | same candidates shared by A/B/C; `ADV-POL-16` catch |
+| Dynamic research (6 scopes) | paired per-task mean A 0 calls / 0.0159s vs B 30 calls / 29.36s; clean rerun whole-group B 6/6 / 36 calls / 164,052+7,097 tokens / 141.8s / 5 sandbox | synthetic; no accuracy advantage; 0.0159s (per-task) and 141.8s (whole-group) are different units; earlier B 5/6 was an unretried connection error, now fixed |
+| Resume candidate metrics (whole-group, frozen 22-case set) | pass 12/22=54.5%→22/22=100%; calls 90→30 (-66.7%); wall 298.9s→93.9s (-68.6%) | synthetic, frozen regression set, single run; not production accuracy |
+| Research call attribution | 36/36 attributed, 0 unattributed, 0 overlap ambiguity | final clean 6-scope run; historical 30/30 retained |
 
 Never present 32/32 as model accuracy, real admissions accuracy, blind
 generalization or production validation.

@@ -1,7 +1,8 @@
 # B-Lite real-model evaluation — 2026-12-06
 
-> **Current evidence (final round).** This file is retained as the first strict
-> scorer snapshot. The authoritative current ledger is
+> **Historical snapshot (superseded).** This file is retained as the first
+> strict-scorer snapshot; the 16/32 figures below belong to that early receipt
+> and are **not current**. The authoritative current ledger is
 > [`final-acceptance-20261206.md`](final-acceptance-20261206.md) and
 > `artifacts/b_lite_20261206/chat_eval_20261205T232231Z-final.json`. The frozen
 > 32-case dataset now carries an owner-attested human Gold review by Xander

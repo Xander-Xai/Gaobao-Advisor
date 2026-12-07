@@ -59,6 +59,33 @@ def query_match_schools_v2(
     return _query(score, province, subject_type, strategy, year)
 
 
+def query_eligible_schools(
+    score: int,
+    province: str,
+    subject_type: str,
+    year: int | None = None,
+    max_gap: int = 90,
+) -> list[dict[str, Any]]:
+    """Enumerate every school reachable at this score for the exact scope."""
+    from legacy.gaokao_data import query_eligible_schools as _query
+
+    return _query(score, province, subject_type, year, max_gap)
+
+
+def known_school_names() -> set[str]:
+    """Names present in the configured database, for unknown-entity guards."""
+    from legacy.gaokao_data import known_school_names as _query
+
+    return _query()
+
+
+def known_years() -> set[int]:
+    """Distinct admission-score years present in the configured database."""
+    from legacy.gaokao_data import known_years as _query
+
+    return _query()
+
+
 def query_match_schools(
     score: int,
     province: str,

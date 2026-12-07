@@ -16,7 +16,23 @@ def profile_check_node(state: dict[str, Any]) -> dict[str, Any]:
     scene = state.get("scene", "general")
     slots = state.get("slots", {})
     config = SCENE_CONFIGS.get(scene, SCENE_CONFIGS["general"])
+    from server.graph.nodes.boundary import detect_boundary
     from server.industrial_runtime import industrial_enabled
+
+    # A request for an unsupported year or a non-existent school is a safe
+    # boundary, not a missing-profile turn. Returning the explicit insufficiency
+    # here prevents the question path from asking for an unrelated score slot.
+    boundary = detect_boundary(state)
+    if boundary:
+        trace = list(state.get("trace", []))
+        trace.append({"node": "profile_check", "event": "scope_boundary"})
+        return {
+            "reply": boundary,
+            "missing_fields": [],
+            "boundary_reply": True,
+            "profile_snapshot": {k: v for k, v in slots.items() if v},
+            "trace": trace,
+        }
 
     required = config["required_slots"]
     if industrial_enabled() and scene == "gaokao":

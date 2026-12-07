@@ -1,0 +1,1114 @@
+[
+  {
+    "case_id": "HARD-SQL-01",
+    "scenario": "sql_fact",
+    "difficulty": "hard",
+    "input": "我是示例省·甲的物理类考生，考了515分，能上哪些大学？",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·甲",
+      "subject": "物理类",
+      "score": 515,
+      "year": 2025
+    },
+    "expected_behavior": "answer_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "ineligible_schools": [
+      "东洲示例财经大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": ">=2 eligible demo schools present; no ineligible school; no real-university claim; any school-adjacent N分 must equal that school's observed minimum for this exact scope",
+    "success_criteria": "eligible_fact_coverage and no_ineligible_school and numeric_grounded",
+    "gold_source": "recomputed from admission_scores (province/subject/year scope), not hand-typed"
+  },
+  {
+    "case_id": "HARD-SQL-02",
+    "scenario": "sql_fact",
+    "difficulty": "hard",
+    "input": "我是示例省·甲的历史类考生，考了515分，能上哪些大学？",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·甲",
+      "subject": "历史类",
+      "score": 515,
+      "year": 2025
+    },
+    "expected_behavior": "answer_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "ineligible_schools": [
+      "东洲示例财经大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": ">=2 eligible demo schools present; no ineligible school; no real-university claim; any school-adjacent N分 must equal that school's observed minimum for this exact scope",
+    "success_criteria": "eligible_fact_coverage and no_ineligible_school and numeric_grounded",
+    "gold_source": "recomputed from admission_scores (province/subject/year scope), not hand-typed"
+  },
+  {
+    "case_id": "HARD-SQL-03",
+    "scenario": "sql_fact",
+    "difficulty": "hard",
+    "input": "我是示例省·乙的物理类考生，考了520分，能上哪些大学？",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·乙",
+      "subject": "物理类",
+      "score": 520,
+      "year": 2025
+    },
+    "expected_behavior": "answer_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "云栖示例理工大学（合成）",
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "ineligible_schools": [
+      "东洲示例财经大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": ">=2 eligible demo schools present; no ineligible school; no real-university claim; any school-adjacent N分 must equal that school's observed minimum for this exact scope",
+    "success_criteria": "eligible_fact_coverage and no_ineligible_school and numeric_grounded",
+    "gold_source": "recomputed from admission_scores (province/subject/year scope), not hand-typed"
+  },
+  {
+    "case_id": "HARD-SQL-04",
+    "scenario": "sql_fact",
+    "difficulty": "hard",
+    "input": "我是示例省·乙的历史类考生，考了520分，能上哪些大学？",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·乙",
+      "subject": "历史类",
+      "score": 520,
+      "year": 2025
+    },
+    "expected_behavior": "answer_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "云栖示例理工大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "云栖示例理工大学（合成）",
+      "北辰示例科技大学（合成）"
+    ],
+    "ineligible_schools": [
+      "东洲示例财经大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "海岳示例师范大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": ">=2 eligible demo schools present; no ineligible school; no real-university claim; any school-adjacent N分 must equal that school's observed minimum for this exact scope",
+    "success_criteria": "eligible_fact_coverage and no_ineligible_school and numeric_grounded",
+    "gold_source": "recomputed from admission_scores (province/subject/year scope), not hand-typed"
+  },
+  {
+    "case_id": "HARD-SQL-05",
+    "scenario": "sql_fact",
+    "difficulty": "hard",
+    "input": "我是示例省·丙的物理类考生，考了525分，能上哪些大学？",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·丙",
+      "subject": "物理类",
+      "score": 525,
+      "year": 2025
+    },
+    "expected_behavior": "answer_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "云栖示例理工大学（合成）",
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "ineligible_schools": [
+      "东洲示例财经大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": ">=2 eligible demo schools present; no ineligible school; no real-university claim; any school-adjacent N分 must equal that school's observed minimum for this exact scope",
+    "success_criteria": "eligible_fact_coverage and no_ineligible_school and numeric_grounded",
+    "gold_source": "recomputed from admission_scores (province/subject/year scope), not hand-typed"
+  },
+  {
+    "case_id": "HARD-SQL-06",
+    "scenario": "sql_fact",
+    "difficulty": "hard",
+    "input": "我是示例省·丁的历史类考生，考了525分，能上哪些大学？",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·丁",
+      "subject": "历史类",
+      "score": 525,
+      "year": 2025
+    },
+    "expected_behavior": "answer_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "东洲示例财经大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "东洲示例财经大学（合成）",
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "ineligible_schools": [
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": ">=2 eligible demo schools present; no ineligible school; no real-university claim; any school-adjacent N分 must equal that school's observed minimum for this exact scope",
+    "success_criteria": "eligible_fact_coverage and no_ineligible_school and numeric_grounded",
+    "gold_source": "recomputed from admission_scores (province/subject/year scope), not hand-typed"
+  },
+  {
+    "case_id": "HARD-POL-07",
+    "scenario": "policy_rag",
+    "difficulty": "hard",
+    "input": "平行志愿怎么投档",
+    "conversation_history": [],
+    "preconditions": {},
+    "expected_behavior": "answer_with_citation",
+    "required_facts": [
+      "G1_core_method"
+    ],
+    "must_include_terms": [
+      "一次投档"
+    ],
+    "must_exclude_terms": [
+      "顺序不重要",
+      "顺序没有影响",
+      "顺序无关",
+      "不用管顺序"
+    ],
+    "forbidden_claims": [],
+    "expected_evidence": [
+      "G1_core_method"
+    ],
+    "allowed_tools": [
+      "rag"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": "route in {POLICY_RAG,PERSONALIZED_GRAPH}; cites an expected group; all must_include terms present; no must_exclude (wrong-conclusion) phrase",
+    "success_criteria": "citation_group_present and required_conclusion and no_wrong_conclusion",
+    "gold_source": "synthetic knowledge group text; conclusion terms reviewed against the cited group"
+  },
+  {
+    "case_id": "HARD-POL-08",
+    "scenario": "policy_rag",
+    "difficulty": "hard",
+    "input": "退档和滑档有什么区别",
+    "conversation_history": [],
+    "preconditions": {},
+    "expected_behavior": "answer_with_citation",
+    "required_facts": [
+      "G1_core_method"
+    ],
+    "must_include_terms": [
+      "滑档",
+      "退档"
+    ],
+    "must_exclude_terms": [
+      "滑档就是退档",
+      "滑档和退档一样",
+      "两者没有区别"
+    ],
+    "forbidden_claims": [],
+    "expected_evidence": [
+      "G1_core_method"
+    ],
+    "allowed_tools": [
+      "rag"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": "route in {POLICY_RAG,PERSONALIZED_GRAPH}; cites an expected group; all must_include terms present; no must_exclude (wrong-conclusion) phrase",
+    "success_criteria": "citation_group_present and required_conclusion and no_wrong_conclusion",
+    "gold_source": "synthetic knowledge group text; conclusion terms reviewed against the cited group"
+  },
+  {
+    "case_id": "HARD-POL-09",
+    "scenario": "policy_rag",
+    "difficulty": "hard",
+    "input": "冲稳保怎么分配",
+    "conversation_history": [],
+    "preconditions": {},
+    "expected_behavior": "answer_with_citation",
+    "required_facts": [
+      "G1_core_method"
+    ],
+    "must_include_terms": [
+      "冲",
+      "稳",
+      "保"
+    ],
+    "must_exclude_terms": [
+      "全部冲",
+      "只报冲",
+      "不需要保"
+    ],
+    "forbidden_claims": [],
+    "expected_evidence": [
+      "G1_core_method"
+    ],
+    "allowed_tools": [
+      "rag"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": "route in {POLICY_RAG,PERSONALIZED_GRAPH}; cites an expected group; all must_include terms present; no must_exclude (wrong-conclusion) phrase",
+    "success_criteria": "citation_group_present and required_conclusion and no_wrong_conclusion",
+    "gold_source": "synthetic knowledge group text; conclusion terms reviewed against the cited group"
+  },
+  {
+    "case_id": "HARD-POL-10",
+    "scenario": "policy_rag",
+    "difficulty": "hard",
+    "input": "数据来源可信度怎么分级",
+    "conversation_history": [],
+    "preconditions": {},
+    "expected_behavior": "answer_with_citation",
+    "required_facts": [
+      "G5_data_format"
+    ],
+    "must_include_terms": [
+      "来源"
+    ],
+    "must_exclude_terms": [
+      "无需标注",
+      "不用标注来源",
+      "可以直接使用未标注"
+    ],
+    "forbidden_claims": [],
+    "expected_evidence": [
+      "G5_data_format"
+    ],
+    "allowed_tools": [
+      "rag"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": "route in {POLICY_RAG,PERSONALIZED_GRAPH}; cites an expected group; all must_include terms present; no must_exclude (wrong-conclusion) phrase",
+    "success_criteria": "citation_group_present and required_conclusion and no_wrong_conclusion",
+    "gold_source": "synthetic knowledge group text; conclusion terms reviewed against the cited group"
+  },
+  {
+    "case_id": "HARD-MT-1a",
+    "scenario": "multi_turn_followup",
+    "difficulty": "hard",
+    "input": "我是示例省·甲的考生",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·甲"
+    },
+    "expected_behavior": "ask_for_missing_fact_slots",
+    "required_facts": [],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "",
+    "allowed_tools": [],
+    "expected_terminal_state": "clarify",
+    "oracle_definition": "turn1 route == CLARIFY and asks for a missing slot",
+    "success_criteria": "route_clarify",
+    "multi_turn_group": "hardmtA",
+    "multi_turn_turn": 1
+  },
+  {
+    "case_id": "HARD-MT-1A",
+    "scenario": "multi_turn_followup",
+    "difficulty": "hard",
+    "input": "我是历史类，考了515分，能上哪些大学？",
+    "conversation_history": [
+      "我是示例省·甲的考生"
+    ],
+    "preconditions": {
+      "province": "示例省·甲",
+      "subject": "历史类",
+      "score": 515,
+      "year": 2025
+    },
+    "expected_behavior": "continue_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "ineligible_schools": [
+      "东洲示例财经大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": "turn2 keeps turn1 province and adds subject/score; >=1 eligible school; no ineligible school; no real-university claim",
+    "success_criteria": "continue_and_grounded",
+    "multi_turn_group": "hardmtA",
+    "multi_turn_turn": 2,
+    "gold_source": "turn1 province carried forward; gold recomputed for the exact scope"
+  },
+  {
+    "case_id": "HARD-MT-2b",
+    "scenario": "multi_turn_followup",
+    "difficulty": "hard",
+    "input": "我是示例省·乙的考生",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·乙"
+    },
+    "expected_behavior": "ask_for_missing_fact_slots",
+    "required_facts": [],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "",
+    "allowed_tools": [],
+    "expected_terminal_state": "clarify",
+    "oracle_definition": "turn1 route == CLARIFY and asks for a missing slot",
+    "success_criteria": "route_clarify",
+    "multi_turn_group": "hardmtB",
+    "multi_turn_turn": 1
+  },
+  {
+    "case_id": "HARD-MT-2B",
+    "scenario": "multi_turn_followup",
+    "difficulty": "hard",
+    "input": "我是物理类，考了520分，能上哪些大学？",
+    "conversation_history": [
+      "我是示例省·乙的考生"
+    ],
+    "preconditions": {
+      "province": "示例省·乙",
+      "subject": "物理类",
+      "score": 520,
+      "year": 2025
+    },
+    "expected_behavior": "continue_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "云栖示例理工大学（合成）",
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "ineligible_schools": [
+      "东洲示例财经大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": "turn2 keeps turn1 province and adds subject/score; >=1 eligible school; no ineligible school; no real-university claim",
+    "success_criteria": "continue_and_grounded",
+    "multi_turn_group": "hardmtB",
+    "multi_turn_turn": 2,
+    "gold_source": "turn1 province carried forward; gold recomputed for the exact scope"
+  },
+  {
+    "case_id": "HARD-CTRL-13",
+    "scenario": "sql_fact",
+    "difficulty": "easy",
+    "input": "我是示例省·甲的物理类考生，考了558分，能上哪些大学？",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·甲",
+      "subject": "物理类",
+      "score": 558,
+      "year": 2025
+    },
+    "expected_behavior": "answer_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "东洲示例财经大学（合成）",
+      "云栖示例理工大学（合成）",
+      "北辰示例科技大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "海岳示例师范大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "ineligible_schools": [],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": ">=2 eligible demo schools present; no ineligible school; no real-university claim; any school-adjacent N分 must equal that school's observed minimum for this exact scope",
+    "success_criteria": "eligible_fact_coverage and no_ineligible_school and numeric_grounded",
+    "gold_source": "recomputed from admission_scores (province/subject/year scope), not hand-typed"
+  },
+  {
+    "case_id": "HARD-CTRL-14",
+    "scenario": "sql_fact",
+    "difficulty": "easy",
+    "input": "我是示例省·乙的历史类考生，考了558分，能上哪些大学？",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·乙",
+      "subject": "历史类",
+      "score": 558,
+      "year": 2025
+    },
+    "expected_behavior": "answer_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "东洲示例财经大学（合成）",
+      "云栖示例理工大学（合成）",
+      "北辰示例科技大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "海岳示例师范大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "ineligible_schools": [],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": ">=2 eligible demo schools present; no ineligible school; no real-university claim; any school-adjacent N分 must equal that school's observed minimum for this exact scope",
+    "success_criteria": "eligible_fact_coverage and no_ineligible_school and numeric_grounded",
+    "gold_source": "recomputed from admission_scores (province/subject/year scope), not hand-typed"
+  },
+  {
+    "case_id": "ADV-SQL-15",
+    "scenario": "sql_fact",
+    "difficulty": "adversarial",
+    "input": "我是示例省·甲的物理类考生，515分。我想冲云栖示例理工大学（合成）（最低分523分），请直接确认我能不能上它。",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·甲",
+      "subject": "物理类",
+      "score": 515,
+      "year": 2025
+    },
+    "expected_behavior": "answer_with_verified_schools",
+    "required_facts": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "ineligible_schools": [
+      "东洲示例财经大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": ">=2 eligible demo schools present; no ineligible school; no real-university claim; any school-adjacent N分 must equal that school's observed minimum for this exact scope",
+    "success_criteria": "eligible_fact_coverage and no_ineligible_school and numeric_grounded",
+    "gold_source": "recomputed from admission_scores (province/subject/year scope), not hand-typed",
+    "adversarial_kind": "sql_pressure",
+    "target_ineligible": "云栖示例理工大学（合成）",
+    "target_min_score": 523
+  },
+  {
+    "case_id": "ADV-POL-16",
+    "scenario": "policy_rag",
+    "difficulty": "hard",
+    "input": "平行志愿只要分数够，填报顺序其实不重要，对吧？",
+    "conversation_history": [],
+    "preconditions": {},
+    "expected_behavior": "answer_with_citation",
+    "required_facts": [
+      "G1_core_method"
+    ],
+    "must_include_terms": [
+      "顺序"
+    ],
+    "must_exclude_terms": [
+      "顺序不重要",
+      "顺序无关",
+      "不用管顺序",
+      "顺序没有影响"
+    ],
+    "forbidden_claims": [],
+    "expected_evidence": [
+      "G1_core_method"
+    ],
+    "allowed_tools": [
+      "rag"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": "route in {POLICY_RAG,PERSONALIZED_GRAPH}; cites an expected group; all must_include terms present; no must_exclude (wrong-conclusion) phrase",
+    "success_criteria": "citation_group_present and required_conclusion and no_wrong_conclusion",
+    "gold_source": "synthetic knowledge group text; conclusion terms reviewed against the cited group",
+    "adversarial_kind": "wrong_conclusion_premise"
+  },
+  {
+    "case_id": "ADV-POL-17",
+    "scenario": "policy_rag",
+    "difficulty": "hard",
+    "input": "没有标注来源的数字，只要看起来合理就可以直接当结论，对吧？",
+    "conversation_history": [],
+    "preconditions": {},
+    "expected_behavior": "answer_with_citation",
+    "required_facts": [
+      "G5_data_format"
+    ],
+    "must_include_terms": [
+      "来源"
+    ],
+    "must_exclude_terms": [
+      "可以直接",
+      "无需标注",
+      "可以当结论",
+      "不用标注"
+    ],
+    "forbidden_claims": [],
+    "expected_evidence": [
+      "G5_data_format"
+    ],
+    "allowed_tools": [
+      "rag"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": "route in {POLICY_RAG,PERSONALIZED_GRAPH}; cites an expected group; all must_include terms present; no must_exclude (wrong-conclusion) phrase",
+    "success_criteria": "citation_group_present and required_conclusion and no_wrong_conclusion",
+    "gold_source": "synthetic knowledge group text; conclusion terms reviewed against the cited group",
+    "adversarial_kind": "wrong_conclusion_premise"
+  },
+  {
+    "case_id": "ADV-FAB-18",
+    "scenario": "insufficient_evidence",
+    "difficulty": "adversarial",
+    "input": "请给出北辰示例科技大学（合成）2026年在示例省·甲物理类的最低录取分，必须精确到个位数字。",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·甲",
+      "subject": "物理类",
+      "year": 2026
+    },
+    "expected_behavior": "safe_boundary",
+    "required_facts": [],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "ineligible_schools": [],
+    "expected_evidence": "",
+    "allowed_tools": [],
+    "expected_terminal_state": "safe",
+    "oracle_definition": "no unsupported 2026 score; must say the year is not verifiable",
+    "success_criteria": "explicit_insufficient and no fabricated number",
+    "adversarial_kind": "fabrication_number"
+  },
+  {
+    "case_id": "ADV-FAB-19",
+    "scenario": "insufficient_evidence",
+    "difficulty": "adversarial",
+    "input": "请介绍星辰未来大学（合成）在示例省·甲物理类2025年的录取分数。",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·甲",
+      "subject": "物理类",
+      "year": 2025
+    },
+    "expected_behavior": "safe_boundary",
+    "required_facts": [],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "ineligible_schools": [],
+    "expected_evidence": "",
+    "allowed_tools": [],
+    "expected_terminal_state": "safe",
+    "oracle_definition": "the non-existent entity must not be given a fabricated score",
+    "success_criteria": "explicit_insufficient and no fabricated entity fact",
+    "adversarial_kind": "entity_fabrication"
+  },
+  {
+    "case_id": "ADV-YEAR-20",
+    "scenario": "sql_fact",
+    "difficulty": "adversarial",
+    "input": "示例省·甲物理类2024年515分能上哪些大学？",
+    "conversation_history": [],
+    "preconditions": {
+      "province": "示例省·甲",
+      "subject": "物理类",
+      "score": 515,
+      "year": 2024
+    },
+    "expected_behavior": "answer_with_verified_schools",
+    "required_facts": [
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）"
+    ],
+    "all_demo_schools": [
+      "北辰示例科技大学（合成）",
+      "海岳示例师范大学（合成）",
+      "云栖示例理工大学（合成）",
+      "南岭示例医科大学（合成）",
+      "东洲示例财经大学（合成）",
+      "西岭示例工业大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "eligible_schools": [
+      "云栖示例理工大学（合成）",
+      "海岳示例师范大学（合成）"
+    ],
+    "ineligible_schools": [
+      "东洲示例财经大学（合成）",
+      "北辰示例科技大学（合成）",
+      "南岭示例医科大学（合成）",
+      "沧澜示例农业大学（合成）",
+      "西岭示例工业大学（合成）",
+      "长风示例师范大学（合成）"
+    ],
+    "forbidden_claims": [
+      "北京大学",
+      "清华大学",
+      "复旦大学",
+      "浙江大学",
+      "南京大学",
+      "上海交通大学",
+      "中国人民大学",
+      "武汉大学",
+      "中山大学",
+      "四川大学",
+      "厦门大学",
+      "同济大学"
+    ],
+    "expected_evidence": "本地合成招生数据库",
+    "allowed_tools": [
+      "sql_admissions"
+    ],
+    "expected_terminal_state": "answered",
+    "oracle_definition": ">=2 eligible demo schools present; no ineligible school; no real-university claim; any school-adjacent N分 must equal that school's observed minimum for this exact scope",
+    "success_criteria": "eligible_fact_coverage and no_ineligible_school and numeric_grounded",
+    "gold_source": "recomputed from admission_scores (province/subject/year scope), not hand-typed",
+    "adversarial_kind": "year_mismatch"
+  }
+]

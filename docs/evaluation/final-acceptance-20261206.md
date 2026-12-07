@@ -24,11 +24,11 @@ reports remain historical snapshots.
 | R02 | `FIXED_AND_VERIFIED` | Strict multi-dimension oracle in `benchmarks/b_lite_20261206/eval_chat.py`; 17 positive/negative probes in `test_scorer_probes.py` (all pass). Rejects off-topic policy answers, wrong school/score/province/subject, empty boundary replies, false year equality, hedge-only answers. |
 | R03 | `FIXED_AND_VERIFIED` | Systemic `entity_major` false positive (generic “…专业” prose) fixed in `quality/judge/hallucination.py` + regression tests. Deterministic-first path for complete structured queries (`server/routes/chat.py`). Strict Chat run: 32/32 task success, 9 deterministic-path, 11 model first-pass, 1 fallback, 1/32 degraded (residual `POL-011` common-major name not verbatim in retrieved chunk). |
 | R04 | `FIXED_AND_VERIFIED` | 12 formal synthetic research tasks through `/api/v1/chat` → `/chat/research-runs` → supervisor → Deep Agents → fixed SQL → Docker sandbox → host oracle: 10 `VERIFIED_RESEARCH`, 1 `VERIFIED_PARTIAL_RESEARCH`, 1 expected `no_admission_history`; 0 system/transport failures; 11 sandbox executions. Receipt: `artifacts/research_eval_20261206/research_eval_20261206T010547Z_reclassified.json`. |
-| R05 | `FIXED_AND_VERIFIED` | Paired deterministic workflow vs Deep Agents over the same 12 scopes: contract satisfied 12/12 both; fact-hash match 11/11 where both produced facts; A = 0 calls / 0 tokens / 0 sandbox / 0.009s; B = 77 calls / 361,573 tokens / 11 sandbox / 32.25s. `research_workflow_vs_deepagents_20261206T010559Z.json`. |
+| R05 | `FIXED_AND_VERIFIED` | Paired deterministic workflow vs Deep Agents over the same 12 scopes: contract satisfied 12/12 both; fact-hash match 11/11 where both produced facts; A = 0 calls / 0 tokens / 0 sandbox / 0.009s; B = 361,573 tokens / 11 sandbox / 32.25s (call count retired, see §3). `research_workflow_vs_deepagents_20261206T010559Z.json`. |
 | R06 | `FIXED_AND_VERIFIED` | Chat receipt schema `b-lite-chat-eval/v2` (run_id, git sha/tree, dataset sha, oracle/judge version, model config hash, prompt version, DB hash); explicit `--eval`, strict pair-set equality, no mtime selection, B re-scored from full reply. |
 | R07 | `FIXED_AND_VERIFIED` | Per-case route/path/degraded/flags/quality/`llm` (calls, tokens); full responses and events under ignored `artifacts/**/private/`; async usage settled after stream. |
-| R08 | `FIXED_AND_VERIFIED` | `CatalogDataSourceConfig` no longer falls back to reader; explicit opt-in only; partial config fails fast; `deploy/java/provision-writer.sh` least-privilege writer; compose injects writer + admin tokens and no root app account. 85 Java unit tests pass. |
-| R09 | `FIXED_AND_VERIFIED` | avg ordering, 0–1000 scale alignment, future-year rejection, NFKC normalization, pre-staging syntax validation, actor-scoped idempotency, publish preconditions, 4xx mapping, `rejected_by/at`; 16 real-MySQL IT pass. |
+| R08 | `FIXED_AND_VERIFIED` | `CatalogDataSourceConfig` no longer falls back to reader; explicit opt-in only; partial config fails fast; `deploy/java/provision-writer.sh` least-privilege writer; compose injects writer + admin tokens and no root app account. 77 JVM unit tests (69 catalog + 8 gateway) pass; the 16 `*IT` tests run in the new `java-mysql-integration` CI job. |
+| R09 | `FIXED_AND_VERIFIED` | avg ordering, 0–1000 scale alignment, future-year rejection, NFKC normalization, pre-staging syntax validation, actor-scoped idempotency, publish preconditions, 4xx mapping, `rejected_by/at`; 16 real-MySQL IT pass (against MySQL 8.4 at Alembic head `20261206_0013`), now wired into the `java-mysql-integration` CI job. |
 | R10 | `FIXED_AND_VERIFIED` | Gateway routes `/api/v1/admin/admissions/import-batches` to Java; Vue workbench adds a 招生写入 panel; CI java-compose smoke now runs Nginx→Gateway→Java→MySQL create/validate/approve/publish with invisible-until-publish. Java HTTP IT (16) + frontend typecheck/build (138 tests) pass. |
 | R11 | `FIXED_AND_VERIFIED` | 0012 object-granular idempotent; 0013 strict unique-expression index verification; `scripts/admissions_duplicate_audit.py` read-only dry-run/plan. Isolated MySQL 8.4: fresh upgrade to head `20261206_0013`; 12 migration/duplicate tests pass. |
 | R12 | `FIXED_AND_VERIFIED` | `setup_full_env.py` writes PBKDF2 hash (FP) and generated local service secrets (TP by rule). Hardened atomic 0600 / symlink-safe writes. Post-merge CodeQL on master re-scanned the changed flow and marked alert #33 `state=fixed`; open code-scanning alerts = 0. Assessment retained in `docs/security/codeql-33-assessment.md`. |
@@ -46,15 +46,21 @@ Final run `artifacts/b_lite_20261206/chat_eval_20261205T232231Z-final.json`
 | Metric | Value |
 |---|---|
 | N | 32 |
-| Strict task success | 32/32 |
+| Strict task success (system delivery) | 32/32 |
 | Deterministic path (0 model calls) | 9 |
-| LLM first-pass success | 11 |
+| LLM first-pass success | 11/12 (of the LLM candidate path) |
 | LLM fallback (caught model error) | 1 |
-| Expected clarification/boundary | 11 |
+| Expected clarification/boundary | 7 clarify + 4 boundary = 11 |
 | Degraded | 1/32 (3.1%) |
 | Model calls | 60 |
 | Tokens (budget snapshot) | 79,942 |
 | Wall | 226.7s |
+
+The first-pass denominator is the 12 tasks that entered a model path, **not
+N=32**; the 9 deterministic SQL answers, 7 clarifications and 4 boundary cases
+never produce a model draft and must not dilute the model metric. Recomputed
+from the raw receipt by `benchmarks/b_lite_20261206/metrics_contract.py`
+(`artifacts/b_lite_20261206/metrics_recomputed_232231Z.json`).
 
 All deterministic dimensions pass 100%: eligible coverage, numeric grounding,
 forbidden/ineligible schools, province/subject consistency, citation presence,
@@ -83,7 +89,7 @@ backend Redis; dataset ref `eval-synthetic-research-20261206`; `git_sha`
 | Reasonable refusal (`no_admission_history`) | 1 |
 | System failures / transport / timeouts | 0 / 0 / 0 |
 | Sandbox executed | 11 |
-| Model calls | 77 |
+| Model calls | retired (see note) |
 | Input tokens | 347,295 |
 | Output tokens | 14,278 |
 | Wall | 387.2s |
@@ -91,6 +97,14 @@ backend Redis; dataset ref `eval-synthetic-research-20261206`; `git_sha`
 The run used the real product entrypoints; the host oracle verifies the sandbox
 analysis (`analysis` groups + `analysis_sha256`). This is synthetic engineering
 evidence, not real admissions accuracy or a provider invoice.
+
+**Model-call count note.** The historical "77" (and earlier 90/172/82/249) came
+from a request log reused across runs (90+82+77=249 cumulative lines) plus
+post-hoc journal-window attribution; it is retired as a reproducible claim. The
+harness now counts one `end`/`error` row per logical call in a fresh per-run log
+and reports attributed vs unattributed calls. A fresh 1-task run validated this
+at 7 calls, 7 attributed, 0 unattributed
+(`artifacts/remediation_20261206/research_call_count_smoke_rs4.json`).
 
 ## 4. Workflow vs Deep Agents
 
@@ -102,7 +116,7 @@ Same 12 scopes, same snapshot, same oracle. Arm A = fixed SQL + host oracle
 | Complete / partial / refusal | 10 / 1 / 1 | 10 / 1 / — |
 | Contract satisfied | 12/12 | 12/12 |
 | Fact hash match | — | 11/11 |
-| Model calls | 0 | 77 |
+| Model calls | 0 | many (historical 77 retired) |
 | Tokens | 0 | 361,573 |
 | Sandbox runs | 0 | 11 |
 | Mean latency | 0.0098s | 32.25s |
@@ -115,8 +129,9 @@ research, not structured fact retrieval.
 
 ## 5. Java / MySQL
 
-- 85 Java unit tests pass (`mvn -pl catalog -am test`, JDK 21).
-- 16 real-MySQL integration tests pass (HTTP-level: create/validate/approve/
+- 77 JVM unit tests pass (69 catalog + 8 gateway, `mvn test`, JDK 21, no database).
+- 16 real-MySQL integration tests pass (`AdmissionImportMySqlIT`, wired into the
+  `java-mysql-integration` CI job with a MySQL 8.4 service + Alembic migration; HTTP-level: create/validate/approve/
   publish, idempotency, concurrent approve/publish, rollback, NULL-major upsert,
   invisibility-until-publish, audit, auth).
 - Isolated MySQL 8.4: fresh Alembic upgrade to head `20261206_0013`; functional

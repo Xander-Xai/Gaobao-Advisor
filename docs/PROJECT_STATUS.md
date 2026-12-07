@@ -47,8 +47,11 @@ master CI is green. Production remains HOLD. The current acceptance ledger is
 - **Java admissions write domain**: import -> validate -> review -> atomic
   publish into `admission_scores`; idempotency key+hash, optimistic
   `(id,state,version)` concurrency, server-side token→role auth, audit,
-  forced-failure rollback. **VERIFIED** by 48 Java unit tests + 16 real-MySQL
-  integration tests (`AdmissionImportMySqlIT`). See
+  forced-failure rollback. **VERIFIED** by **77 JVM unit tests (69 catalog + 8
+  gateway, `mvn test`, no database) + 16 real-MySQL integration tests**
+  (`AdmissionImportMySqlIT`, MySQL 8.4 at Alembic head `20261206_0013`). The IT
+  is now wired into CI (`java-mysql-integration` job: MySQL service + Alembic
+  pre-migration; fails closed if the DB is absent). See
   `docs/business/admissions-import-governance.md`.
 - **Architecture**: `server/routes/answer_gate.py` extracted; formal-vs-labs
   boundary test; experiment API operator+feature gated. **VERIFIED** by
@@ -56,23 +59,157 @@ master CI is green. Production remains HOLD. The current acceptance ledger is
 - **CodeQL #33**: atomic 0600-from-creation credentials write; FP assessment in
   `docs/security/codeql-33-assessment.md`. Alert **not auto-dismissed** (token
   lacks `security_events` scope); dismissal rationale documented.
+- **Input-safety normalization**: prompt-injection detection now runs on an
+  NFKC-normalized, format-control-stripped *detection copy* (business input is
+  untouched), plus compact-marker matching for space/punctuation obfuscation.
+  Fixes 2 real bypasses (fullwidth and spaced-letter) with 0 false positives on
+  the benign corpus. **VERIFIED** by `tests/test_prompt_injection_adversarial.py`.
 
-### Real-model evaluation (candidate, synthetic)
+### Real-model evaluation (synthetic, single run)
 
-- Model `MiniMax-M3.1-Flash`; N=32 chat turns; deterministic oracle;
-  candidate-generated gold (not human blind).
-- **Delivered task success 32/32 (100%)**; **first-pass 16/32 (50%)**;
-  **degraded 16/32 (50%), all completed via deterministic fallback**.
+- Model `MiniMax-M3.1-Flash`; N=32 chat turns; deterministic multi-dimension
+  oracle `b-lite-chat-oracle-v2`; gold is **owner-attested, not independent
+  blind**. Metrics are recomputed from the raw receipt by
+  `benchmarks/b_lite_20261206/metrics_contract.py`.
+- **System end-to-end task success 32/32** (deterministic SQL answers 9; model
+  first-pass 11; deterministic fallback 1; expected clarification 7; correct
+  refusal 4). This is a *delivery* rate, not model accuracy.
+- **Model first-pass 11/12 = 91.7% on the LLM candidate path** (denominator =
+  tasks that actually entered a model path). It is **not** 11/32 and must not be
+  read as model accuracy.
+- Degraded 1/32 (the single fallback caught a model draft rejected by the
+  evidence gate).
+- Research, 12 synthetic tasks through the formal entrypoint: 10
+  `VERIFIED_RESEARCH`, 1 `VERIFIED_PARTIAL_RESEARCH`, 1 expected
+  `no_admission_history`, 0 transport failures, 11 Sandbox executions.
 - Paired structured comparison (12 tasks): deterministic no-model workflow
-  **12/12 @0.11s / 0 model calls** vs real-model graph **12/12 final (4/12
-  first-pass) @24.6s / ≥1 call**.
-- Receipt: `artifacts/b_lite_20261206/chat_eval_20261205T193522Z.json`;
-  comparison `artifacts/b_lite_20261206/workflow_vs_agent_20261205T193911Z.json`;
-  write-up `docs/evaluation/b-lite-real-model-eval-20261206.md`.
-- Do **not** read this as model accuracy, blind generalization, or production
+  12/12 @~0.01s / 0 calls vs Deep Agents 12/12 final (7/12 first-pass) @~12.85s /
+  25 calls. Structured tasks favor the deterministic path.
+- Receipts: chat `artifacts/b_lite_20261206/chat_eval_20261205T232231Z-final.json`
+  (recomputed: `artifacts/b_lite_20261206/metrics_recomputed_232231Z.json`);
+  research `artifacts/research_eval_20261206/research_eval_20261206T010547Z_reclassified.json`.
+  Do **not** read these as model accuracy, blind generalization or production
   readiness.
 
+### Final hard-case calibration (2026-12-07)
+
+Final clean SHA `d0528b8` (`git_dirty=false`). The 2026-12-06 round found the
+root causes; this subsection is the authoritative final calibration.
+
+- **Default product config:** 22/22 strict success; 12 deterministic, 6 LLM
+  path, 6/6 first-pass, 0 degraded, 30 calls, 93.9 s, 0 errors
+  (`artifacts/remediation_20261207/chat_eval_hard-default-clean2-20261207.json`).
+- **Model path (`GAOBAO_DETERMINISTIC_FIRST=0`):** 22/22, 16/18 first-pass,
+  2 degraded but completed, 90 calls, 298.9 s, 0 errors
+  (`chat_eval_hard-model-clean-20261207.json`). Earlier repeats produced 21/22
+  with 13/18 and 15/18 first-pass; model variability is reported, not hidden
+  (pre-final repeat raw files are not retained for the tracked-size budget).
+- **Evidence Gate A/B/C:** clean run 18/18 all arms, 0 leak, 0 false-kill
+  (`evidence_gate_abc_20261206T185029Z.json`, clean `d0528b8`). The adversarial
+  pre-final run caught a real citation-correct but inverted conclusion
+  (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill
+  0/16, rescue 1/1 (`evidence_gate_abc_20261206T172006Z.json`; **base
+  `9941b73`, tree `8c406c6`, `git_dirty=true` — a historical dirty-tree
+  experiment, not part of the clean `d0528b8` calibration**).
+- **Offline probes:** 29 probes, 0 false-kill / 0 false-accept, including 6
+  structured-association and 8 policy-conclusion probes
+  (`artifacts/remediation_20261207/evidence_gate_probes.json`).
+- **DYN-05:** the 2026-12-06 failure was an unretried `OpenAIConnectionError`,
+  not sparse data. Clean rerun is 6/6 (3 complete, 2 partial, 1 expected
+  refusal, 0 failed, 0 transport, 36 calls, 164,052/7,097 tokens, 141.8 s, 5
+  sandbox; `research_eval_20261206T185307Z.json`).
+- **Fixed workflow vs dynamic Agent (unit boundary):** the paired 2026-12-06
+  receipt is per-task mean A `0.0159 s/task` (0 calls) vs B `29.36 s/task`
+  (30 calls, contract 5/6 before the retry fix). The separate clean 2026-12-07
+  rerun is a 6-scope **whole group** of `141.8 s` total (36 calls, ≈23.6 s/task
+  mean), not a per-task figure; do not subtract `0.0159 s` from `141.8 s`. No
+  accuracy or contract advantage for the dynamic Agent on this structured
+  scope; its demonstrated value is sandbox execution and coverage/failure-
+  contract handling.
+- **Resume candidate metrics (whole-group, same frozen 22-case set):**
+  hard-set strict pass **12/22 = 54.5% → 22/22 = 100%**; model calls
+  **90 → 30 (-66.7%)**; whole-group eval wall **298.9 s → 93.9 s (-68.6%)**.
+  Limits: synthetic data, frozen regression/hard set (`independence=false`, not
+  a blind holdout), single run with model run-to-run variability; not
+  production accuracy.
+- Full Python regression: **2251 passed, 56 skipped, 3 xfailed**.
+- Write-up: `docs/evaluation/final-hard-case-20261207.md`.
+
+### Historical hard-case round (2026-12-06, superseded by 2026-12-07)
+
+The numbers below are retained as the historical root-cause round. Its
+"4 complete + 2 sparse + 1 no-data" composition and the DYN-05 "sparse-data"
+causal label were corrected in the 2026-12-07 calibration (the actual scope set
+is 3 complete + 2 `partial_missing_year` + 1 `no_data`; DYN-05 was a
+transport-retry failure).
+
+This round is additive evidence on PR #258 (candidate `df2d5f6`); it does not
+replace the 32-case baseline above.
+
+- **Evaluator corrected, not gold-relaxed.** Routing uses explicit allow-lists
+  (a `REFUSE`/empty route no longer passes an answer task; boundary no longer
+  uses `any(dims.values())`). Duplicate/foreign receipt ids raise; missing
+  dataset cases are surfaced in `coverage.missing_case_ids` instead of shrinking
+  N. `model_first_pass_rate` is a delivered-model-path rate; the new
+  `model_first_pass_strict_rate` requires `rewrite_attempts == 0` (legacy v2
+  receipts report it as unknown, not fabricated).
+- **Frozen hard set:** 22 cases (`chat_hard_cases_20261206.json`, sha256
+  `5ac374f5…46f`): 6 structured-fact traps, 4 policy-conclusion traps, 4
+  multi-turn, 2 positive controls, 6 adversarial. Gold is recomputed by rule and
+  AI-assisted/objectively verified, owner-authorized; `independence=false`
+  (not an independent blind human review).
+- **Evidence Gate A/B/C on the same real candidates** (B/C add no model calls):
+  final calibration on clean SHA `0f335f8` (`hardgate-final-0f335f8`) — A raw
+  16/17 fact-correct with 1 wrong-fact leak; B gated 0 leaks; C gate+fallback 0
+  leaks and 17/17 correct. Wrong answers passed by the gate 0/1; correct answers
+  falsely killed 0/16; fallback rescued 1/1; 82 calls, 357.1s, 0 errors. The hard
+  run delivered 12/22 strict success with 10/18 model first-pass. Prior post-fix
+  runs (`hardgate4`, `hardgate5`, `hardgate6`) reproduced wrong-pass 0 /
+  false-kill 0 / rescue 1/1. The pre-fix
+  run `hardgate2` is retained with `wrong_pass_rate=1.0` as the negative result
+  that motivated the fixes.
+- **Defects found by the experiment and fixed:** negation counted as a wrong
+  conclusion; `低5分` relative delta treated as a score claim; student score
+  attributed to a school minimum; 2024 request answered with 2025 data (new
+  `YEAR_SCOPE_MISMATCH` gate + scope-safe refusal instead of another year's
+  fallback).
+- **Dynamic research vs fixed workflow, 6 new scopes** (`DYN-01…06`: 4 complete,
+  2 sparse-year, 1 no-data): the fixed workflow satisfies the contract 6/6;
+  Deep Agents satisfies 5/6 (the 2021–2025 sparse scope `DYN-05` failed with
+  `unverified_research` after one call). Fact hash matched 4/4 where both produced
+  facts. On this paired run A is 0 calls / 0.0159 s per-task mean; B is 30 calls
+  / 135,549 tokens / 29.36 s per-task mean with 4 sandbox executions (same
+  unit; the later clean whole-group rerun is reported separately above). A repeat run had B 6/6 (35 calls / 162,250 tokens /
+  31.35s), so there is observed run-to-run instability. **Conclusion: no
+  accuracy or contract advantage, plus instability, for the dynamic Agent on the
+  approved structured research scope.** Its demonstrated value is sandbox
+  execution and coverage/failure contract handling; the dynamic-superiority
+  claim is narrowed to genuinely adaptive multi-source tasks outside this scope.
+- Receipts: `artifacts/b_lite_20261206/chat_eval_hardgate-final-0f335f8.json`,
+  `artifacts/b_lite_20261206/evidence_gate_abc_20261206T145946Z.json`,
+  `artifacts/research_eval_20261206/research_eval_20261206T150333Z.json`,
+  `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json`.
+  Write-up: `docs/evaluation/hard-case-and-dynamic-20261206.md`.
+
+### Research model-call accounting (remediated 2026-12-06)
+
+The historical "77 calls" (and earlier 90/172/82/249) came from a request log
+reused across runs (90+82+77=249 cumulative lines) with post-hoc journal-window
+attribution. That figure is **retired as a resume claim**. The harness now counts
+at a single boundary — one `end`/`error` row per logical model call in a
+**fresh per-run log** — and reports attributed vs unattributed calls explicitly.
+Each row is now attributed to exactly one task; overlapping journal windows are
+surfaced (`model_calls_window_overlaps`) instead of double-counted. Validated on
+a live 1-task run: 7 calls, 7 attributed, 0 unattributed
+(`artifacts/remediation_20261206/research_call_count_smoke_rs4.json`), and on the
+new 6-scope run: **30 calls, 30 attributed, 0 unattributed, 0 overlap ambiguity**
+(`artifacts/research_eval_20261206/research_eval_20261206T150333Z.json`; repeat
+`…122931Z` = 35/35); a
+transient provider failure in another run produced an explicit `error` row
+(8 calls) rather than being hidden.
+
 ### Still external (unchanged)
+
 
 Authorized real admissions data + independent human gold; provider billing/real
 429 contract; production UAT/HA/SLO/multi-tenant; RAG retrieval gold (owned by
@@ -137,8 +274,14 @@ Agent/Java/RAG/Memory capability.
 | Redis governor two-process | 5/15/0 | v3.2.1 `34c9fac` | local test quota | not provider contract |
 | **This round research** | **1/1 VERIFIED_RESEARCH** | **v3.2.2 candidate `ecf93f8` tree** | synthetic, MiniMax-M3.1-Flash | single approved cohort |
 | **This round chat smoke** | **3/3 rubric** | **v3.2.2 candidate `ecf93f8` tree** | synthetic, MiniMax-M3.1-Flash | smoke only; F08 caveat |
+| **Final hard set / default** | **22/22** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 12 det / 6 LLM, 6/6 first-pass; not real accuracy |
+| **Final hard set / model path** | **22/22, 16/18 first-pass** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 2 degraded; earlier repeats 21/22 |
+| **Final Evidence Gate A/B/C** | **A 16/18, 1 leak → B/C 0; 0/1, 0/16, 1/1** | 2026-12-07 pre-final dirty + clean | synthetic, same candidates | `ADV-POL-16` real wrong-conclusion catch |
+| **Final dynamic research (6)** | **6/6; 3/2/1; 0 transport** | 2026-12-07 `d0528b8` | synthetic, MiniMax + sandbox | DYN-05 transport retry fixed |
+| **Final full Python suite** | **2251 passed / 56 skipped / 3 xfailed** | 2026-12-07 `d0528b8` | pytest | not a production claim |
 
-Full receipts live outside Git under `/home/dev/private/closeout-20261205/`.
+Full receipts live outside Git under `/home/dev/private/closeout-20261205/` and
+in `artifacts/remediation_20261207/` for the 2026-12-07 calibration.
 
 
 

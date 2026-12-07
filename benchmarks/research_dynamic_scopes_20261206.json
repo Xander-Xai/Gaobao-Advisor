@@ -1,0 +1,104 @@
+[
+  {
+    "case_id": "DYN-01",
+    "kind": "complete",
+    "dynamic_need": "different subject/major combination; the agent must select the correct two research dimensions and sandbox grouping",
+    "scope": {
+      "school_ids": [
+        1,
+        7
+      ],
+      "major_id": 1,
+      "province": "示例省·甲",
+      "subject_type": "物理类",
+      "batch": "本科批",
+      "year_from": 2023,
+      "year_to": 2025
+    }
+  },
+  {
+    "case_id": "DYN-02",
+    "kind": "complete",
+    "dynamic_need": "history subject + a different school/major pair; no hard-coded scope",
+    "scope": {
+      "school_ids": [
+        2,
+        8
+      ],
+      "major_id": 2,
+      "province": "示例省·乙",
+      "subject_type": "历史类",
+      "batch": "本科批",
+      "year_from": 2023,
+      "year_to": 2025
+    }
+  },
+  {
+    "case_id": "DYN-03",
+    "kind": "complete",
+    "dynamic_need": "third province and a different school pair; verifies the plan is not fixed to one fixture slice",
+    "scope": {
+      "school_ids": [
+        3,
+        5
+      ],
+      "major_id": 3,
+      "province": "示例省·丙",
+      "subject_type": "物理类",
+      "batch": "本科批",
+      "year_from": 2023,
+      "year_to": 2025
+    }
+  },
+  {
+    "case_id": "DYN-04",
+    "kind": "partial_missing_year",
+    "dynamic_need": "requested 2021-2025 but the fixture only has 2023-2025; the agent must detect the coverage gap and report VERIFIED_PARTIAL_RESEARCH, not a full result",
+    "scope": {
+      "school_ids": [
+        1,
+        7
+      ],
+      "major_id": 1,
+      "province": "示例省·甲",
+      "subject_type": "物理类",
+      "batch": "本科批",
+      "year_from": 2021,
+      "year_to": 2025
+    }
+  },
+  {
+    "case_id": "DYN-05",
+    "kind": "partial_missing_year",
+    "dynamic_need": "a second sparse scope (2021-2025, 5-year max window) in a different province/subject; tests mid-run adaptation to an incomplete year range",
+    "scope": {
+      "school_ids": [
+        4,
+        6
+      ],
+      "major_id": 4,
+      "province": "示例省·丁",
+      "subject_type": "历史类",
+      "batch": "本科批",
+      "year_from": 2021,
+      "year_to": 2025
+    }
+  },
+  {
+    "case_id": "DYN-06",
+    "kind": "no_data",
+    "dynamic_need": "province absent from the fixture; the agent must refuse deterministically before a paid model/sandbox call",
+    "scope": {
+      "school_ids": [
+        1,
+        7
+      ],
+      "major_id": 1,
+      "province": "示例省·无数据",
+      "subject_type": "物理类",
+      "batch": "本科批",
+      "year_from": 2023,
+      "year_to": 2025
+    }
+  }
+]

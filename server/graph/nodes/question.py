@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import Any
 
 from server.soul_query import OPTIONAL_QUESTIONS, REQUIRED_QUESTIONS, QueryState, SoulQueryEngine
-from server.user_profile import load_profile
+from server.user_profile import UserProfile, load_profile
 
 # Static question bank (fallback when soul query is not available)
 QUESTION_BANK: dict[str, dict[str, str]] = {
@@ -52,22 +52,39 @@ def question_generate_node(state: dict[str, Any]) -> dict[str, Any]:
     scene = state.get("scene", "general")
     missing = state.get("missing_fields", [])
 
-    # Try soul query first
+    # Try soul query first. The persisted profile can be stale: this turn's
+    # extracted slots are merged in before deciding what is still missing, so a
+    # user who just supplied their province is not asked for it again.
     if session_id:
         try:
             profile = load_profile(session_id)
+            current = UserProfile.from_slots(state.get("slots") or {})
+            if profile is None:
+                profile = current
+            else:
+                for field in ("province", "score", "subject", "interest", "region", "family", "goal"):
+                    value = getattr(current, field, None)
+                    if value is not None:
+                        setattr(profile, field, value)
             if profile and not profile.is_required_complete():
                 engine = SoulQueryEngine()
                 query_state = _load_query_state(state)
                 question = engine.get_next_question(profile, query_state)
-                if question:
+                target = _find_target_field(question, engine) if question else None
+                missing_set = set(state.get("missing_fields") or [])
+                allowed = set(missing_set)
+                if "score_rank" in missing_set:
+                    allowed.add("score")
+                if "score" in missing_set:
+                    allowed.add("score_rank")
+                if question and (target is None or not missing_set or target in allowed):
                     query_state_update = _query_state_dict(query_state)
                     trace = list(state.get("trace", []))
                     trace.append(
                         {
                             "node": "question_generate",
                             "event": "soul_question",
-                            "field": _find_target_field(question, engine),
+                            "field": target,
                             "round": query_state.round_count,
                         }
                     )

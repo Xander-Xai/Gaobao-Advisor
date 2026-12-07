@@ -46,6 +46,7 @@ _TRANSIENT_ERROR_NAMES = frozenset(
     {
         "APIConnectionError",
         "APITimeoutError",
+        "OpenAIConnectionError",
         "ConnectError",
         "ConnectTimeout",
         "NetworkError",
@@ -112,7 +113,14 @@ def is_retryable_error(exc: BaseException) -> bool:
         return status in RETRYABLE_STATUS_CODES
     if isinstance(exc, (ConnectionError, TimeoutError)):
         return True
-    return type(exc).__name__ in _TRANSIENT_ERROR_NAMES
+    name = type(exc).__name__
+    if name in _TRANSIENT_ERROR_NAMES:
+        return True
+    # Provider SDKs commonly subclass their transport error without keeping
+    # the exact base-class name (observed: ``OpenAIConnectionError`` from the
+    # MiniMax-compatible endpoint). Retry any explicit *ConnectionError /
+    # *TimeoutError class as well as the named set above.
+    return name.endswith(("ConnectionError", "TimeoutError"))
 
 
 def _status_code(exc: BaseException) -> int | None:

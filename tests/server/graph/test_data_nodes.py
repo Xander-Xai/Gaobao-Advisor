@@ -31,14 +31,27 @@ class TestDataQueryNode:
 
         class _FakeDataQuery:
             @staticmethod
+            def query_eligible_schools(**kwargs):
+                calls["match"] = kwargs
+                return [{"school_name": "示例大学（合成）"}]
+
+            @staticmethod
             def query_match_schools_v2(**kwargs):
                 calls["match"] = kwargs
                 return [{"school_name": "示例大学（合成）"}]
 
             @staticmethod
-            def query_yi_fen_yi_duan(province, score, subject_type):
+            def query_yi_fen_yi_duan(province, score, subject_type, year=None):
                 calls["rank"] = (province, score, subject_type)
                 return {"rank": 123, "score": score}
+
+            @staticmethod
+            def known_years():
+                return {2025}
+
+            @staticmethod
+            def known_school_names():
+                return {"示例大学（合成）"}
 
             @staticmethod
             def query_schools_by_major(**kwargs):
