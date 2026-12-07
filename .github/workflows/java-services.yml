@@ -10,7 +10,9 @@ on:
       - 'scripts/verify_java_*'
       - 'scripts/setup_full_env.py'
       - 'server/main.py'
+      - 'server/routes/health.py'
       - 'server/middleware/ratelimit.py'
+      - 'db/database.py'
       - 'benchmarks/load/**'
       - '.github/workflows/java-services.yml'
   pull_request:
@@ -19,6 +21,12 @@ on:
       - 'docker-compose.java.yml'
       - 'deploy/java/**'
       - 'scripts/verify_java_*'
+      - 'scripts/setup_full_env.py'
+      - 'server/main.py'
+      - 'server/routes/health.py'
+      - 'server/middleware/ratelimit.py'
+      - 'db/database.py'
+      - 'benchmarks/load/**'
       - '.github/workflows/java-services.yml'
 
 concurrency:
@@ -43,7 +51,7 @@ jobs:
             java-services/pom.xml
             java-services/gateway/pom.xml
             java-services/catalog/pom.xml
-      - name: Maven unit verification (77 JVM unit tests; no database)
+      - name: Maven unit verification (JVM unit tests; no database)
         run: mvn -B -ntp -f java-services/pom.xml verify
 
   java-mysql-integration:
