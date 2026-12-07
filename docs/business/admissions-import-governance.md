@@ -29,12 +29,16 @@ is introduced.
 
 ```
 DRAFT ──▶ VALIDATING ──▶ VALIDATED ──▶ APPROVED ──▶ PUBLISHED
-              │               │
-              ▼               ▼
-      VALIDATION_FAILED     REJECTED
-              │
-              └──▶ VALIDATING (retry)
+  │           │              │
+  │           ▼              ▼
+  │   VALIDATION_FAILED    REJECTED
+  │           │
+  └───────────┴──▶ VALIDATING (retry)
 ```
+
+`DRAFT` and `VALIDATION_FAILED` may also be closed via `/reject`, so a bad or
+abandoned batch does not stay open forever. `PUBLISHED` and `REJECTED` remain
+terminal.
 
 * Transitions live in `AdmissionImportState` and are enforced server-side.
 * Clients cannot set a state: the URL selects exactly one legal edge
@@ -85,6 +89,12 @@ this against MySQL 8.4.
   effects); same key + different hash returns `409 IDEMPOTENCY_CONFLICT`.
 * Approve/publish use optimistic `(id, state, version)` updates, so concurrent
   requests produce exactly one winner and one 409 (covered by 2-thread tests).
+* Publish retry after a lost response is read-only **only** when the caller
+  reuses the original `X-Request-Id`: the service returns the committed
+  `admission_publish_log` counts without re-upserting or writing another
+  log/audit row. A missing or different request id still returns
+  `409 PUBLISH_ALREADY_COMMITTED`, preserving the one-winner/one-409
+  concurrency contract.
 
 ## Authentication
 

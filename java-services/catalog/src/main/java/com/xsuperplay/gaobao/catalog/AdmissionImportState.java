@@ -7,15 +7,18 @@ import java.util.Set;
 
 /**
  * Explicit admission-import lifecycle. The only legal edges are declared here;
- * no HTTP payload can move a batch straight into a terminal state.
+ * no HTTP payload can set a target state directly (the endpoint selects the
+ * edge), and {@code PUBLISHED}/{@code REJECTED} are terminal.
  *
  * <pre>
  *   DRAFT ──▶ VALIDATING ──▶ VALIDATED ──▶ APPROVED ──▶ PUBLISHED
- *                 │               │
- *                 ▼               ▼
- *         VALIDATION_FAILED     REJECTED
- *                 │
- *                 └──▶ VALIDATING (retry)
+ *     │            │              │
+ *     │            ▼              ▼
+ *     │     VALIDATION_FAILED   REJECTED
+ *     │            │
+ *     └────────────┴──▶ VALIDATING (retry)
+ *
+ *   DRAFT and VALIDATION_FAILED may also be closed via /reject.
  * </pre>
  */
 public enum AdmissionImportState {
@@ -31,9 +34,9 @@ public enum AdmissionImportState {
             new EnumMap<>(AdmissionImportState.class);
 
     static {
-        ALLOWED.put(DRAFT, EnumSet.of(VALIDATING));
+        ALLOWED.put(DRAFT, EnumSet.of(VALIDATING, REJECTED));
         ALLOWED.put(VALIDATING, EnumSet.of(VALIDATED, VALIDATION_FAILED));
-        ALLOWED.put(VALIDATION_FAILED, EnumSet.of(VALIDATING));
+        ALLOWED.put(VALIDATION_FAILED, EnumSet.of(VALIDATING, REJECTED));
         ALLOWED.put(VALIDATED, EnumSet.of(APPROVED, REJECTED));
         ALLOWED.put(APPROVED, EnumSet.of(PUBLISHED));
         ALLOWED.put(PUBLISHED, EnumSet.noneOf(AdmissionImportState.class));

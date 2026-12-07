@@ -149,6 +149,48 @@ class AdmissionImportMySqlIT {
     }
 
     @Test
+    void draftAndValidationFailedBatchesCanBeRejected() throws Exception {
+        long draft = createViaHttp(OP, "reject-draft", request(
+                row(1L, 10L, "示例省", 2025, "本科一批", "物理", 650, 660.0, 670, 1000, 5)));
+        HttpResponse<String> draftRejected = request(
+                "POST", BASE + "/" + draft + "/reject", REV, null, "{\"reason\":\"abandoned\"}");
+        assertEquals(200, draftRejected.statusCode(), draftRejected.body());
+        assertEquals("REJECTED", batchState(draft));
+        assertEquals(409, request("POST", BASE + "/" + draft + "/validate", OP, null, null).statusCode());
+
+        long failed = createViaHttp(OP, "reject-invalid", request(
+                row(1L, 10L, "示例省", 2025, "本科一批", "物理", 1100, 1110.0, 1200, 1000, 5)));
+        assertEquals("VALIDATION_FAILED", validateViaHttp(OP, failed).get("batch").get("state").asString());
+        HttpResponse<String> failedRejected = request(
+                "POST", BASE + "/" + failed + "/reject", REV, null, "{\"reason\":\"invalid\"}");
+        assertEquals(200, failedRejected.statusCode(), failedRejected.body());
+        assertEquals("REJECTED", batchState(failed));
+        assertEquals(409, request("POST", BASE + "/" + failed + "/reject", REV, null, "{}").statusCode());
+        assertEquals(0, countScores());
+    }
+
+    @Test
+    void republishingPublishedBatchReplaysOutcomeReadOnly() throws Exception {
+        long id = createViaHttp(OP, "publish-replay", request(
+                row(1L, 10L, "示例省", 2025, "本科一批", "物理", 650, 660.0, 670, 1000, 5)));
+        validateViaHttp(OP, id);
+        approveViaHttp(REV, id);
+        JsonNode first = publishViaHttp(PUB, id, "publish-replay-request");
+        JsonNode replay = publishViaHttp(PUB, id, "publish-replay-request");
+
+        assertEquals("PUBLISHED", replay.get("state").asString());
+        assertEquals(first.get("published_records").asInt(), replay.get("published_records").asInt());
+        assertEquals(first.get("inserted_count").asInt(), replay.get("inserted_count").asInt());
+        assertEquals(first.get("updated_count").asInt(), replay.get("updated_count").asInt());
+        assertEquals(1, count("SELECT COUNT(*) FROM admission_publish_log WHERE batch_id = " + id));
+        assertEquals(1, count("SELECT COUNT(*) FROM operation_audit_logs"
+                + " WHERE action = 'admission_import.publish' AND resource_id = '" + id + "'"));
+        assertEquals(1, countScores());
+        assertEquals(409, request("POST", BASE + "/" + id + "/publish", PUB, null, null, "different-request")
+                .statusCode());
+    }
+
+    @Test
     void duplicateBusinessKeyWithinBatchIsRejected() throws Exception {
         ImportRecordInput duplicated = row(
                 1L, 10L, "示例省", 2025, "本科一批", "物理", 650, 660.0, 670, 1000, 5);
@@ -382,14 +424,28 @@ class AdmissionImportMySqlIT {
         return actionJson(token, id, "publish");
     }
 
+    private JsonNode publishViaHttp(String token, long id, String requestId) throws Exception {
+        return actionJson(token, id, "publish", requestId);
+    }
+
     private JsonNode actionJson(String token, long id, String action) throws Exception {
-        HttpResponse<String> response = request("POST", BASE + "/" + id + "/" + action, token, null, null);
+        return actionJson(token, id, action, null);
+    }
+
+    private JsonNode actionJson(String token, long id, String action, String requestId) throws Exception {
+        HttpResponse<String> response = request("POST", BASE + "/" + id + "/" + action, token, null, null, requestId);
         assertEquals(200, response.statusCode(), response.body());
         return objectMapper.readTree(response.body());
     }
 
     private HttpResponse<String> request(
             String method, String path, String token, String idempotencyKey, String body) throws Exception {
+        return request(method, path, token, idempotencyKey, body, null);
+    }
+
+    private HttpResponse<String> request(
+            String method, String path, String token, String idempotencyKey, String body, String requestId)
+            throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                 .header("Content-Type", "application/json");
         if (token != null) {
@@ -397,6 +453,9 @@ class AdmissionImportMySqlIT {
         }
         if (idempotencyKey != null) {
             builder.header("Idempotency-Key", idempotencyKey);
+        }
+        if (requestId != null) {
+            builder.header("X-Request-Id", requestId);
         }
         if ("GET".equals(method)) {
             builder.GET();

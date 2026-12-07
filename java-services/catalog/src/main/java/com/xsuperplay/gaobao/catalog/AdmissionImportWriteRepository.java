@@ -78,6 +78,9 @@ public class AdmissionImportWriteRepository {
             String issuesJson) {
     }
 
+    public record PublishLogRow(int recordCount, int insertedCount, int updatedCount) {
+    }
+
     // ---------------------------------------------------------------- requests
 
     /**
@@ -348,6 +351,30 @@ public class AdmissionImportWriteRepository {
                         + "  min_score = new.min_score, avg_score = new.avg_score, max_score = new.max_score,"
                         + "  min_rank = new.min_rank, plan_count = new.plan_count",
                 args);
+    }
+
+    public Optional<PublishLogRow> findPublishLog(long batchId) {
+        List<PublishLogRow> rows = jdbc.query(
+                "SELECT record_count, inserted_count, updated_count FROM admission_publish_log"
+                        + " WHERE batch_id = :batchId ORDER BY id DESC LIMIT 1",
+                new MapSqlParameterSource("batchId", batchId),
+                (rs, n) -> new PublishLogRow(
+                        rs.getInt("record_count"),
+                        rs.getInt("inserted_count"),
+                        rs.getInt("updated_count")));
+        return rows.stream().findFirst();
+    }
+
+    /** Request id of the committed publish, used to authenticate a read-only retry replay. */
+    public Optional<String> findPublishAuditRequestId(long batchId) {
+        List<String> rows = jdbc.queryForList(
+                "SELECT request_id FROM operation_audit_logs"
+                        + " WHERE resource_type = 'admission_import_batch' AND resource_id = :id"
+                        + " AND action = 'admission_import.publish' AND outcome = 'PUBLISHED'"
+                        + " ORDER BY id DESC LIMIT 1",
+                new MapSqlParameterSource("id", Long.toString(batchId)),
+                String.class);
+        return rows.stream().findFirst();
     }
 
     public void insertPublishLog(

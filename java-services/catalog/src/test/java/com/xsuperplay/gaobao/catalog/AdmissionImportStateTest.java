@@ -16,6 +16,8 @@ class AdmissionImportStateTest {
         assertTrue(AdmissionImportState.VALIDATING.canTransitionTo(AdmissionImportState.VALIDATED));
         assertTrue(AdmissionImportState.VALIDATING.canTransitionTo(AdmissionImportState.VALIDATION_FAILED));
         assertTrue(AdmissionImportState.VALIDATION_FAILED.canTransitionTo(AdmissionImportState.VALIDATING));
+        assertTrue(AdmissionImportState.DRAFT.canTransitionTo(AdmissionImportState.REJECTED));
+        assertTrue(AdmissionImportState.VALIDATION_FAILED.canTransitionTo(AdmissionImportState.REJECTED));
         assertTrue(AdmissionImportState.VALIDATED.canTransitionTo(AdmissionImportState.APPROVED));
         assertTrue(AdmissionImportState.VALIDATED.canTransitionTo(AdmissionImportState.REJECTED));
         assertTrue(AdmissionImportState.APPROVED.canTransitionTo(AdmissionImportState.PUBLISHED));
