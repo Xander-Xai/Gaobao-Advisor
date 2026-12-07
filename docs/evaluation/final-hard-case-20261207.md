@@ -106,9 +106,14 @@ conclusion (`ADV-POL-16`, "顺序不重要"). The gate rejected it:
 
 Receipt: `artifacts/remediation_20261207/evidence_gate_abc_20261206T172006Z.json`
 (source `chat_eval_hard-model3-20261207.json`, `git_dirty=true`, labelled as the
-adversarial pre-final run). The remaining `HARD-POL-07` miss in that run is a
-lexical required-term miss ("一旦投档" vs the exact oracle term "一次投档"), not a
-wrong fact; the final clean run does not have that miss.
+adversarial pre-final run). **Version attribution:** this historical dirty-tree
+experiment belongs to base commit `9941b73` (tree `8c406c6`, `git_dirty=true`),
+not to the clean final calibration `d0528b8`; it is retained only as the
+adversarial catch evidence. The authoritative clean Evidence Gate result is
+`evidence_gate_abc_20261206T185029Z.json` on `d0528b8`. The remaining
+`HARD-POL-07` miss in that run is a lexical required-term miss ("一旦投档" vs the
+exact oracle term "一次投档"), not a wrong fact; the final clean run does not
+have that miss.
 
 ### Offline gate probes
 
@@ -157,20 +162,48 @@ Per task: DYN-01/02/03 `VERIFIED_RESEARCH`; DYN-04/05
 
 | Metric | Fixed workflow (A) | Deep Agents (B) |
 |---|---:|---:|
-| Contract | 6/6 | 6/6 |
-| Model calls | 0 | 36 |
-| Tokens | 0 | 164,052 / 7,097 |
-| Wall | 0.0159 s | 141.8 s |
-| Sandbox executions | 0 | 5 |
+| Contract (paired run) | 6/6 | 5/6 (DYN-05 transport) |
+| Model calls (paired run) | 0 | 30 |
+| Tokens (paired run) | 0 | 135,549 |
+| Wall, per-task mean (paired run) | 0.0159 s/task | 29.36 s/task |
+| Sandbox executions (paired run) | 0 | 4 |
 
-A is the deterministic arm from the prior paired receipt
+Clean 2026-12-07 rerun (dynamic only, whole group of 6 scopes): contract 6/6,
+36 attributed calls, 164,052 / 7,097 tokens, **141.8 s total (≈23.6 s/task
+mean)**, 5 sandbox executions.
+
+**Metric-unit boundary:** the fixed-workflow `0.0159 s` and the dynamic
+`29.36 s` are **per-task means from the same paired 2026-12-06 receipt**
 (`artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json`);
-the fixed-workflow code path is unchanged. **No accuracy or contract advantage
-for the dynamic Agent on this approved structured scope, at materially higher
-cost and latency.** Its demonstrated value is sandbox execution and
+the `141.8 s` is the **whole-group total of the separate clean rerun**, not a
+per-task figure. Do not subtract `0.0159 s` from `141.8 s`, and do not present
+them as one "vs" comparison. A is the deterministic arm from that paired
+receipt; the fixed-workflow code path is unchanged. **No accuracy or contract
+advantage for the dynamic Agent on this approved structured scope, at materially
+higher cost and latency.** Its demonstrated value is sandbox execution and
 coverage/failure contract handling, not correctness superiority. The earlier
 2026-12-06 observation of 5/6 and the later 6/6 are both retained: the failure
 was a transport-retry gap, not evidence that sparse data defeats the Agent.
+
+## 5a. Resume candidate metrics (whole-group, same frozen 22-case set)
+
+These are the primary resume candidate metrics. All are on the **same frozen
+22-case hard set** and are **whole-group** figures, not single-task latencies.
+
+| Metric | Before | After | Change |
+|---|---:|---:|---:|
+| Hard-set strict pass rate | 12/22 = **54.5%** (`hardgate-final-0f335f8`) | 22/22 = **100%** (default product config) | +45.5 pp |
+| Model calls | 90 (model-path ablation) | 30 (default product config) | **-66.7%** |
+| Whole-group eval wall | 298.9 s (model-path ablation) | 93.9 s (default product config) | **-68.6%** |
+
+Reading rule: the pass-rate row is before→after on the frozen set; the call and
+wall rows compare the model-path ablation (90 calls / 298.9 s) with the default
+product config (30 calls / 93.9 s) on the same set, both at 22/22. These are
+**not** the per-task means in §5. Limits to keep attached: synthetic
+`SYNTHETIC_DEMO` data; frozen regression/hard set (not an independent holdout or
+blind human review, `independence=false`); single-run observation with observed
+model run-to-run variability (earlier repeats 21/22); not production admissions
+accuracy.
 
 ## 6. Reproduce
 

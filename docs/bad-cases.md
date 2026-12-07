@@ -204,7 +204,7 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 ## Case 15 — 动态 Agent 在受控研究范围没有准确率收益
 
 - **业务背景**: 验证“Deep Agents 动态研究”是否比固定 Workflow 更好，而不是只保留历史结论。
-- **故障现象**: 6 个新范围（3 完整、2 `partial_missing_year`、1 无数据）经真实 Deep Agents + Sandbox + 宿主 Oracle：固定 Workflow 契约 6/6，Deep Agents 首次 5/6（2021–2025 范围 `DYN-05` 以 `unverified_research` 失败），事实哈希 4/4；固定臂 0 次模型调用 / 0.0159s，Deep Agents 30 次调用 / 135,549 tokens / 29.36s。**后续定位**：`DYN-05` 的真实原因是第 4 次模型调用遇到 `OpenAIConnectionError`，该异常未被重试分类覆盖，任务被上层记为 `unverified_research`；不是稀疏数据本身。修复重试后干净轮 6/6（36 calls / 164,052+7,097 tokens / 141.8s / 5 sandbox / 0 transport）。
+- **故障现象**: 6 个新范围（3 完整、2 `partial_missing_year`、1 无数据）经真实 Deep Agents + Sandbox + 宿主 Oracle：固定 Workflow 契约 6/6，Deep Agents 首次 5/6（2021–2025 范围 `DYN-05` 以 `unverified_research` 失败），事实哈希 4/4；同一配对轮中固定臂 0 次模型调用 / 0.0159s（单任务均值），Deep Agents 30 次调用 / 135,549 tokens / 29.36s（单任务均值）。**后续定位**：`DYN-05` 的真实原因是第 4 次模型调用遇到 `OpenAIConnectionError`，该异常未被重试分类覆盖，任务被上层记为 `unverified_research`；不是稀疏数据本身。修复重试后干净轮 6/6（6 范围整组 36 calls / 164,052+7,097 tokens / 141.8s 总耗时 / 5 sandbox / 0 transport）——整组总耗时与上面的单任务均值不可直接相减。
 - **发现方式**: 新 scopes 文件 + 正式入口真实执行 + 配对脚本 `research_workflow_vs_deepagents.py`。
 - **根因定位**: ①受控 Harness 的审批范围被刻意限制为两个维度（admission-history / enrollment-plans）+ 固定 SQL + 沙箱描述性分析，这是正确性与治理的设计边界；②`DYN-05` 的失败不是动态 Agent 的准确率问题，而是 `OpenAIConnectionError` 未进入重试集合的传输恢复缺口。
 - **源码/证据**: `benchmarks/research_eval_synthetic_12.py`、`benchmarks/research_workflow_vs_deepagents.py`、`benchmarks/research_dynamic_scopes_20261206.json`；`artifacts/research_eval_20261206/research_eval_20261206T122931Z.json`、`…T122954Z.json`。

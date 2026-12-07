@@ -104,11 +104,13 @@ root causes; this subsection is the authoritative final calibration.
   (`chat_eval_hard-model-clean-20261207.json`). Earlier repeats produced 21/22
   with 13/18 and 15/18 first-pass; model variability is reported, not hidden
   (pre-final repeat raw files are not retained for the tracked-size budget).
-- **Evidence Gate A/B/C:** clean run 18/18 all arms, 0 leak, 0 false-kill. The
-  adversarial pre-final run caught a real citation-correct but inverted
-  conclusion (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1,
-  false-kill 0/16, rescue 1/1
-  (`evidence_gate_abc_20261206T172006Z.json`).
+- **Evidence Gate A/B/C:** clean run 18/18 all arms, 0 leak, 0 false-kill
+  (`evidence_gate_abc_20261206T185029Z.json`, clean `d0528b8`). The adversarial
+  pre-final run caught a real citation-correct but inverted conclusion
+  (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill
+  0/16, rescue 1/1 (`evidence_gate_abc_20261206T172006Z.json`; **base
+  `9941b73`, tree `8c406c6`, `git_dirty=true` — a historical dirty-tree
+  experiment, not part of the clean `d0528b8` calibration**).
 - **Offline probes:** 29 probes, 0 false-kill / 0 false-accept, including 6
   structured-association and 8 policy-conclusion probes
   (`artifacts/remediation_20261207/evidence_gate_probes.json`).
@@ -116,10 +118,20 @@ root causes; this subsection is the authoritative final calibration.
   not sparse data. Clean rerun is 6/6 (3 complete, 2 partial, 1 expected
   refusal, 0 failed, 0 transport, 36 calls, 164,052/7,097 tokens, 141.8 s, 5
   sandbox; `research_eval_20261206T185307Z.json`).
-- **Fixed workflow vs dynamic Agent:** both 6/6; A 0 calls / 0.0159 s, B 36
-  calls / 141.8 s. No accuracy or contract advantage for the dynamic Agent on
-  this structured scope; its demonstrated value is sandbox execution and
-  coverage/failure-contract handling.
+- **Fixed workflow vs dynamic Agent (unit boundary):** the paired 2026-12-06
+  receipt is per-task mean A `0.0159 s/task` (0 calls) vs B `29.36 s/task`
+  (30 calls, contract 5/6 before the retry fix). The separate clean 2026-12-07
+  rerun is a 6-scope **whole group** of `141.8 s` total (36 calls, ≈23.6 s/task
+  mean), not a per-task figure; do not subtract `0.0159 s` from `141.8 s`. No
+  accuracy or contract advantage for the dynamic Agent on this structured
+  scope; its demonstrated value is sandbox execution and coverage/failure-
+  contract handling.
+- **Resume candidate metrics (whole-group, same frozen 22-case set):**
+  hard-set strict pass **12/22 = 54.5% → 22/22 = 100%**; model calls
+  **90 → 30 (-66.7%)**; whole-group eval wall **298.9 s → 93.9 s (-68.6%)**.
+  Limits: synthetic data, frozen regression/hard set (`independence=false`, not
+  a blind holdout), single run with model run-to-run variability; not
+  production accuracy.
 - Full Python regression: **2251 passed, 56 skipped, 3 xfailed**.
 - Write-up: `docs/evaluation/final-hard-case-20261207.md`.
 
@@ -165,8 +177,9 @@ replace the 32-case baseline above.
   2 sparse-year, 1 no-data): the fixed workflow satisfies the contract 6/6;
   Deep Agents satisfies 5/6 (the 2021–2025 sparse scope `DYN-05` failed with
   `unverified_research` after one call). Fact hash matched 4/4 where both produced
-  facts. A is 0 calls / 0.0159s; B is 30 calls / 135,549 tokens / 29.36s with 4
-  sandbox executions. A repeat run had B 6/6 (35 calls / 162,250 tokens /
+  facts. On this paired run A is 0 calls / 0.0159 s per-task mean; B is 30 calls
+  / 135,549 tokens / 29.36 s per-task mean with 4 sandbox executions (same
+  unit; the later clean whole-group rerun is reported separately above). A repeat run had B 6/6 (35 calls / 162,250 tokens /
   31.35s), so there is observed run-to-run instability. **Conclusion: no
   accuracy or contract advantage, plus instability, for the dynamic Agent on the
   approved structured research scope.** Its demonstrated value is sandbox

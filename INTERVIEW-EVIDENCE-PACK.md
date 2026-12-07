@@ -44,10 +44,12 @@ that separates delivered success from first-pass success."
    B (evidence-gated) / C (gate+fallback) on the **same** real candidates. The
    adversarial run caught a real citation-correct but inverted conclusion
    (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill
-   0/16, rescue 1/1. The final clean run had 18/18 correct on all three arms,
-   0 leak, 0 false-kill. 29 offline probes (6 association, 8 conclusion) show
-   0 false-kill / 0 false-accept. Gold is AI-assisted/objectively verified,
-   owner-authorized, not blind.
+   0/16, rescue 1/1. That adversarial run is a **historical dirty-tree
+   experiment on base `9941b73` (tree `8c406c6`, `git_dirty=true`)** and is not
+   part of the clean `d0528b8` calibration. The final clean run had 18/18
+   correct on all three arms, 0 leak, 0 false-kill. 29 offline probes
+   (6 association, 8 conclusion) show 0 false-kill / 0 false-accept. Gold is
+   AI-assisted/objectively verified, owner-authorized, not blind.
 5. **Real Deep Agents research evidence** — Ran 12 formal synthetic research
    tasks through the product endpoints → supervisor → Deep Agents → fixed SQL →
    Docker sandbox → host oracle: 10 complete, 1 partial, 1 expected refusal, 0
@@ -56,11 +58,14 @@ that separates delivered success from first-pass success."
    `no_data`) now satisfies the contract **6/6** for both the fixed workflow and
    Deep Agents. The earlier Deep Agents 5/6 failure was an unretried
    `OpenAIConnectionError`, not sparse data (fixed in this round). Final clean
-   Deep Agents: 36 attributed calls, 164,052 input / 7,097 output tokens, 141.8s,
-   5 sandbox executions, 0 transport failures. Fixed workflow: 6/6, 0 calls,
-   0.0159s. The honest claim remains **no accuracy/contract advantage on the
-   approved structured scope**, at materially higher cost/latency; dynamic value
-   is sandbox execution and coverage/failure handling.
+   Deep Agents: 36 attributed calls, 164,052 input / 7,097 output tokens, 141.8s
+   (6-scope whole-group total, ≈23.6s/task mean), 5 sandbox executions, 0
+   transport failures. The paired 2026-12-06 receipt gives per-task means:
+   fixed workflow 6/6, 0 calls, 0.0159s/task vs dynamic 29.36s/task. The 0.0159s
+   and 141.8s are different units and must not be subtracted. The honest claim
+   remains **no accuracy/contract advantage on the approved structured scope**,
+   at materially higher cost/latency; dynamic value is sandbox execution and
+   coverage/failure handling.
    (The historical "77 calls" figure is retired; the count is now taken at a
    single per-run request-log boundary, each row attributed once, validated at
    36/36 attributed with 0 overlaps on the final 6-scope run.)
@@ -84,7 +89,8 @@ that separates delivered success from first-pass success."
 | Hard set, default product config (2026-12-07) | 22/22; 12 deterministic, 6 LLM path, 6/6 first-pass, 0 degraded; 30 calls / 93.9s | frozen 22-case set, AI-assisted objective Gold, `independence=false` |
 | Hard set, model path (`DETERMINISTIC_FIRST=0`) | 22/22; 16/18 first-pass; 2 degraded; 90 calls / 298.9s | final clean run; earlier repeats 21/22 (13/18, 15/18) observed; pre-final raw files not retained for the tracked-size budget |
 | Evidence Gate A/B/C (real drafts) | adversarial: A 16/18, 1 leak → B/C 0; wrong-pass 0/1; false-kill 0/16; rescue 1/1; clean: 18/18 all arms | same candidates shared by A/B/C; `ADV-POL-16` catch |
-| Dynamic research (6 scopes) | contract A 6/6 vs B 6/6; B 36 calls / 164,052+7,097 tokens / 141.8s / 5 sandbox; A 0 calls / 0.0159s | synthetic; no accuracy advantage; earlier B 5/6 was an unretried connection error, now fixed |
+| Dynamic research (6 scopes) | paired per-task mean A 0 calls / 0.0159s vs B 30 calls / 29.36s; clean rerun whole-group B 6/6 / 36 calls / 164,052+7,097 tokens / 141.8s / 5 sandbox | synthetic; no accuracy advantage; 0.0159s (per-task) and 141.8s (whole-group) are different units; earlier B 5/6 was an unretried connection error, now fixed |
+| Resume candidate metrics (whole-group, frozen 22-case set) | pass 12/22=54.5%→22/22=100%; calls 90→30 (-66.7%); wall 298.9s→93.9s (-68.6%) | synthetic, frozen regression set, single run; not production accuracy |
 | Research call attribution | 36/36 attributed, 0 unattributed, 0 overlap ambiguity | final clean 6-scope run; historical 30/30 retained |
 
 Never present 32/32 as model accuracy, real admissions accuracy, blind

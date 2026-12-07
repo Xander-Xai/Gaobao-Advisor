@@ -29,16 +29,26 @@ only, production remains **HOLD**.
   90 calls, 298.9 s. Earlier repeats were 21/22 with 13/18 and 15/18 first-pass;
   model variability is reported (pre-final repeat raw files are not retained for
   the tracked-size budget).
-- **Evidence Gate A/B/C:** clean run 18/18 all arms, 0 leak, 0 false-kill. The
-  adversarial pre-final run caught a real wrong conclusion (`ADV-POL-16`):
-  A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill 0/16, rescue 1/1.
+- **Evidence Gate A/B/C:** clean run 18/18 all arms, 0 leak, 0 false-kill on
+  clean `d0528b8`. The adversarial pre-final run caught a real wrong conclusion
+  (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill
+  0/16, rescue 1/1. That run belongs to historical dirty-tree base `9941b73`
+  (tree `8c406c6`, `git_dirty=true`), not the clean `d0528b8` calibration.
+- **Resume candidate metrics (whole-group, same frozen 22-case set):**
+  hard-set strict pass **12/22 = 54.5% → 22/22 = 100%**; model calls
+  **90 → 30 (-66.7%)**; whole-group eval wall **298.9 s → 93.9 s (-68.6%)**.
+  Limits: synthetic data, frozen regression set (`independence=false`), single
+  run with model variability; not production accuracy.
 - **DYN-05 root cause corrected.** The 2026-12-06 failure was an unretried
   `OpenAIConnectionError`, not sparse data. The clean rerun satisfies 6/6
   (3 complete, 2 `partial_missing_year`, 1 expected refusal, 0 failed, 0
   transport, 36 calls, 164,052/7,097 tokens, 141.8 s, 5 sandbox).
-- **Fixed workflow vs dynamic Agent:** both 6/6; A 0 calls / 0.0159 s, B 36
-  calls / 141.8 s. No accuracy or contract advantage on the structured scope;
-  dynamic value is sandbox execution and coverage/failure-contract handling.
+- **Fixed workflow vs dynamic Agent (unit boundary):** the paired 2026-12-06
+  receipt is per-task mean A `0.0159 s/task` (0 calls) vs B `29.36 s/task`
+  (30 calls). The separate clean rerun is a 6-scope whole-group `141.8 s` total
+  (36 calls, ≈23.6 s/task mean); do not subtract `0.0159 s` from `141.8 s`.
+  No accuracy or contract advantage on the structured scope; dynamic value is
+  sandbox execution and coverage/failure-contract handling.
 - **CI regression wiring.** The benchmark metric/scorer/research-call tests and
   the offline gate probes are now executed by the existing CI `test` job. Full
   local regression: **2251 passed, 56 skipped, 3 xfailed**.

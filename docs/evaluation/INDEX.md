@@ -15,6 +15,14 @@ number — recompute from it, or supersede it.
 - Research model-call counts are taken at a single boundary: one `end`/`error`
   row per logical model call in a **fresh per-run** request log
   (`artifacts/remediation_20261206/research_call_count_*.json`).
+- **Latency units:** the fixed-workflow `0.0159 s` is a **per-task mean** from
+  the paired receipt; the dynamic `141.8 s` is the **whole-group total** of the
+  separate clean 6-scope rerun. They are different units and must not be
+  subtracted or presented as one comparison.
+- **Resume candidate metrics (whole-group, same frozen 22-case set):** pass
+  `12/22 = 54.5% → 22/22 = 100%`; calls `90 → 30 (-66.7%)`; wall
+  `298.9 s → 93.9 s (-68.6%)`. Synthetic, frozen regression set
+  (`independence=false`), single run; not production accuracy.
 
 ## Current (2026-12-07 final calibration)
 
@@ -34,9 +42,9 @@ Final hard/dynamic runs are on clean SHA `d0528b8` (`git_dirty=false`). The
 | Hard chat set, default product config | `artifacts/remediation_20261207/chat_eval_hard-default-clean2-20261207.json` | CURRENT | N=22 sha `5ac374f5…`; **22/22**, 12 det, 6 LLM, 6/6 first-pass, 0 degraded, 30 calls, 93.9s, 0 errors, clean SHA. |
 | Hard chat set, model path | `artifacts/remediation_20261207/chat_eval_hard-model-clean-20261207.json` | CURRENT | `DETERMINISTIC_FIRST=0`: **22/22**, 16/18 first-pass, 2 degraded, 90 calls, 298.9s, 0 errors, clean SHA. Earlier repeats 21/22 (13/18, 15/18) observed; pre-final repeat raw files not retained for the tracked-size budget. |
 | Evidence Gate A/B/C, clean | `artifacts/remediation_20261207/evidence_gate_abc_20261206T185029Z.json` | CURRENT | same real candidates: 18/18 correct in A/B/C, 0 leak, 0 false-kill, 0 gate reject. |
-| Evidence Gate A/B/C, adversarial catch | `artifacts/remediation_20261207/evidence_gate_abc_20261206T172006Z.json` | CURRENT (pre-final `git_dirty=true`) | A 16/18, 1 wrong-conclusion leak (`ADV-POL-16`) → B/C 0/18; wrong-pass 0/1; false-kill 0/16; rescue 1/1; C 17/18. |
+| Evidence Gate A/B/C, adversarial catch | `artifacts/remediation_20261207/evidence_gate_abc_20261206T172006Z.json` | HISTORICAL PRE-FINAL (dirty tree on base `9941b73`, tree `8c406c6`, `git_dirty=true`; not part of clean `d0528b8`) | Retained adversarial catch: A 16/18, 1 wrong-conclusion leak (`ADV-POL-16`) → B/C 0/18; wrong-pass 0/1; false-kill 0/16; rescue 1/1; C 17/18. |
 | Dynamic research (6) | `artifacts/remediation_20261207/research_eval_20261206T185307Z.json` | CURRENT | **6/6**: 3 complete / 2 `partial_missing_year` / 1 expected refusal; 0 failed, 0 transport; 36 calls, 36 attributed, 0 unattributed; 5 sandbox; 164,052/7,097 tokens; 141.8s; clean SHA. DYN-05 succeeded after the transport-retry fix. |
-| Dynamic paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json` + clean dynamic above | CURRENT | fixed workflow 6/6 @0 calls/0.0159s; Deep Agents 6/6 @36 calls/141.8s. **No accuracy/contract advantage; cost/latency materially higher.** |
+| Dynamic paired | `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T150433Z.json` (paired) + clean dynamic above (rerun) | CURRENT | Paired 2026-12-06 per-task mean: A 0 calls / 0.0159 s/task, B 30 calls / 29.36 s/task. Clean 2026-12-07 rerun is a 6-scope whole-group 141.8 s / 36 calls (≈23.6 s/task). Different units; do not subtract. **No accuracy/contract advantage; cost/latency materially higher.** |
 | Java unit | `mvn test` (catalog 69 + gateway 8) | CURRENT | 77 unit; no DB. |
 | Java MySQL IT | `AdmissionImportMySqlIT` | CURRENT | 16 IT; CI job `java-mysql-integration`; MySQL 8.4 @ head `20261206_0013`. |
 
