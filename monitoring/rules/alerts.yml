@@ -1,4 +1,13 @@
 # Alert Rules for Gaokao Advisor
+#
+# Every rule must be backed by a metric that the application actually
+# exports. Rules whose metric has no producer fire permanently (a gauge that
+# is never set stays at 0) or never fire at all, which is worse than no
+# alerting because it hides real outages.
+#
+# `tests/test_monitoring_stack_contract.py` checks that the metric names used
+# here are exported by the application and that every rule file referenced by
+# Prometheus is actually mounted by docker-compose.monitoring.yml.
 
 groups:
   - name: gaokao_alerts
@@ -45,7 +54,7 @@ groups:
 
       # ── High Memory Usage ───────────────────────────────
       - alert: HighMemoryUsage
-        expr: process_resident_memory_bytes / 1024 / 1024 / 1024 > 0.9
+        expr: process_resident_memory_bytes{job="gaokao-api"} / 1024 / 1024 / 1024 > 0.9
         for: 5m
         labels:
           severity: warning
@@ -64,14 +73,26 @@ groups:
           description: "Disk usage is {{ $value | humanizePercentage }} available (< 20%)"
 
       # ── Service Down ────────────────────────────────────
+      # The API is the only scrape target that must always be up. Exporter
+      # jobs may legitimately be absent depending on the enabled Compose
+      # profile, so an unscoped `up == 0` would page on a non-incident.
       - alert: ServiceDown
-        expr: up == 0
+        expr: up{job="gaokao-api"} == 0
         for: 1m
         labels:
           severity: critical
         annotations:
           summary: "Service {{ $labels.instance }} is down"
           description: "{{ $labels.instance }} has been down for more than 1 minute"
+
+      - alert: ExporterTargetDown
+        expr: up{job=~"nginx|redis|node|loki|grafana|alertmanager"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Monitoring target {{ $labels.job }} is not reachable"
+          description: "{{ $labels.instance }} has been unreachable for more than 5 minutes"
 
       # ── Redis Connection Issues ─────────────────────────
       - alert: RedisConnectionFailure
@@ -92,3 +113,71 @@ groups:
         annotations:
           summary: "Low RAG cache hit rate"
           description: "Cache hit rate is {{ $value | humanizePercentage }} (< 30%)"
+
+  - name: agent_alerts
+    rules:
+      # ── Agent TaskRun failure rate ──────────────────────
+      - alert: AgentTaskRunFailureRate
+        expr: |
+          sum(rate(agent_taskrun_attempts_total{status="FAILED"}[15m]))
+            / clamp_min(sum(rate(agent_taskrun_attempts_total[15m])), 0.001) > 0.2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Agent TaskRun failure rate above 20%"
+          description: "{{ $value | humanizePercentage }} of Agent TaskRun attempts failed in the last 15 minutes"
+
+      # ── Stuck TaskRun ───────────────────────────────────
+      # A run that stays RUNNING far beyond its lease was billed but never
+      # committed; reconciliation is the only way out.
+      - alert: AgentTaskRunStuckRunning
+        expr: sum(agent_taskrun_stored_jobs{status="RUNNING"}) > 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Agent TaskRun stuck in RUNNING state"
+          description: "{{ $value }} TaskRun(s) have been RUNNING for more than 30 minutes"
+
+      # ── Approval backlog ────────────────────────────────
+      - alert: AgentTaskRunApprovalBacklog
+        expr: sum(agent_taskrun_stored_jobs{status="PENDING_APPROVAL"}) > 10
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Agent TaskRun approval backlog"
+          description: "{{ $value }} TaskRun(s) are waiting for human approval"
+
+      # ── Agent span error rate ───────────────────────────
+      - alert: AgentSpanErrorRate
+        expr: |
+          sum(rate(agent_safe_spans_total{outcome="error"}[15m]))
+            / clamp_min(sum(rate(agent_safe_spans_total[15m])), 0.001) > 0.1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Agent phase error rate above 10%"
+          description: "{{ $value | humanizePercentage }} of Agent phases ended in an error"
+
+      # ── Authorized research stuck / backlog ─────────────
+      # These read the production research journal, not the synthetic one.
+      - alert: AgentResearchStuckRunning
+        expr: sum(agent_research_stored_jobs{state="RUNNING"}) > 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Authorized research run stuck in RUNNING state"
+          description: "{{ $value }} authorized research run(s) have been RUNNING for more than 30 minutes"
+
+      - alert: AgentResearchApprovalBacklog
+        expr: sum(agent_research_stored_jobs{state="PENDING_APPROVAL"}) > 5
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Authorized research approval backlog"
+          description: "{{ $value }} authorized research run(s) are waiting for human approval"

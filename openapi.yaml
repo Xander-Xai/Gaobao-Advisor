@@ -1377,6 +1377,35 @@ components:
       - subject_type
       title: ScoreRowOut
       type: object
+    SemanticWrite:
+      properties:
+        kind:
+          pattern: ^(preference|fact|goal)$
+          title: Kind
+          type: string
+        slot_key:
+          anyOf:
+          - maxLength: 32
+            type: string
+          - type: 'null'
+          title: Slot Key
+        text:
+          maxLength: 500
+          minLength: 2
+          title: Text
+          type: string
+        ttl_days:
+          anyOf:
+          - maximum: 365.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Ttl Days
+      required:
+      - kind
+      - text
+      title: SemanticWrite
+      type: object
     SkipFieldRequest:
       properties:
         field:
@@ -3905,6 +3934,41 @@ paths:
       summary: Create Chat Research
       tags:
       - chat-research
+  /api/v1/chat/research-runs/capability:
+    get:
+      operationId: chat_research_capability_api_v1_chat_research_runs_capability_get
+      parameters:
+      - in: query
+        name: session_id
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Session Id
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Chat Research Capability
+      tags:
+      - chat-research
   /api/v1/chat/research-runs/options:
     get:
       operationId: chat_research_options_api_v1_chat_research_runs_options_get
@@ -3991,6 +4055,45 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Get Chat Research
+      tags:
+      - chat-research
+  /api/v1/chat/research-runs/{run_id}/authorization-audit:
+    get:
+      operationId: get_chat_research_audit_api_v1_chat_research_runs__run_id__authorization_audit_get
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          title: Run Id
+          type: string
+      - in: query
+        name: session_id
+        required: true
+        schema:
+          title: Session Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Chat Research Audit
       tags:
       - chat-research
   /api/v1/chat/research-runs/{run_id}/cancel:
@@ -4717,6 +4820,142 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Write Memory Entry
+      tags:
+      - user-memory
+  /api/v1/memory/semantic:
+    delete:
+      operationId: erase_semantic_entries_api_v1_memory_semantic_delete
+      parameters:
+      - in: header
+        name: x-user-memory-token
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-User-Memory-Token
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Erase Semantic Entries
+      tags:
+      - user-memory
+    get:
+      operationId: read_semantic_entries_api_v1_memory_semantic_get
+      parameters:
+      - in: query
+        name: query
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Query
+      - in: query
+        name: kind
+        required: false
+        schema:
+          anyOf:
+          - pattern: ^(preference|fact|goal)$
+            type: string
+          - type: 'null'
+          title: Kind
+      - in: header
+        name: x-user-memory-token
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-User-Memory-Token
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Read Semantic Entries
+      tags:
+      - user-memory
+    post:
+      operationId: write_semantic_entry_api_v1_memory_semantic_post
+      parameters:
+      - in: header
+        name: x-user-memory-token
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-User-Memory-Token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SemanticWrite'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Write Semantic Entry
+      tags:
+      - user-memory
+  /api/v1/memory/semantic/{entry_id}:
+    delete:
+      operationId: delete_semantic_entry_api_v1_memory_semantic__entry_id__delete
+      parameters:
+      - in: path
+        name: entry_id
+        required: true
+        schema:
+          title: Entry Id
+          type: integer
+      - in: header
+        name: x-user-memory-token
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-User-Memory-Token
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete Semantic Entry
       tags:
       - user-memory
   /api/v1/memory/vault:

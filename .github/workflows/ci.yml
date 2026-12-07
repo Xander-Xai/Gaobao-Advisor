@@ -65,6 +65,7 @@ jobs:
           python -m benchmarks.readonly_harness_eval --out /tmp/gaobao-agent-evidence/readonly-policy-30cases.json
           python -m benchmarks.groundtruth_pipeline --out /tmp/gaobao-agent-evidence/groundtruth-pending-review.json
           python -m benchmarks.decision_card_business_eval --out /tmp/gaobao-agent-evidence/business-8case-deterministic-baseline.json
+          python -m benchmarks.verify_business_eval_baseline --report /tmp/gaobao-agent-evidence/business-8case-deterministic-baseline.json
           python -m benchmarks.chat_gate_eval --out /tmp/gaobao-agent-evidence/chat-gate-synthetic-eval.json
           python -m benchmarks.synthetic_replanning_eval --inject-transient --out /tmp/gaobao-agent-evidence/replanning-8case-scripted.json
           python -m benchmarks.context_ab_eval --scripted-smoke --out-dir /tmp/gaobao-context-ab-ci
@@ -172,6 +173,56 @@ jobs:
           assert result["faults"], "no queue recovery results"
           assert all(row["status"] == "PASS" for row in result["faults"]), result["faults"]
           print("queue recovery smoke ok")
+          PY
+      - name: MySQL backup and isolated restore smoke
+        env:
+          MYSQL_TEST_URL: mysql+pymysql://root:testroot@127.0.0.1:3307/gaobao_test?charset=utf8mb4
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y default-mysql-client
+          python - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+
+          import pymysql
+
+          parsed = urlsplit(os.environ["MYSQL_TEST_URL"])
+          source = pymysql.connect(
+              host=parsed.hostname,
+              port=parsed.port,
+              user=parsed.username,
+              password=parsed.password,
+              database=parsed.path.lstrip("/"),
+          )
+          with source.cursor() as cursor:
+              cursor.execute("CREATE TABLE IF NOT EXISTS backup_smoke (id INT PRIMARY KEY, value VARCHAR(32))")
+              cursor.execute("DELETE FROM backup_smoke")
+              cursor.execute("INSERT INTO backup_smoke VALUES (1, 'verified-backup')")
+          source.commit()
+          source.close()
+          admin = pymysql.connect(
+              host=parsed.hostname, port=parsed.port, user=parsed.username, password=parsed.password
+          )
+          with admin.cursor() as cursor:
+              cursor.execute("CREATE DATABASE IF NOT EXISTS gaobao_restore_test")
+          admin.commit()
+          admin.close()
+          PY
+          DATABASE_URL="$MYSQL_TEST_URL" python -m scripts.mysql_backup backup --directory /tmp/mysql-backup-smoke
+          DATABASE_URL='mysql+pymysql://root:testroot@127.0.0.1:3307/gaobao_restore_test?charset=utf8mb4' \
+            python -m scripts.mysql_backup restore /tmp/mysql-backup-smoke/*.sql.gz \
+              --confirm-database gaobao_restore_test
+          python - <<'PY'
+          import pymysql
+
+          target = pymysql.connect(
+              host="127.0.0.1", port=3307, user="root", password="testroot", database="gaobao_restore_test"
+          )
+          with target.cursor() as cursor:
+              cursor.execute("SELECT value FROM backup_smoke WHERE id=1")
+              assert cursor.fetchone() == ("verified-backup",)
+          target.close()
+          print("MySQL backup + checksum + isolated restore smoke passed")
           PY
 
   full-compose-e2e:

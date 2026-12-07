@@ -1,6 +1,6 @@
 #!/bin/bash
-# Database Backup Script for Gaokao Advisor
-# Creates timestamped gzip backups, keeps last 7 days
+# Legacy SQLite demo backup helper — not for the industrial MySQL database.
+# Creates timestamped compressed copies, keeps last 7 days.
 # Usage: ./scripts/backup_db.sh
 
 set -euo pipefail

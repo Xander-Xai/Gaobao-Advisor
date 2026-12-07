@@ -8,22 +8,29 @@ groups:
           severity: warning
         annotations:
           summary: "AI 回复平均质量分低于阈值"
+          description: "factual 维度 5 分钟均值 {{ $value }} < 70"
 
-      - alert: HighHallucinationRate
+      # NOTE: the counter is per-detection, so this is detections per second
+      # (0.15/s == 9 detections per minute), not a ratio of answers.
+      - alert: HighHallucinationDetectionRate
         expr: rate(quality_hallucination_detected_total[5m]) > 0.15
         for: 15m
         labels:
           severity: critical
         annotations:
-          summary: "幻觉检测率过高"
+          summary: "幻觉检测频率过高"
+          description: "每秒 {{ $value }} 次幻觉检测（> 0.15/s）"
 
+      # The satisfaction gauge is only meaningful with enough samples; without
+      # the sample-size guard an empty feedback table would page forever.
       - alert: LowUserSatisfaction
-        expr: quality_user_satisfaction < 0.5
+        expr: quality_user_satisfaction_sample_size > 50 and quality_user_satisfaction < 0.5
         for: 1h
         labels:
           severity: critical
         annotations:
           summary: "用户满意度过低"
+          description: "满意率 {{ $value }} < 0.5（样本量已超过 50）"
 
       - alert: FrequentRewrites
         expr: rate(quality_rewrite_total[5m]) > 0.1
@@ -32,3 +39,4 @@ groups:
           severity: warning
         annotations:
           summary: "低质量回复重写频率升高"
+          description: "每秒 {{ $value }} 次重写（> 0.1/s）"

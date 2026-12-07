@@ -45,6 +45,10 @@ dev = [
     "pytest-asyncio>=0.24.0",
     "ruff>=0.4.0",
     "alembic>=1.13,<2",
+    # Used by the deployment/monitoring contract tests to parse Compose and
+    # Prometheus configuration. Kept as an explicit dev dependency so the
+    # contract tests never depend on a transitive pin.
+    "pyyaml>=6.0,<7",
 ]
 mysql = [
     "PyMySQL>=1.1,<2",

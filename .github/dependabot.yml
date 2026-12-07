@@ -1,9 +1,17 @@
+# Dependabot configuration.
+#
 # Version-update PRs are intentionally limited to zero: Python dependencies
 # are locked through `uv pip compile` and must be regenerated/audited as one
-# change, while frontend upgrades need a manual test pass. Repository-level
-# Dependabot *security* updates remain enabled and still open advisories.
+# change, while frontend upgrades need a manual test pass.
+#
+# SECURITY updates are declared as a SEPARATE stream with `applies-to:
+# security-updates`. `open-pull-requests-limit: 0` applies to the whole
+# ecosystem entry, so without the dedicated entries it silently disabled
+# security update PRs as well — the previous comment claimed otherwise while
+# the configuration did the opposite.
 version: 2
 updates:
+  # ── Version updates: deliberately quiet ────────────────────
   - package-ecosystem: pip
     directory: "/"
     schedule:
@@ -29,3 +37,46 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 0
+
+  # ── Security updates: always allowed to open a PR ───────────
+  - package-ecosystem: pip
+    directory: "/"
+    applies-to: security-updates
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "security"
+
+  - package-ecosystem: npm
+    directory: "/frontend"
+    applies-to: security-updates
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "security"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    applies-to: security-updates
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "security"
+
+  - package-ecosystem: docker
+    directory: "/"
+    applies-to: security-updates
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "security"

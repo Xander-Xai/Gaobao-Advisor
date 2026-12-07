@@ -19,8 +19,11 @@ Usage:
 
 from __future__ import annotations
 
+import datetime
+import logging
 import os
 import sqlite3
+import stat
 import time
 from contextlib import closing
 from pathlib import Path
@@ -166,6 +169,20 @@ QUALITY_HALLUCINATION_DETECTED = Counter(
     ["hallucination_type"],
 )
 
+# The satisfaction gauge alone is not actionable: an empty feedback table would
+# read 0.0 and page forever. The sample size lets the alert require evidence.
+QUALITY_USER_SATISFACTION = Gauge(
+    "quality_user_satisfaction",
+    "User satisfaction rate (thumbs up / total)",
+)
+QUALITY_USER_SATISFACTION_SAMPLES = Gauge(
+    "quality_user_satisfaction_sample_size",
+    "Number of explicit feedback rows backing quality_user_satisfaction",
+)
+
+_SATISFACTION_WINDOW_HOURS = 24
+_SATISFACTION_ROW_LIMIT = 5000
+
 
 def _metric_endpoint(request: Request) -> str:
     """Use the trusted FastAPI route template, never a raw identifier path.
@@ -204,6 +221,30 @@ AGENT_TASKRUN_SNAPSHOT_AVAILABLE = Gauge(
     "agent_taskrun_snapshot_available", "Whether the current synthetic journal snapshot was collected"
 )
 
+# The authorized-research journal is the production agent engine's durable
+# state (Deep Agents). It is deliberately separate from the synthetic journal:
+# the synthetic one stays gated to non-production experiments, while this one
+# must stay observable in production so a stuck or failed research run is
+# visible to operators.
+AGENT_RESEARCH_STORED = Gauge(
+    "agent_research_stored_jobs",
+    "Current authorized research journal rows by finite state",
+    ["state"],
+)
+AGENT_RESEARCH_SNAPSHOT_AVAILABLE = Gauge(
+    "agent_research_snapshot_available", "Whether the authorized research journal snapshot was collected"
+)
+_RESEARCH_STATES = (
+    "PENDING_APPROVAL",
+    "APPROVED",
+    "RUNNING",
+    "SUCCEEDED",
+    "NEEDS_REVIEW",
+    "FAILED",
+    "CANCELLED",
+    "EXPIRED",
+)
+
 
 def _refresh_synthetic_taskrun_metrics() -> None:
     """Read only current counts; never expose stale rows on collection failure."""
@@ -234,6 +275,69 @@ def _refresh_synthetic_taskrun_metrics() -> None:
     for (engine, state), count in counts.items():
         AGENT_TASKRUN_STORED.labels(engine=engine, status=state).set(count)
     AGENT_TASKRUN_SNAPSHOT_AVAILABLE.set(1)
+
+
+def _refresh_research_journal_metrics() -> None:
+    """Count authorized research runs by state; never expose partial success."""
+    AGENT_RESEARCH_SNAPSHOT_AVAILABLE.set(0)
+    AGENT_RESEARCH_STORED.clear()
+    location = os.getenv("ADMISSIONS_RESEARCH_JOURNAL", "").strip()
+    if not location:
+        return
+    path = Path(location)
+    if not path.is_absolute() or path.is_symlink() or not path.is_file():
+        return
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_uid != os.getuid() or info.st_nlink != 1:
+            return
+        address = "file:" + quote(str(path.resolve()), safe="/") + "?mode=ro"
+        with closing(sqlite3.connect(address, uri=True, timeout=0.2)) as conn:
+            rows = conn.execute("SELECT state, COUNT(*) FROM authorized_research_runs GROUP BY state").fetchall()
+    except (sqlite3.Error, OSError):
+        return  # Collector failure must not reveal file paths or break /metrics.
+    counts = {state: 0 for state in _RESEARCH_STATES}
+    for state, count in rows:
+        if state not in counts:
+            return  # Unexpected schema/state: report unavailable, not partial success.
+        counts[state] = count
+    for state, count in counts.items():
+        AGENT_RESEARCH_STORED.labels(state=state).set(count)
+    AGENT_RESEARCH_SNAPSHOT_AVAILABLE.set(1)
+
+
+def _refresh_user_satisfaction_metrics() -> None:
+    """Derive satisfaction from explicit feedback rows, fail closed on errors.
+
+    The previous implementation declared ``quality_user_satisfaction`` and never
+    set it, so the alert could either never fire or (once a producer existed)
+    page on an empty table. The sample-size gauge makes the value auditable:
+    a satisfaction value is only published when it is backed by real rows.
+    """
+    QUALITY_USER_SATISFACTION_SAMPLES.set(0)
+    try:
+        from sqlalchemy import text
+
+        from db.database import SessionLocal
+
+        since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=_SATISFACTION_WINDOW_HOURS)
+        db = SessionLocal()
+        try:
+            rows = db.execute(
+                text("SELECT rating FROM feedbacks WHERE created_at >= :since LIMIT :limit"),
+                {"since": since, "limit": _SATISFACTION_ROW_LIMIT},
+            ).fetchall()
+        finally:
+            db.close()
+    except Exception:  # pragma: no cover - collector must never break /metrics
+        logging.getLogger(__name__).debug("satisfaction collector unavailable", exc_info=True)
+        return
+    if not rows:
+        return
+    helpful = sum(1 for row in rows if str(row[0]).strip().lower() == "helpful")
+    total = len(rows)
+    QUALITY_USER_SATISFACTION.set(helpful / total)
+    QUALITY_USER_SATISFACTION_SAMPLES.set(total)
 
 
 # ── Middleware for Automatic Metrics Collection ────────────
@@ -279,6 +383,8 @@ metrics_app = FastAPI()
 async def metrics():
     """Expose Prometheus metrics."""
     _refresh_synthetic_taskrun_metrics()
+    _refresh_research_journal_metrics()
+    _refresh_user_satisfaction_metrics()
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
