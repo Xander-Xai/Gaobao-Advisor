@@ -261,4 +261,4 @@ docker compose --env-file .env.industrial -f docker-compose.industrial.yml down
 - [数据库结构](docs/database-schema-matrix.md) · [Java Catalog/导入治理](docs/java-microservices.md) · [工业部署与发布门禁](docs/architecture/industrial-release-contract.md)
 - [安全政策](SECURITY.md) · [隐私边界](PRIVACY.md) · [数据许可](DATA_LICENSE.md) · [版本变更](CHANGELOG.md)
 
-**版本与许可**：应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.4.0`）；发布版本与变更见 [CHANGELOG.md](CHANGELOG.md)，最新 Release 为 [`v3.4.0`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.0)。所有版本均为合成数据/本地工程验证，生产验收仍为 **HOLD**。代码采用 [MIT License](LICENSE)；演示数据与合成语料授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。
+**版本与许可**：应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.4.1`）；发布版本与变更见 [CHANGELOG.md](CHANGELOG.md)，最新 Release 为 [`v3.4.1`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.1)。所有版本均为合成数据/本地工程验证，生产验收仍为 **HOLD**。代码采用 [MIT License](LICENSE)；演示数据与合成语料授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。
