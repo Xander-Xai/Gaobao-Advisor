@@ -85,7 +85,7 @@ def run_deepagents_research(
         raise ValueError("Only a synthetic approved TaskRun is valid")
     if profile.school_a == profile.school_b:
         raise ValueError("Two distinct synthetic schools are required")
-    from scripts.seed_demo_data import DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR
+    from server.agent.synthetic_fixtures import DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR
 
     if (
         profile.school_a not in {row[0] for row in DEMO_SCHOOLS}

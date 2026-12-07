@@ -14,7 +14,6 @@ import sqlite3
 import time
 from typing import Any
 
-from benchmarks.synthetic_optimization_review import build_optimization_review
 from server.agent.taskrun_store import SyntheticTaskRunStore, TaskRunConflict, TaskRunNotFound, _canonical
 
 _ID_PATTERN = re.compile(r"^opt_[0-9a-f]{32}$")
@@ -132,6 +131,8 @@ class SyntheticOptimizationReviewStore:
 
     def submit(self, pairs: list[tuple[dict[str, Any], dict[str, Any]]], *, actor: str) -> dict[str, Any]:
         """Compute the gate server-side; a client may not supply approval fields."""
+        from benchmarks.synthetic_optimization_review import build_optimization_review
+
         self._check_actor(actor)
         report = build_optimization_review(pairs)
         digest = report["evidence_bundle_sha256"]

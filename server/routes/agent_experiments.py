@@ -13,8 +13,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from config.constants import DEMO_PROVINCES
-from scripts.seed_demo_data import DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR
 from server.admin.auth import require_role
+from server.agent.synthetic_fixtures import DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR
 
 router = APIRouter(
     prefix="/api/v1/admin/agent-experiments",

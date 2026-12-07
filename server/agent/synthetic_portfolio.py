@@ -9,9 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from scripts.seed_demo_data import DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR
 from server.agent.readonly_tools import _major, _require_demo_database
 from server.agent.synthetic_decision_card import DISCLAIMER, _fetch_row
+from server.agent.synthetic_fixtures import DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR
 
 _SCHOOLS = frozenset(row[0] for row in DEMO_SCHOOLS)
 _MAJORS = frozenset(row[0] for row in DEMO_MAJORS)

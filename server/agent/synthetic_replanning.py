@@ -181,7 +181,7 @@ def execute_synthetic_replanning(
     No writes, arbitrary execution, external scraping or real students.
     """
     _require_demo_database()
-    from scripts.seed_demo_data import DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR
+    from server.agent.synthetic_fixtures import DEMO_MAJORS, DEMO_SCHOOLS, DEMO_YEAR
 
     if (
         not isinstance(profile, DecisionCardProfile)
