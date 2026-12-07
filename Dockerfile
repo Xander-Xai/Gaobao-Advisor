@@ -15,8 +15,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # 先升级打包工具链，修复基础镜像自带的 wheel/jaraco.context 等已知 HIGH CVE；
 # 应用依赖仍严格来自 requirements.lock。
 COPY requirements.lock .
+# 先升级打包工具链并安装锁定依赖；随后移除 pip 本身：运行时不需要 pip，
+# 且 pip 内置的 vendored setuptools 元数据会被镜像扫描误判为 HIGH 漏洞。
+# 这样以“删除不必要的攻击面”消除告警，而不是关闭扫描或抑制真实漏洞。
 RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel jaraco.context && \
-    pip install --no-cache-dir -r requirements.lock
+    pip install --no-cache-dir -r requirements.lock && \
+    rm -rf /usr/local/lib/python3.11/site-packages/pip \
+           /usr/local/lib/python3.11/site-packages/pip-*.dist-info \
+           /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.11
 
 # 复制项目代码（排除 .git, data, .env 等通过 .dockerignore）
 COPY . .
