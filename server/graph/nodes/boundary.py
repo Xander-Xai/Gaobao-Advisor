@@ -12,11 +12,16 @@ from __future__ import annotations
 
 import re
 
+from config.constants import DEMO_PROVINCES
 from server.services import data_query as dq
 
 _YEAR = re.compile(r"(20[1-9][0-9])\s*年")
+_DEMO_PROVINCE = re.compile(r"示例省·([\u4e00-\u9fff])")
 _BARE_YEAR = re.compile(r"(?<!\d)(20[1-9][0-9])(?!\d)")
-_FACT_CUE = re.compile(r"最低分|录取分|分数线|投档线|位次|介绍|哪些大学|哪些学校|能上|能报|可以上")
+_FACT_CUE = re.compile(
+    r"最低分|录取分|分数线|投档线|位次|介绍|哪些大学|哪些学校|能上|能报|可以上|"
+    r"招多少人|招多少|招生计划|招生人数|计划数"
+)
 _POLICY_CUE = re.compile(r"平行志愿|退档|滑档|冲稳保|投档|志愿填报|选科|专业选择|录取规则|批次|服从调剂")
 _SCHOOL = re.compile(r"([\u4e00-\u9fff]{2,}(?:大学|学院))(?:（合成）|\(合成\))?")
 _GENERIC_SCHOOLS = {
@@ -144,6 +149,15 @@ def detect_boundary(state: dict) -> str | None:
         return None
     if not _FACT_CUE.search(text):
         return None
+
+    known_demo = {province.split("·", 1)[1] for province in DEMO_PROVINCES if "·" in province}
+    unknown_demo = sorted({name for name in _DEMO_PROVINCE.findall(text) if name not in known_demo})
+    if unknown_demo:
+        return (
+            f"当前合成招生数据中没有检索到“示例省·{unknown_demo[0]}”的招生记录，"
+            "无法提供该省份的录取分数或院校结论，以免把未知省份映射成已有数据。"
+            "请改问数据中已有的示例省份，或参考省级教育考试院官方发布的信息。"
+        )
 
     years = {int(value) for value in _YEAR.findall(text)}
     if not years:

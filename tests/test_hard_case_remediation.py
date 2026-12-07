@@ -14,6 +14,7 @@ from sqlalchemy.orm import sessionmaker
 from db.database import Base
 from server.agent.llm_reliability import is_retryable_error
 from server.graph.nodes import boundary as boundary_node
+from server.graph.nodes.intent import intent_detect_node
 from server.graph.nodes.question import question_generate_node
 from server.quality.school_score_gate import has_unbound_school_score
 from server.routes.answer_gate import (
@@ -174,6 +175,14 @@ def test_gate_rejects_citation_with_inverted_policy_conclusion():
     assert issues == ["POLICY_CONCLUSION_CONTRADICTS_EVIDENCE"]
     assert _policy_conclusion_issues(state, "志愿顺序仍然重要，应按个人偏好排序。") == []
     assert _policy_conclusion_issues(state, "顺序并不是不重要，真正投档时仍按顺序检索。") == []
+    # Real 2026-12-07 draft wording: a correct refutation that the old lexicon
+    # misread as asserting the wrong conclusion (false-kill).
+    assert _policy_conclusion_issues(state, "因此，“平行”不意味着填报顺序不重要，真正想去的志愿应放在前面。") == []
+    assert _policy_conclusion_issues(state, "这说明顺序不能说明顺序不重要，仍要按偏好排序。") == []
+    # Adding negations must not let a genuinely affirmative wrong claim pass.
+    assert _policy_conclusion_issues(state, "所以填报顺序不重要，随便填。") == [
+        "POLICY_CONCLUSION_CONTRADICTS_EVIDENCE"
+    ]
 
 
 def test_transient_provider_connection_error_is_retryable():
@@ -223,6 +232,31 @@ def test_boundary_multi_year_is_explicit(monkeypatch):
         {"scene": "gaokao", "input_text": "示例省·甲物理类2024年和2025年515分能上哪些大学？"}
     )
     assert reply and "一次只核验一个年份" in reply
+
+
+def test_city_selection_method_is_a_knowledge_question():
+    # 2026-12-08 holdout: "选城市主要看哪些因素" used to fall through to a
+    # profile clarification instead of answering from the corpus.
+    assert intent_detect_node({"input_text": "选城市主要看哪些因素"})["knowledge_query"] is True
+
+
+def test_boundary_covers_enrollment_plan_questions(monkeypatch):
+    monkeypatch.setattr(boundary_node, "_known_years", {2025})
+    monkeypatch.setattr(boundary_node, "_known_schools", {"北辰示例科技大学"})
+    reply = boundary_node.detect_boundary(
+        {
+            "scene": "gaokao",
+            "input_text": "东海未来理工学院（合成）在示例省·乙历史类2025年招多少人，给出精确数字。",
+        }
+    )
+    assert reply and "没有检索到" in reply
+
+
+def test_boundary_rejects_unknown_demo_province(monkeypatch):
+    monkeypatch.setattr(boundary_node, "_known_years", {2025})
+    monkeypatch.setattr(boundary_node, "_known_schools", {"北辰示例科技大学"})
+    reply = boundary_node.detect_boundary({"scene": "gaokao", "input_text": "示例省·戊物理类520分能上哪些大学？"})
+    assert reply and "示例省·戊" in reply
 
 
 def test_policy_conclusion_handles_negation_and_paraphrase():

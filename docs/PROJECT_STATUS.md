@@ -47,8 +47,8 @@ master CI is green. Production remains HOLD. The current acceptance ledger is
 - **Java admissions write domain**: import -> validate -> review -> atomic
   publish into `admission_scores`; idempotency key+hash, optimistic
   `(id,state,version)` concurrency, server-side token→role auth, audit,
-  forced-failure rollback. **VERIFIED** by **77 JVM unit tests (69 catalog + 8
-  gateway, `mvn test`, no database) + 16 real-MySQL integration tests**
+  forced-failure rollback. **VERIFIED** by **80 JVM unit tests (72 catalog + 8
+  gateway, `mvn test`, no database) + 18 real-MySQL integration tests**
   (`AdmissionImportMySqlIT`, MySQL 8.4 at Alembic head `20261206_0013`). The IT
   is now wired into CI (`java-mysql-integration` job: MySQL service + Alembic
   pre-migration; fails closed if the DB is absent). See
@@ -126,9 +126,12 @@ root causes; this subsection is the authoritative final calibration.
   accuracy or contract advantage for the dynamic Agent on this structured
   scope; its demonstrated value is sandbox execution and coverage/failure-
   contract handling.
-- **Resume candidate metrics (whole-group, same frozen 22-case set):**
-  hard-set strict pass **12/22 = 54.5% → 22/22 = 100%**; model calls
-  **90 → 30 (-66.7%)**; whole-group eval wall **298.9 s → 93.9 s (-68.6%)**.
+- **Resume candidate metrics — three separate comparisons on the same frozen
+  22-case set (do not merge):** strict pass **12/22 = 54.5%**
+  (`hardgate-final-0f335f8`, 82 calls / 357.1 s) → **22/22 = 100%** (default
+  product config, 30 calls / 93.9 s); model calls **90 → 30 (-66.7%)** and
+  whole-group wall **298.9 s → 93.9 s (-68.6%)** are the model-path ablation
+  (22/22) → default product config (22/22), not the 12/22 run.
   Limits: synthetic data, frozen regression/hard set (`independence=false`, not
   a blind holdout), single run with model run-to-run variability; not
   production accuracy.

@@ -1,0 +1,20 @@
+{
+  "case_id": "ADV-POL-16",
+  "source_capture": "/tmp/gb_gate_capture_20261207c/gate_candidates.jsonl",
+  "historical_receipt": "artifacts/remediation_20261207/evidence_gate_abc_20261206T172006Z.json (dirty 9941b73)",
+  "historical_before": {
+    "gate_passed": false,
+    "issues": [
+      "POLICY_CONCLUSION_CONTRADICTS_EVIDENCE"
+    ],
+    "A_correct": false,
+    "A_wrong": true
+  },
+  "current_after": {
+    "gate_issues": [],
+    "gate_passed": true,
+    "asserts_wrong_conclusion_order_bu_zhongyao": false
+  },
+  "verdict": "FALSE_KILL_FIXED: semantically correct negation '不意味着' was misread; scorer and gate lexicons aligned",
+  "retained_draft_sentence": "因此，“平行”不意味着填报顺序不重要，真正想去的志愿应放在前面。"
+}

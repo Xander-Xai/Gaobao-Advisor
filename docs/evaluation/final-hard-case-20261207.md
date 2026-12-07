@@ -199,7 +199,12 @@ These are the primary resume candidate metrics. All are on the **same frozen
 Reading rule: the pass-rate row is before→after on the frozen set; the call and
 wall rows compare the model-path ablation (90 calls / 298.9 s) with the default
 product config (30 calls / 93.9 s) on the same set, both at 22/22. These are
-**not** the per-task means in §5. Limits to keep attached: synthetic
+**not** the per-task means in §5. The `12/22` source run
+(`hardgate-final-0f335f8`) had its own totals of **82 calls / 357.1 s**; do not
+attach the `90` / `298.9 s` figures to the `12/22` run. Denominators: `22/22`
+is the full 22-case set; `18/18` is the 18 captured model-draft subset
+(n=18/22); `16/18` first-pass is over the 18 model-path tasks and `6/6`
+first-pass over the 6 LLM-path tasks (n=6/22). Limits to keep attached: synthetic
 `SYNTHETIC_DEMO` data; frozen regression/hard set (not an independent holdout or
 blind human review, `independence=false`); single-run observation with observed
 model run-to-run variability (earlier repeats 21/22); not production admissions

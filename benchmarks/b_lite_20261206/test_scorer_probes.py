@@ -150,6 +150,24 @@ def test_policy_good_answer_passes() -> None:
     assert result["task_success"] is True, result
 
 
+def test_policy_negated_wrong_conclusion_is_not_false_killed() -> None:
+    # Regression for the retained 2026-12-07 model draft: it correctly rejects
+    # "顺序不重要" but the old negation list only knew "并不意味着", not "不意味着".
+    case = dict(_policy_case())
+    case["must_include_terms"] = ["一次投档"]
+    case["must_exclude_terms"] = ["顺序不重要", "顺序无关"]
+    reply = (
+        "平行志愿遵循分数优先、遵循志愿、一次投档；因此，“平行”不意味着填报顺序不重要，"
+        "真正想去的志愿应放在前面。（来源：G1_core_method）"
+    )
+    result = _score_case(case, {"reply": reply, "route": "POLICY_RAG"})
+    assert result["task_success"] is True, result
+    wrong = "分数优先，所以填报顺序不重要，随便填。（来源：G1_core_method）"
+    wrong_result = _score_case(case, {"reply": wrong, "route": "POLICY_RAG"})
+    assert wrong_result["task_success"] is False
+    assert "no_wrong_conclusion" in wrong_result["failure_codes"]
+
+
 def test_policy_citation_but_nonanswer_fails() -> None:
     case = _policy_case()
     reply = "目前尚未收到具体问题。请补充你想咨询的内容。（来源：G1_core_method）"
