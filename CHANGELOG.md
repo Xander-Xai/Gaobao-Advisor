@@ -4,6 +4,16 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## v3.4.1 — base-image CVE remediation for the v3.4.0 release (2026-12-08)
+
+The `v3.4.0` tag's dry-run image scan was blocked by HIGH CVEs in the Debian base
+image (`openssl` / `libssl3t64` / `libzstd1`) and in the image's bundled Python
+packaging tooling (`wheel`, `jaraco.context`). This patch applies the published
+OS security upgrades (`apt-get upgrade`) and upgrades the packaging toolchain in
+the image; application dependencies still come strictly from `requirements.lock`.
+No application behavior change. The published release is **v3.4.1**; the
+un-released `v3.4.0` tag is not moved.
+
 ## v3.4.0 — G04.5 owner review, release and governance closeout (2026-12-08)
 
 Owner-authorized release of the engineering capabilities merged in #260–#263, plus
