@@ -1,8 +1,12 @@
 # Documentation
 
-This index is the stable entry point for the repository documentation. Current
-implementation and validation status lives in [PROJECT_STATUS.md](PROJECT_STATUS.md);
-dated audit records remain historical snapshots and should not be read as live state.
+This index is the stable navigation entry point for the repository documentation.
+Three files have non-overlapping roles: the [main README](../README.md) is the
+project introduction and navigation, [PROJECT_STATUS.md](PROJECT_STATUS.md) is the
+single current status ledger, and [evaluation/INDEX.md](evaluation/INDEX.md) is the
+single metric/evidence index that decides which receipt is current versus
+historical. Dated audit records are immutable snapshots and must not be read as
+live state.
 
 ## Start here
 
@@ -10,8 +14,10 @@ dated audit records remain historical snapshots and should not be read as live s
   and capability boundaries.
 - [Tutorial](../TUTORIAL.md) — command-line no-key demo and local development.
 - [FAQ / troubleshooting](FAQ-TROUBLESHOOTING.md)
-- [Project status](PROJECT_STATUS.md) — implementation, integration, verification
-  and external acceptance status, with live GitHub queries.
+- [Project status](PROJECT_STATUS.md) — the single current status ledger for
+  implementation, integration, verification and external acceptance.
+- [Evaluation index](evaluation/INDEX.md) — the single metric/evidence index;
+  current versus historical receipts, recomputation rules and evidence limits.
 
 ## Architecture and interfaces
 
@@ -62,7 +68,7 @@ dated audit records remain historical snapshots and should not be read as live s
 - [Real-model business evaluation, 2026-12-02](validation/real-model-eval-20261202.md)
 - [MiniMax real-model research acceptance, 2026-12-01](validation/minimax-real-acceptance-20261201.md)
 - [MiniMax research, Worker, Java and stability acceptance, 2026-12-03](validation/minimax-final-acceptance-20261203.md)
-- [Research-default governance, 2026-12-04](validation/research-default-governance-20261204.md) — default-on capability contract, route classifier, authorization audit and supervisor; real acceptance is blocked here and production remains HOLD.
+- [Research-default governance, 2026-12-04](validation/research-default-governance-20261204.md) — dated snapshot of the default-on capability contract, route classifier, authorization audit and supervisor; read current status and remaining gates from [PROJECT_STATUS.md](PROJECT_STATUS.md).
 - [Harness and business acceptance snapshot, 2026-11-26](validation/harness-business-acceptance-20261126.md)
 - [Context/provider budget evaluation](validation/context-ab-provider-budget.md)
 - [Session snapshot validation](validation/session-compaction-snapshot-20261124.md)

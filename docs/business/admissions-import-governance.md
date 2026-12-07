@@ -2,8 +2,14 @@
 
 Phase 2 of the Gaobao final governance adds one write business closed loop
 **inside the existing `java-services/catalog` service**. There is no new
-microservice. Python keeps reading `admission_scores`; only a fully published
-batch changes that table.
+microservice. The service keeps two business chains that must not be confused:
+
+- **Read path** — `GET /api/v1/catalog/**` runs on the read-only `gaobao_reader`
+  pool and issues `SELECT` only.
+- **Write path** — `/api/v1/admin/admissions/import-batches/**` runs on the
+  dedicated `gaobao_writer` pool: import → validation → review → transactional
+  publish. Python keeps reading `admission_scores`; only a fully published
+  batch changes that table, and staged rows are invisible until publish.
 
 ## Data model
 
@@ -28,17 +34,21 @@ is introduced.
 ## State machine
 
 ```
-DRAFT ──▶ VALIDATING ──▶ VALIDATED ──▶ APPROVED ──▶ PUBLISHED
+DRAFT ──▶ VALIDATING ──▶ VALIDATED ──▶ APPROVED ──▶ PUBLISHED (terminal)
   │           │              │
   │           ▼              ▼
-  │   VALIDATION_FAILED    REJECTED
-  │           │
-  └───────────┴──▶ VALIDATING (retry)
+  │   VALIDATION_FAILED    REJECTED (terminal)
+  │           │              ▲
+  └───────────┴──────────────┘
+
+Retry edges: DRAFT ──▶ VALIDATING, VALIDATION_FAILED ──▶ VALIDATING
+Reject edges: DRAFT ──▶ REJECTED, VALIDATION_FAILED ──▶ REJECTED,
+              VALIDATED ──▶ REJECTED
 ```
 
-`DRAFT` and `VALIDATION_FAILED` may also be closed via `/reject`, so a bad or
-abandoned batch does not stay open forever. `PUBLISHED` and `REJECTED` remain
-terminal.
+`DRAFT`, `VALIDATION_FAILED` and `VALIDATED` may be closed via `/reject`, so a
+bad or abandoned batch does not stay open forever. `PUBLISHED` and `REJECTED`
+remain terminal; no client payload can choose a target state.
 
 * Transitions live in `AdmissionImportState` and are enforced server-side.
 * Clients cannot set a state: the URL selects exactly one legal edge
@@ -132,10 +142,17 @@ by test).
 * `CatalogDataSourceConfig` adds a `writeDataSource` from
   `CATALOG_WRITE_JDBC_URL` / `CATALOG_WRITE_USER` / `CATALOG_WRITE_PASSWORD`
   (optional `CATALOG_WRITE_POOL_SIZE`) plus a dedicated
-  `writeJdbcTemplate` and `writeTransactionManager`.
-* If the write variables are absent the write pool falls back to the reader
-  connection, so existing tests and local profiles keep working. The read
-  catalogue repositories never use the write pool.
+  `writeJdbcTemplate` and `writeTransactionManager`; the writer is expected to
+  be the least-privilege `gaobao_writer` account from
+  `deploy/java/provision-writer.sh`.
+* The write pool is **fail-closed**, not a reader fallback. Complete
+  `CATALOG_WRITE_*` config wins. If any writer value is present but the config is
+  incomplete, startup fails unless `CATALOG_WRITE_ALLOW_READER_FALLBACK=true` is
+  explicitly set (an insecure opt-in for throwaway local tests). With no writer
+  config at all, the pool is bound to an intentionally unusable URL so admin
+  writes fail instead of silently running with reader privileges. The read
+  catalogue repositories never use the write pool (`CatalogDataSourceConfig`,
+  `CatalogWriteConfigTest`).
 
 ## Duplicate remediation for `admission_scores`
 
@@ -202,8 +219,19 @@ change.
 
 ## Verification
 
-* Unit: `mvn -q -pl catalog -am test` (69 catalog + 8 gateway = 77 unit tests, no database).
+* Unit: `mvn -q -pl catalog -am test` — **80** JVM tests = Catalog **72** +
+  Gateway **8**, no database, at current reviewed baseline `a3e261c`. Historical
+  `v3.3.0` (`7f0c0a2`) was 77 (69 + 8).
 * MySQL 8.4 integration:
   `docker run --rm --network host ... mvn -q -pl catalog -Dtest=AdmissionImportMySqlIT test`
-  (16 tests covering the required legal/invalid/idempotency/auth/concurrency/
-  rollback/visibility/audit/restart cases).
+  — **18** tests covering the required legal/invalid/idempotency/auth/
+  concurrency/rollback/visibility/audit/restart cases, including
+  `publishFailureRollsBackEveryRowAndKeepsBatchApproved` and read-only publish
+  replay. Historical `v3.3.0` was 16. The CI job is `java-mysql-integration`
+  (Alembic head `20261206_0013`) and fails closed if the database is absent.
+* Cross-language closure: `java-compose-smoke`
+  (`scripts/verify_java_compose_ci.sh`) publishes through Nginx → Gateway →
+  Catalog and then reads the same row through the Python `GET /api/v1/data/scores`
+  API over the same MySQL, asserting identical score/rank fields.
+* These are synthetic-seed and single-host Compose checks, not real-data,
+  capacity or production-SLA acceptance.

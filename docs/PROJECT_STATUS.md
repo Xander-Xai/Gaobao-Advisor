@@ -105,15 +105,37 @@ root causes; this subsection is the authoritative final calibration.
   with 13/18 and 15/18 first-pass; model variability is reported, not hidden
   (pre-final repeat raw files are not retained for the tracked-size budget).
 - **Evidence Gate A/B/C:** clean run 18/18 all arms, 0 leak, 0 false-kill
-  (`evidence_gate_abc_20261206T185029Z.json`, clean `d0528b8`). The adversarial
-  pre-final run caught a real citation-correct but inverted conclusion
-  (`ADV-POL-16`): A 16/18 with 1 leak, B/C 0 leak, wrong-pass 0/1, false-kill
-  0/16, rescue 1/1 (`evidence_gate_abc_20261206T172006Z.json`; **base
-  `9941b73`, tree `8c406c6`, `git_dirty=true` — a historical dirty-tree
-  experiment, not part of the clean `d0528b8` calibration**).
-- **Offline probes:** 29 probes, 0 false-kill / 0 false-accept, including 6
-  structured-association and 8 policy-conclusion probes
-  (`artifacts/remediation_20261207/evidence_gate_probes.json`).
+  (`evidence_gate_abc_20261206T185029Z.json`, clean `d0528b8`); no wrong
+  candidate occurred, so wrong-pass is **N/A (0/0), not exercised**.
+  **G04.4 errata:** the former "adversarial run caught a real citation-correct
+  but inverted conclusion (`ADV-POL-16`): A 16/18 with 1 leak, wrong-pass 0/1,
+  false-kill 0/16, rescue 1/1" is **falsified by replay**. `ADV-POL-16` was a
+  **semantically correct draft** ("平行不意味着填报顺序不重要") that the Gate and
+  scorer **false-killed** because their negation lexicons lacked `不意味着`
+  (`evidence_gate_abc_20261206T172006Z.json`, base `9941b73`/tree `8c406c6`,
+  dirty; `artifacts/g04_3_20261207/adv_pol_16_replay.json`). Corrected reading:
+  wrong conclusions **0**; correct-answer false-kill **1/17**; wrong-pass
+  **N/A**; "rescue 1/1" = a falsely-killed correct answer recovered. Fixed in
+  `server/routes/answer_gate.py` + `benchmarks/b_lite_20261206/eval_chat.py`
+  with positive/negative regression. Historical receipts kept as history.
+- **Offline probes (G04.3):** **32 probes**, 0 false-kill (**0/17**) /
+  0 false-accept (**0/15**), including 6 structured-association and 11
+  policy-conclusion probes, with `不意味着`/`不能说明` negated-correct
+  regressions (`artifacts/g04_3_20261207/evidence_gate_probes.json`). The
+  earlier 29-probe file is historical.
+- **G04.3 Evidence Gate, 16 real-model candidates (separate experiment):** all
+  16 fact-correct; correct-answer false-kill **0/16**; wrong-accept **N/A
+  (0 wrong candidates)**; fallback-rescue **N/A (0 rejects)**. This run did
+  **not** exercise error-blocking (`evidence_gate_abc_20261207T163252Z.json`).
+- **30-case synthetic development holdout (diagnostic, not accuracy):** first
+  run system **23/30**, model-path delivery **9/17**, observable strict
+  first-pass **9/9**, regression **6/8** (distinct run);
+  `git_sha=a3e261c`, `git_dirty=true`, human review **pending**
+  (`independence=false`, `reviewer=null`). `deterministic_path=0` is a
+  label-count artifact (4 completions were `DETERMINISTIC_ONLY`);
+  `deterministic_completion_path` now exposes both. Not clean `0450a56`, not
+  production accuracy, not an independent blind test. `HOLD-MT-17` in the
+  8-case regression was a 401 harness-replay artifact, not model output.
 - **DYN-05:** the 2026-12-06 failure was an unretried `OpenAIConnectionError`,
   not sparse data. Clean rerun is 6/6 (3 complete, 2 partial, 1 expected
   refusal, 0 failed, 0 transport, 36 calls, 164,052/7,097 tokens, 141.8 s, 5
@@ -137,6 +159,32 @@ root causes; this subsection is the authoritative final calibration.
   production accuracy.
 - Full Python regression: **2251 passed, 56 skipped, 3 xfailed**.
 - Write-up: `docs/evaluation/final-hard-case-20261207.md`.
+
+### G04.4 status update (2026-12-08)
+
+- **ADV-POL-16 corrected** (see errata above): correct draft false-killed by a
+  missing `不意味着` negation; fixed and regression-tested. It is no longer cited
+  as a wrong-conclusion catch.
+- **Evidence Gate experiments separated:** 16 real-model candidates (16/16
+  fact-correct; false-kill 0/16; wrong-pass N/A; rescue N/A) and 32
+  deterministic probes (0/17 false-kill, 0/15 false-accept) are reported
+  independently; the 16 candidates did not validate error-blocking.
+- **F-027A (HOLD-POL-07):** the evaluator now supports an evidence-anchored
+  `must_include_synonyms` overlay. An offline re-judge of the original stored
+  answer (`artifacts/g04_4_20261208/policy_synonym_rejudge_g04_4.json`) accepts
+  the equivalent wording while a wrong-conclusion negative still fails. This is
+  `PENDING_OWNER_REVIEW`; the historical 23/30 is **not** overwritten.
+- **F-027B (HOLD-MT-17):** no deterministic business defect found — the SQL /
+  deterministic path enumerates the eligible schools with an uncertainty note.
+  The historical non-pass is a pre-fix harness slot-carry issue + one transport
+  error + LLM over-escalation; the non-pass is retained and Owner
+  acceptance/deferral is pending.
+- **Multi-turn harness replay** no longer silently swallows failures; a
+  post-replay 401/empty target is attributed to `harness_replay_error`, not to
+  model output.
+- **30-case holdout** is a dirty diagnostic (23/30), not production accuracy;
+  independent human review is pending.
+
 
 ### Historical hard-case round (2026-12-06, superseded by 2026-12-07)
 
@@ -279,7 +327,8 @@ Agent/Java/RAG/Memory capability.
 | **This round chat smoke** | **3/3 rubric** | **v3.2.2 candidate `ecf93f8` tree** | synthetic, MiniMax-M3.1-Flash | smoke only; F08 caveat |
 | **Final hard set / default** | **22/22** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 12 det / 6 LLM, 6/6 first-pass; not real accuracy |
 | **Final hard set / model path** | **22/22, 16/18 first-pass** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 2 degraded; earlier repeats 21/22 |
-| **Final Evidence Gate A/B/C** | **A 16/18, 1 leak → B/C 0; 0/1, 0/16, 1/1** | 2026-12-07 pre-final dirty (base `9941b73`, tree `8c406c6`, `git_dirty=true`) + clean `d0528b8` | synthetic, same candidates | `ADV-POL-16` real wrong-conclusion catch; dirty run is not part of clean calibration |
+| **Final Evidence Gate A/B/C (corrected)** | **clean 18/18 all arms, wrong-pass N/A; 16-candidate run 16/16 fact-correct, false-kill 0/16, wrong-pass N/A; 32 probes 0/17, 0/15** | clean `d0528b8` + G04.3 `a3e261c` (dirty) | synthetic, same candidates | **G04.4 errata:** `ADV-POL-16` was a correct-draft **false-kill**, not a wrong-conclusion catch; fix + replay in `artifacts/g04_3_20261207/adv_pol_16_replay.json` |
+| **30-case synthetic dev holdout (diagnostic)** | **system 23/30; model-path 9/17; strict 9/9; regression 6/8** | G04.3 `a3e261c` (dirty) | synthetic, MiniMax-M3.1-Flash | not accuracy, not clean master, human review pending, not independent |
 | **Final dynamic research (6)** | **6/6; 3/2/1; 0 transport** | 2026-12-07 `d0528b8` | synthetic, MiniMax + sandbox | DYN-05 transport retry fixed |
 | **Final full Python suite** | **2251 passed / 56 skipped / 3 xfailed** | 2026-12-07 `d0528b8` | pytest | not a production claim |
 
