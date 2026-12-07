@@ -276,7 +276,7 @@ Agent/Java/RAG/Memory capability.
 | **This round chat smoke** | **3/3 rubric** | **v3.2.2 candidate `ecf93f8` tree** | synthetic, MiniMax-M3.1-Flash | smoke only; F08 caveat |
 | **Final hard set / default** | **22/22** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 12 det / 6 LLM, 6/6 first-pass; not real accuracy |
 | **Final hard set / model path** | **22/22, 16/18 first-pass** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 2 degraded; earlier repeats 21/22 |
-| **Final Evidence Gate A/B/C** | **A 16/18, 1 leak → B/C 0; 0/1, 0/16, 1/1** | 2026-12-07 pre-final dirty + clean | synthetic, same candidates | `ADV-POL-16` real wrong-conclusion catch |
+| **Final Evidence Gate A/B/C** | **A 16/18, 1 leak → B/C 0; 0/1, 0/16, 1/1** | 2026-12-07 pre-final dirty (base `9941b73`, tree `8c406c6`, `git_dirty=true`) + clean `d0528b8` | synthetic, same candidates | `ADV-POL-16` real wrong-conclusion catch; dirty run is not part of clean calibration |
 | **Final dynamic research (6)** | **6/6; 3/2/1; 0 transport** | 2026-12-07 `d0528b8` | synthetic, MiniMax + sandbox | DYN-05 transport retry fixed |
 | **Final full Python suite** | **2251 passed / 56 skipped / 3 xfailed** | 2026-12-07 `d0528b8` | pytest | not a production claim |
 
