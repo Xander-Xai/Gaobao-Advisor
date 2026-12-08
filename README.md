@@ -260,5 +260,68 @@ docker compose --env-file .env.industrial -f docker-compose.industrial.yml down
 - [开发与贡献](CONTRIBUTING.md) · [测试 / Eval 手册](benchmarks/README.md) · [文档地图](docs/README.md)
 - [数据库结构](docs/database-schema-matrix.md) · [Java Catalog/导入治理](docs/java-microservices.md) · [工业部署与发布门禁](docs/architecture/industrial-release-contract.md)
 - [安全政策](SECURITY.md) · [隐私边界](PRIVACY.md) · [数据许可](DATA_LICENSE.md) · [版本变更](CHANGELOG.md)
+- [仓库结构与源码导航](#10-仓库结构与源码导航) — 目录地图与四条核心源码阅读路径。
 
 **版本与许可**：应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.4.2`）；发布版本与变更见 [CHANGELOG.md](CHANGELOG.md)，最新 Release 为 [`v3.4.2`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.2)。所有版本均为合成数据/本地工程验证，生产验收仍为 **HOLD**。代码采用 [MIT License](LICENSE)；演示数据与合成语料授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。
+
+## 10. 仓库结构与源码导航
+
+本节只描述**真实文件树**与**已存在的阅读入口**，不虚构调用关系；正式 / 实验 / 历史 / 可选能力的边界以 [`docs/architecture/formal-vs-labs.md`](docs/architecture/formal-vs-labs.md) 与 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) 为准。
+
+### 10.1 目录地图
+
+| 目录 | 关键真实文件 | 职责 |
+|---|---|---|
+| [`server/`](server/) | [`server/main.py`](server/main.py)、[`server/routes/chat.py`](server/routes/chat.py)、[`server/graph/graph.py`](server/graph/graph.py)、[`server/agent/`](server/agent/)、[`server/services/llm_governor.py`](server/services/llm_governor.py) | Python API、Agent、LangGraph、工具与运行时。 |
+| [`java-services/`](java-services/) | [`java-services/gateway/`](java-services/gateway/)、[`java-services/catalog/`](java-services/catalog/) | Gateway 与 Catalog 读写业务（导入→校验→审核→事务发布；只读目录）。 |
+| [`frontend/`](frontend/) | [`frontend/src/main.js`](frontend/src/main.js)、[`frontend/src/views/ChatView.vue`](frontend/src/views/ChatView.vue) | Vue 3 + Vite 前端入口（对话 / 数据浏览 / 运营工作台）。 |
+| [`db/`](db/)、[`migrations/`](migrations/) | [`db/models.py`](db/models.py)、[`db/database.py`](db/database.py)、[`migrations/versions/`](migrations/versions/) | 数据模型与 Alembic 迁移。 |
+| [`config/`](config/)、[`deploy/`](deploy/)、[`monitoring/`](monitoring/) | [`config/loader.py`](config/loader.py)、[`deploy/jdcloud/`](deploy/jdcloud/)、[`monitoring/prometheus.yml`](monitoring/prometheus.yml) | 配置加载、部署候选与可观测性（Prometheus/Loki/Grafana）。 |
+| [`scripts/`](scripts/) | [`scripts/seed_demo_data.py`](scripts/seed_demo_data.py)、[`scripts/validate_governor_fail_closed.py`](scripts/validate_governor_fail_closed.py) | 工程初始化、数据导入与运维/校验脚本。 |
+| [`tests/`](tests/) | [`tests/test_formal_labs_boundary.py`](tests/test_formal_labs_boundary.py)、[`tests/conftest.py`](tests/conftest.py) | 正式回归测试（含正式/实验边界断言）。 |
+| [`benchmarks/`](benchmarks/) | [`benchmarks/README.md`](benchmarks/README.md)、[`benchmarks/evidence_gate_probes.py`](benchmarks/evidence_gate_probes.py) | 评测框架与实验脚本（合成 / 负载），非生产 SLA。 |
+| [`artifacts/`](artifacts/) | [`artifacts/g04_3_20261207/evidence_gate_probes.json`](artifacts/g04_3_20261207/evidence_gate_probes.json) | 可核验的冻结评测证据；统一索引见 [`docs/evaluation/INDEX.md`](docs/evaluation/INDEX.md)。 |
+| [`docs/`](docs/) | [`docs/architecture/README.md`](docs/architecture/README.md)、[`docs/evaluation/INDEX.md`](docs/evaluation/INDEX.md) | 架构、业务、运行与验证文档。 |
+| [`legacy/`](legacy/) 及实验模块 | [`legacy/gaokao_data.py`](legacy/gaokao_data.py)、[`server/agent/`](server/agent/) 下 `synthetic_*` / `readonly_*` | 历史与实验代码：`legacy/admin.py`、`legacy/h5/` 为历史；`legacy/gaokao_data.py` 仍被 [`server/services/data_query.py`](server/services/data_query.py) 调用（活代码）。实验 Harness 不进入默认聊天引擎。 |
+
+### 10.2 四条核心源码阅读路径
+
+以下每条路径按真实调用顺序列出**已存在的关键文件**；不声称未实现的调用。
+
+**路径 1 — 普通 Chat：请求 → Intent → LangGraph → SQL/RAG → Evidence Gate**
+
+1. 请求 / SSE 入口：[`server/routes/chat.py`](server/routes/chat.py)（`chat` 与 SSE 生成器）。
+2. 意图与七路径分类：[`server/agent/research_routing.py`](server/agent/research_routing.py)（`classify_request`）。
+3. LangGraph 构图：[`server/graph/graph.py`](server/graph/graph.py)（`build_advisor_graph`），节点在 [`server/graph/nodes/`](server/graph/nodes/)。
+4. 结构化查询：[`server/services/data_query.py`](server/services/data_query.py)；知识检索：[`server/services/rag.py`](server/services/rag.py)。
+5. Evidence Gate：[`server/routes/answer_gate.py`](server/routes/answer_gate.py)（数值/实体/来源/结论矛盾与否定感知）。
+
+**路径 2 — Research：授权 → Journal/Worker → Deep Agents → Sandbox/Oracle**
+
+1. 能力门：[`server/agent/research_capability.py`](server/agent/research_capability.py)（`research_gate`）。
+2. 服务端自动授权：[`server/agent/research_authorization.py`](server/agent/research_authorization.py)（`evaluate_auto_authorization`）。
+3. 私有 Journal 与执行：[`server/agent/admissions_research_taskrun.py`](server/agent/admissions_research_taskrun.py)（`ResearchJournal` / `execute_approved`）。
+4. Supervisor：[`server/agent/research_supervisor.py`](server/agent/research_supervisor.py)。
+5. Deep Agents Harness：[`server/agent/admissions_deepagents.py`](server/agent/admissions_deepagents.py)。
+6. 受限 Sandbox：[`server/agent/sandbox_runtime.py`](server/agent/sandbox_runtime.py)；独立校验 / 宿主 Oracle：[`server/agent/portfolio_sql_oracle.py`](server/agent/portfolio_sql_oracle.py)。
+
+**路径 3 — Java 导入：导入 → 校验 → 审核 → 事务发布 → Python 读取**
+
+1. 导入控制器：[`AdmissionImportController.java`](java-services/catalog/src/main/java/com/xsuperplay/gaobao/catalog/AdmissionImportController.java)。
+2. 校验引擎：[`AdmissionValidationEngine.java`](java-services/catalog/src/main/java/com/xsuperplay/gaobao/catalog/AdmissionValidationEngine.java)。
+3. 状态机与发布：[`AdmissionImportState.java`](java-services/catalog/src/main/java/com/xsuperplay/gaobao/catalog/AdmissionImportState.java)（`DRAFT/VALIDATION_FAILED/.../PUBLISHED/REJECTED`）、[`AdmissionImportService.java`](java-services/catalog/src/main/java/com/xsuperplay/gaobao/catalog/AdmissionImportService.java)（审核、单事务发布、`X-Request-Id` 幂等重放）。
+4. Python 读取：[`server/services/data_catalog.py`](server/services/data_catalog.py)（只读读模型）、[`server/agent/catalog_research_adapter.py`](server/agent/catalog_research_adapter.py)（研究经 HTTP 读 Java Catalog）。
+
+**路径 4 — Context/Memory → LLM Governor → 安全、预算与异常处理**
+
+1. 会话上下文与压缩：[`server/agent/chat_context.py`](server/agent/chat_context.py)。
+2. 语义长期记忆（默认 OFF）：[`server/semantic_memory.py`](server/semantic_memory.py)。
+3. LLM Governor：[`server/services/llm_governor.py`](server/services/llm_governor.py)；受治理调用包装：[`server/services/llm_call_guard.py`](server/services/llm_call_guard.py)。
+4. 安全中间件：[`server/middleware/security.py`](server/middleware/security.py)；任务预算与异常：[`server/agent/task_budget.py`](server/agent/task_budget.py)。
+
+### 10.3 正式 / 实验 / 历史 / 可选边界
+
+- **正式默认路径**：`server/routes/chat.py` + `server/graph/**`（普通咨询），`server/routes/chat_research_runs.py` → Supervisor → Deep Agents（受控研究）；边界由 [`tests/test_formal_labs_boundary.py`](tests/test_formal_labs_boundary.py) 断言。
+- **实验 / lab-only**：`server/agent/synthetic_*`、`readonly_*`、`native_taskrun_harness.py` 等仅在实验 API / 评测中使用，不是第二个默认聊天引擎。
+- **历史 / 兼容**：`legacy/agent.py`（弃用 Streamlit 入口）、`legacy/admin.py`、`legacy/h5/` 为历史；`legacy/gaokao_data.py` 例外——仍是活 SQL 数据访问层。
+- **可选 / profile 门控**：复杂研究在 industrial profile 要求 `ADMISSIONS_RESEARCH_ENABLED=false`（见 [`server/industrial_runtime.py`](server/industrial_runtime.py)）；语义记忆默认 OFF；监控、语音、报告为可选组件。
