@@ -5,6 +5,29 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
+## Current status (G04.6 freeze, 2026-12-08)
+
+- **Formal Release:** `v3.4.2` → commit `94fa41e`.
+- **Baseline:** the G04.6 freeze baseline is master `c3c0787` (the master head
+  at freeze time; later documentation-maintenance commits do not change the
+  frozen release).
+- **Governance:** `FROZEN`. **Interview delivery:** `ACCEPTED`. **Formal
+  Release:** `PUBLISHED`. **Production:** `HOLD` (`PRODUCTION_VALIDATED` is not
+  claimed).
+- **Owner review:** Xander's Owner review is complete (owner-attested; recorded
+  in the evaluation attestation).
+- **Evidence limits:** synthetic data only, and no independent third-party blind
+  test (`independence=false`); no production accuracy or real admissions quality
+  is claimed.
+- **External acceptance:** six production acceptance Issues remain **OPEN** —
+  #104, #147, #204, #216, #219, #220.
+- **Known release delta:** master and `v3.4.2` differ only by the 4-line
+  `.github/workflows/release.yml` change (checkout + `--repo` in
+  `publish-release`).
+- **Current evaluation index:** [`docs/evaluation/INDEX.md`](evaluation/INDEX.md).
+  **Interview evidence:**
+  [`INTERVIEW-EVIDENCE-PACK.md`](../INTERVIEW-EVIDENCE-PACK.md).
+
 ## Status vocabulary
 
 These states describe separate questions and may coexist:
@@ -47,11 +70,12 @@ master CI is green. Production remains HOLD. The current acceptance ledger is
 - **Java admissions write domain**: import -> validate -> review -> atomic
   publish into `admission_scores`; idempotency key+hash, optimistic
   `(id,state,version)` concurrency, server-side token→role auth, audit,
-  forced-failure rollback. **VERIFIED** by **80 JVM unit tests (72 catalog + 8
-  gateway, `mvn test`, no database) + 18 real-MySQL integration tests**
-  (`AdmissionImportMySqlIT`, MySQL 8.4 at Alembic head `20261206_0013`). The IT
-  is now wired into CI (`java-mysql-integration` job: MySQL service + Alembic
-  pre-migration; fails closed if the DB is absent). See
+  forced-failure rollback. **Historical `v3.3.0` verification was 77 JVM unit /
+  16 real-MySQL IT; the later G04.2 round (`a3e261c`) raised this to 80 JVM unit
+  tests (72 catalog + 8 gateway, `mvn test`, no database) + 18 real-MySQL
+  integration tests** (`AdmissionImportMySqlIT`, MySQL 8.4 at Alembic head
+  `20261206_0013`). The IT is now wired into CI (`java-mysql-integration` job:
+  MySQL service + Alembic pre-migration; fails closed if the DB is absent). See
   `docs/business/admissions-import-governance.md`.
 - **Architecture**: `server/routes/answer_gate.py` extracted; formal-vs-labs
   boundary test; experiment API operator+feature gated. **VERIFIED** by
