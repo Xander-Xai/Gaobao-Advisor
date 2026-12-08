@@ -92,6 +92,33 @@ Check the workflows and required branch checks for the latest exact PR head.
   measured cost improvement or model quality without corresponding evidence.
 - Do not bypass required checks or security controls to make a PR mergeable.
 
+## Documentation ownership and anti-bloat
+
+Each document has one job; do not create a second authority for the same fact.
+
+- `README.md` — introduction, architecture, quick start and navigation.
+- `docs/PROJECT_STATUS.md` — the single current status ledger.
+- `docs/evaluation/INDEX.md` — the single evaluation/metrics index.
+- `INTERVIEW-EVIDENCE-PACK.md` — interview-facing evidence and boundaries.
+- `AGENTS.md` / `CONTRIBUTING.md` — maintenance and change rules.
+- GitHub Issues — remaining work. Dated audits and experiment receipts under
+  `docs/` and `artifacts/` are immutable history, not live status.
+
+Cost-control rules:
+
+1. Update the existing file for a fact that already has an owner; do not add a
+   parallel report, receipt or plan.
+2. A new experiment artifact must name its purpose, owner and retention period
+   before it is committed; superseded intermediate runs may be dropped once a
+   retained final receipt and the `INDEX.md` entry supersede them.
+3. Temporary worktrees, virtual environments, caches and build output are not
+   committed; clean up the ones a task created when the task ends.
+4. Changing a public fact, metric, version or release status also requires the
+   dependent documentation (and, where applicable, the external Career OS
+   evidence sync) to be updated in the same change.
+5. Do not introduce a new governance platform, dashboard or always-on
+   automation to enforce these rules; review at PR time is sufficient.
+
 ## Security reports
 
 Do not report vulnerabilities in a public Issue or PR. Follow the private
