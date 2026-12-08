@@ -113,21 +113,29 @@ therefore blocked unrelated requests and cascaded into pool exhaustion.
 connection, short connect/read/write timeouts, no pre-ping). Liveness is
 dependency-free.
 
-**Before/after fault injection (PR #261 java-services head):**
+**Before/after fault injection (G04.2 local minimal MySQL + Redis + API stack):**
 
 | Probe | Before | After |
 |---|---:|---:|
 | `/api/v1/health` | 13.7 s | 0.63 s |
 | `/api/v1/health/live` | 6.00 s timeout | 0.005 s |
 
-Liveness recovers after the injected fault; post-merge CI is green. Synthetic
-load tiers after the fix: **200-user overview 1450/0 MEASURED**, **chat 10-user
-220/0 MEASURED** (requests/failures; informational, no SLO).
+These timings are the **recorded G04.2 local fault-injection result** (pause
+MySQL on the minimal stack); they are preserved in the governance execution
+ledger, not an independent CI raw timing artifact. Liveness recovers after the
+injected fault. A **separate** remote Java Services CI run verifies the full
+Compose service path (post-fix liveness plus the post-load recovery hard gate),
+not these local timings.
 
-**Limits:** fault injection and CI, **not a production incident**; single-host
-Compose; load numbers are observational, not an SLA. The timings above are a
-PR #261 CI measurement rather than a retained public-repo artifact; the fix and
-the recovery gate are in-repo.
+**Informational load tiers (post-fix CI, `MEASURED`, requests/failures):**
+overview **50-user 1450/0** — run `47851800924` RPS 50.88 / p50·p95·p99
+400/590/660 ms; run `47881224259` RPS 50.96 / 360/560/620 ms — and chat
+**10-user 220/0**. Locust user counts are not production concurrency capacity;
+no SLO.
+
+**Limits:** the local fault injection and the separate remote CI recovery gate
+are **not a production incident**; single-host Compose; load numbers are
+observational, not an SLA. The fix and the recovery gate are in-repo.
 
 Receipts: `server/routes/health.py`, `db/database.py`,
 `tests/test_startup_and_health.py`, `scripts/verify_java_compose_ci.sh`,
@@ -172,8 +180,8 @@ Receipts: `artifacts/remediation_20261207/research_eval_20261206T185307Z.json`,
 | Evidence Gate experiment 1 (real model) | 16/16 fact-correct; false-kill **0/16**; wrong-accept **N/A (denom 0)**; fallback-rescue **N/A (0 rejections)** | `evidence_gate_abc_20261207T163252Z.json`; **did not exercise error-blocking** |
 | Evidence Gate experiment 2 (offline) | 17 accept, **0/17 false-kill**; 15 reject, **0/15 false-accept** | 32 deterministic probes; not model accuracy |
 | ADV-POL-16 | **correct draft false-killed**, fixed | negation lexicon add + regression; replay `adv_pol_16_replay.json`; not a model error |
-| Health fault injection | `/api/v1/health` 13.7 s → 0.63 s; `/health/live` 6.00 s timeout → 0.005 s | PR #261 CI; fix `server/routes/health.py`, `db/database.py`; recovery gate in compose CI |
-| Load recovery | overview 200u **1450/0**; chat 10u **220/0** | synthetic tiers, `MEASURED`, informational (no SLO) |
+| Health fault injection | `/api/v1/health` 13.7 s → 0.63 s; `/health/live` 6.00 s timeout → 0.005 s | G04.2 local minimal MySQL + Redis + API stack (recorded in governance ledger; no independent CI raw timing artifact); fix `server/routes/health.py`, `db/database.py`; separate recovery gate in compose CI |
+| Load recovery | overview 50u **1450/0** (CI runs `47851800924` p95 590 ms / `47881224259` p95 560 ms); chat 10u **220/0** | synthetic tiers, `MEASURED`, informational (no SLO); Locust users ≠ production concurrency |
 | Deep Agents 6-scope | 3 complete / 2 partial / 1 refusal / **0 failed**; 5 sandbox; **36/36 attributed, 0 unattributed**; 164,052 / 7,097 tokens; 141.8 s | `research_eval_20261206T185307Z.json`; whole-group total |
 | Deep Agents 12-scope formal | 10 complete / 1 partial / 1 refusal; 11 sandbox | `research_eval_20261206T010547Z_reclassified.json` |
 | Fixed vs dynamic research | 0.0159 s/task fixed vs 29.36 s/task dynamic; no contract advantage | paired per-task means; **141.8 s is whole-group, different unit** |
@@ -200,8 +208,9 @@ pool the real-model 16 with the offline 32.
 - **Fix:** `asyncio.wait_for(run_in_threadpool(...), 3.0)` for probes; a
   separate bounded health engine (`pool_size=1`, short connect/read/write
   timeouts); dependency-free liveness; a post-load recovery gate in CI.
-- **Remaining limit:** fault-injection/CI evidence only, single-host Compose, no
-  production HA/SLA; timings are observational, not contractual.
+- **Remaining limit:** G04.2 local fault-injection timings plus the separate CI
+  recovery gate only; single-host Compose, no production HA/SLA; timings are
+  observational, not contractual.
 
 ### 3.2 ADV-POL-16 — correct semantics false-killed by the negation lexicon
 
