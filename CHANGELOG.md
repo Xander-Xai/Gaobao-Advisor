@@ -4,6 +4,24 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## Unreleased — life-cycle convergence and repository slimming (2026-12-08)
+
+Documentation and maintenance only; no runtime, API, schema, evaluation or
+release artifact changed. Production remains **HOLD**.
+
+- Re-triaged the six external-acceptance Issues (#104, #147, #204, #216, #219,
+  #220) at subtask granularity: internal engineering gaps are `VERIFIED` /
+  `IMPLEMENTED_NOT_VERIFIED`, and only genuinely external conditions
+  (authorized data, provider contract, independent UAT, managed-Redis HA/SLO)
+  stay `BLOCKED_EXTERNAL` with the Issues **OPEN**.
+- Removed the superseded `FINAL-GOVERNANCE-REPORT.md` pre-v3.3.0 snapshot from
+  the tracked tree. Its text is preserved in Git history at the prior SHAs and
+  is not unique evaluation evidence; the current authorities are this
+  `CHANGELOG`, `docs/PROJECT_STATUS.md` and `docs/evaluation/INDEX.md`.
+- Added an explicit documentation-ownership and anti-bloat policy to
+  `CONTRIBUTING.md` so future rounds update existing entries instead of adding
+  parallel reports.
+
 ## v3.4.2 — runtime pip removal to clear the image scan (2026-12-08)
 
 After the OS/tooling upgrades in v3.4.1, the image scan reported one remaining HIGH

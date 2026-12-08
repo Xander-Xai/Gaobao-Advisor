@@ -9,8 +9,13 @@ snapshots as current status.
 
 - **Formal Release:** `v3.4.2` → commit `94fa41e`.
 - **Baseline:** the G04.6 freeze baseline is master `c3c0787` (the master head
-  at freeze time; later documentation-maintenance commits do not change the
-  frozen release).
+  at freeze time). Post-freeze documentation maintenance continued on master
+  (`5b139f9`) and in the life-cycle convergence round; those commits do not
+  change the frozen release, and production stays **HOLD**.
+- **Life-cycle convergence (2026-12-08):** six open Issues were re-triaged at
+  subtask granularity; one superseded pre-v3.3.0 governance report was removed
+  from the tracked tree (its text remains in Git history and in the external
+  ledger). No runtime, contract, evaluation or release artifact changed.
 - **Governance:** `FROZEN`. **Interview delivery:** `ACCEPTED`. **Formal
   Release:** `PUBLISHED`. **Production:** `HOLD` (`PRODUCTION_VALIDATED` is not
   claimed).
