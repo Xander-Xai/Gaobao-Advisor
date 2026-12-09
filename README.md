@@ -160,7 +160,7 @@ sequenceDiagram
 | Deep Agents 受控研究 | 6 个范围：**3 完整 / 2 部分 / 1 预期拒答 / 0 失败**，5 次 Sandbox，宿主独立校验；12 条正式：10/1/1 | **保留反面结论**：结构化范围内相对固定 Workflow **无准确率/契约优势**，成本/时延更高；非生产 |
 | 30 条合成开发 holdout（诊断） | 系统 **23/30**、模型路径交付 **9/17**、可观测严格首过 **9/9**、回归 **6/8**（另一次实验） | dirty 诊断（`a3e261c`），非干净 master、非准确率、非独立盲测；已由 Owner Xander 签署 `human.review`（2026-12-08，owner-attested） |
 
-面试指标与 Bad Case 的完整口径见 `INTERVIEW-EVIDENCE-PACK.md`；本文不逐日罗列历史测试计数。
+工程评测指标、Bad Case 与证据边界以 [评测索引](docs/evaluation/INDEX.md) 和 [项目状态](docs/PROJECT_STATUS.md) 为准；本文只呈现可复核的工程事实。
 
 ## 8. 快速运行及可复现演示
 
