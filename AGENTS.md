@@ -98,7 +98,8 @@ Deleting a file in a new commit does not remove it from prior commits, tags, rel
 
 ### Documentation ownership
 
-Keep this `AGENTS.md` section as the canonical instruction for coding agents. Put product-level publication scope in an existing authoritative `SPEC.md) when one exists; do not create a duplicate specification solely to repeat these rules. Keep README navigation concise and do not create parallel governance ledgers or scanners without an evidenced need.
+Keep this `AGENTS.md` section as the canonical instruction for coding agents. Put product-level publication scope in an existing authoritative `SPEC.md` when one exists; do not create a duplicate specification solely to repeat these rules. Keep README navigation concise and do not create parallel governance ledgers or scanners without an evidenced need.
+
 ### Admissions and personal-career boundary
 
 For this repository, default demo and benchmark admissions data must remain synthetic. Never publish identifiable student/family records, private consultation conversations, non-public school/admissions datasets, operator credentials, private research reports, or source data without documented rights. Interview evidence packs, resumes, personal project narratives, interview scripts, job-search records, and personal employment/contribution claims are PRIVATE_CAREER and belong only in an Owner-approved private workspace.
