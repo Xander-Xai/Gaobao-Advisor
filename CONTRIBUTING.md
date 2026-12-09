@@ -99,7 +99,7 @@ Each document has one job; do not create a second authority for the same fact.
 - `README.md` — introduction, architecture, quick start and navigation.
 - `docs/PROJECT_STATUS.md` — the single current status ledger.
 - `docs/evaluation/INDEX.md` — the single evaluation/metrics index.
-- Public engineering evaluation evidence — `docs/evaluation/INDEX.md` and `docs/PROJECT_STATUS.md` are authoritative. Private career materials are outside this repository and must not be added.
+- Public engineering evaluation evidence — `docs/evaluation/INDEX.md` and `docs/PROJECT_STATUS.md` are authoritative. Keep personal career records outside this repository.
 - `AGENTS.md` / `CONTRIBUTING.md` — maintenance and change rules.
 - GitHub Issues — remaining work. Dated audits and experiment receipts under
   `docs/` and `artifacts/` are immutable history, not live status.
