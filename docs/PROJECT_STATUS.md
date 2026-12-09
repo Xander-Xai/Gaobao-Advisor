@@ -41,8 +41,7 @@ snapshots as current status.
   source-navigation work only — **no business runtime change** was introduced,
   and no new tag or release exists.
 - **Current evaluation index:** [`docs/evaluation/INDEX.md`](evaluation/INDEX.md).
-  **Interview evidence:**
-  [`INTERVIEW-EVIDENCE-PACK.md`](../INTERVIEW-EVIDENCE-PACK.md).
+- Public documentation covers engineering status and reproducible evidence only. Pre-existing career-facing material is a legacy exposure requiring separate Owner-approved remediation; this update does not delete source files or rewrite history.
 
 ## Status vocabulary
 
