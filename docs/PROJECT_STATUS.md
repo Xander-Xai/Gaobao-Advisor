@@ -10,8 +10,9 @@ snapshots as current status.
 - **Formal Release:** `v3.4.2` → commit `94fa41e`.
 - **Baseline:** the G04.6 freeze baseline is master `c3c0787` (the master head
   at freeze time). Post-freeze documentation maintenance continued on master
-  (`5b139f9`) and in the life-cycle convergence round; those commits do not
-  change the frozen release, and production stays **HOLD**.
+  (`5b139f9`), in the life-cycle convergence round and in the source-navigation
+  round (`7ab34d7`/`386c62b`); those commits do not change the frozen release,
+  and production stays **HOLD**.
 - **Life-cycle convergence (2026-12-08):** six open Issues were re-triaged at
   subtask granularity; one superseded pre-v3.3.0 governance report was removed
   from the tracked tree (its text remains in Git history and in the external
@@ -26,9 +27,19 @@ snapshots as current status.
   is claimed.
 - **External acceptance:** six production acceptance Issues remain **OPEN** —
   #104, #147, #204, #216, #219, #220.
-- **Known release delta:** master and `v3.4.2` differ only by the 4-line
-  `.github/workflows/release.yml` change (checkout + `--repo` in
-  `publish-release`).
+- **Known release delta:** master `386c62b` is **7 commits / 7 files ahead**
+  and **0 behind** the formal release `v3.4.2` (`94fa41e`) — the delta is
+  **not** only the `release.yml` change. Three distinct states: (1) between
+  the formal release `v3.4.2` (`94fa41e`) and the G04.6 freeze baseline
+  `c3c0787` sits the release workflow fix (PR #267 `df9bf23`/`c3c0787`:
+  `actions/checkout` + `--repo` in `publish-release`, 4 lines); (2) the
+  remainder of the delta is documentation and maintenance only —
+  `CHANGELOG.md`, `CONTRIBUTING.md`, `INTERVIEW-EVIDENCE-PACK.md`, `README.md`,
+  `docs/PROJECT_STATUS.md` — plus the removal of the superseded
+  `FINAL-GOVERNANCE-REPORT.md`; (3) the post-freeze master commits (`5b139f9`,
+  `18b6984`/`d7b1b51`, `7ab34d7`/`386c62b`) are documentation, maintenance and
+  source-navigation work only — **no business runtime change** was introduced,
+  and no new tag or release exists.
 - **Current evaluation index:** [`docs/evaluation/INDEX.md`](evaluation/INDEX.md).
   **Interview evidence:**
   [`INTERVIEW-EVIDENCE-PACK.md`](../INTERVIEW-EVIDENCE-PACK.md).
