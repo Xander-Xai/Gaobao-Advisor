@@ -484,6 +484,71 @@ class TestExcludedAssetsAbsent:
         assert sum(sizes) <= 13 * 1024 * 1024
 
 
+# ── 4b. Private-career publication boundary ──────────────────────────────
+class TestPrivateCareerBoundary:
+    """A public engineering tree must not ship private-career artifacts.
+
+    This is a narrow regression guard for the sanitization boundary, not a
+    general-purpose scanner: it targets the classes that leaked before
+    (interview evidence packs, private absolute paths, the private workspace
+    name). Secrets remain covered by gitleaks.
+    """
+
+    _PRIVATE_PATH_MARKERS = (
+        "interview-evidence-pack",
+        "interview_evidence_pack",
+        "oral-script",
+        "cover-letter",
+        "job-description",
+        "jd-analysis",
+    )
+    # Assemble the literal from fragments so this guard does not itself publish
+    # the private workspace name it is meant to keep out of the tree.
+    _PRIVATE_WORKSPACE = "ai-career-" + "interview-os"
+    _PRIVATE_ABSOLUTE_PATH = re.compile(r"(?<![\w.-])/(?:home|Users)/[^/\s]+/")
+    _SELF = "tests/test_public_demo_acceptance.py"
+
+    @classmethod
+    def _private_path_offenders(cls, fname: str, text: str) -> list[str]:
+        low = text.lower()
+        hits: list[str] = []
+        if cls._PRIVATE_WORKSPACE in low:
+            hits.append("private-workspace-name")
+        if cls._PRIVATE_ABSOLUTE_PATH.search(text):
+            hits.append("private-absolute-path")
+        return hits
+
+    def test_no_private_career_paths_tracked(self) -> None:
+        offenders = [f for f in _tracked_files() if any(marker in f.lower() for marker in self._PRIVATE_PATH_MARKERS)]
+        assert offenders == [], f"private-career paths must not be tracked: {offenders}"
+
+    def test_no_private_workspace_or_absolute_path_in_shipped_content(self) -> None:
+        offenders = []
+        for f in _tracked_files():
+            try:
+                text = (REPO_ROOT / f).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            if self._private_path_offenders(f, text):
+                offenders.append(f)
+        assert offenders == [], f"private-career content in tracked files: {offenders}"
+
+    def test_private_workspace_name_is_flagged(self) -> None:
+        sample = "see " + "AI-Career-" + "Interview-OS"
+        assert self._private_path_offenders("docs/example.md", sample) == ["private-workspace-name"]
+
+    def test_private_absolute_path_is_flagged(self) -> None:
+        sample = "path " + "/home/" + "alice/private/x"
+        assert self._private_path_offenders("docs/example.md", sample) == ["private-absolute-path"]
+
+    def test_public_url_path_is_not_flagged(self) -> None:
+        assert self._private_path_offenders("docs/example.md", "https://example.com/home/public") == []
+
+    def test_guard_file_itself_contains_no_private_literal(self) -> None:
+        text = (REPO_ROOT / self._SELF).read_text(encoding="utf-8")
+        assert self._private_path_offenders(self._SELF, text) == []
+
+
 # ── 5. Session auth round-trip through the real FastAPI app ──────────────
 class TestSessionAuthRoundTrip:
     def test_health_endpoint_shape(self) -> None:
