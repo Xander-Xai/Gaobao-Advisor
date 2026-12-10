@@ -137,8 +137,10 @@ class RagCache:
         # Create canonical string
         canonical = f"{normalized_msg}|{json.dumps(normalized_slots, sort_keys=True)}"
 
-        # Hash
-        return hashlib.md5(canonical.encode("utf-8")).hexdigest()
+        # Hash with SHA-256: the canonical string contains the raw user query,
+        # so a weak digest (MD5) is flagged by code scanning even though this is
+        # only a cache key. SHA-256 keeps keys opaque and collision-resistant.
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     def get(self, user_msg: str, slots: dict) -> Any | None:
         """Retrieve cached result for query.
