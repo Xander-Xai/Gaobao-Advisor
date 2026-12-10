@@ -1,3 +1,7 @@
 # 高报Agent 定时任务示例
 # 每周日凌晨 3 点自动更新数据
 0 3 * * 0 /path/to/gaobao-advisor/scripts/auto_update.sh
+# 每日 04:10 物理清理已过期用户记忆。
+# 结构化偏好总是清理；--include-semantic 仅在启用语义记忆时删除其过期行。
+# 按实际路径替换 /path/to/gaobao-advisor 与 /path/to/.venv。
+10 4 * * * cd /path/to/gaobao-advisor && USER_MEMORY_ENABLED=true SEMANTIC_MEMORY_ENABLED=true /path/to/.venv/bin/python -m scripts.prune_user_memory --limit 200 --include-semantic >> /path/to/logs/prune_user_memory.log 2>&1
