@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -82,21 +83,46 @@ class TestSessionTokenExpiry:
         assert auth.verify_session_token("s1", "v1.notanint.abc") is False
         assert auth.verify_session_token("s1", "v1.123") is False
 
-    def test_legacy_token_accepted_by_default(self, monkeypatch):
+    def test_legacy_token_rejected_by_default(self, monkeypatch):
         auth = self._with_secret(monkeypatch)
+        monkeypatch.delenv("GAOBAO_SESSION_TOKEN_ALLOW_LEGACY", raising=False)
+        monkeypatch.delenv("GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF", raising=False)
         legacy = auth.create_legacy_session_token("s1")
-        assert auth.verify_session_token("s1", legacy) is True
+        assert auth.verify_session_token("s1", legacy) is False
+        assert auth._legacy_tokens_allowed() is False
 
     def test_legacy_token_rejected_when_disabled(self, monkeypatch):
         auth = self._with_secret(monkeypatch)
         legacy = auth.create_legacy_session_token("s1")
         monkeypatch.setenv("GAOBAO_SESSION_TOKEN_ALLOW_LEGACY", "false")
+        monkeypatch.setenv("GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF", str(int(time.time()) + 600))
+        assert auth.verify_session_token("s1", legacy) is False
+
+    def test_legacy_enabled_without_cutoff_rejects(self, monkeypatch):
+        auth = self._with_secret(monkeypatch)
+        legacy = auth.create_legacy_session_token("s1")
+        monkeypatch.setenv("GAOBAO_SESSION_TOKEN_ALLOW_LEGACY", "true")
+        monkeypatch.delenv("GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF", raising=False)
+        assert auth.verify_session_token("s1", legacy) is False
+
+    def test_legacy_enabled_with_invalid_cutoff_rejects(self, monkeypatch):
+        auth = self._with_secret(monkeypatch)
+        legacy = auth.create_legacy_session_token("s1")
+        monkeypatch.setenv("GAOBAO_SESSION_TOKEN_ALLOW_LEGACY", "true")
+        monkeypatch.setenv("GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF", "not-an-epoch")
         assert auth.verify_session_token("s1", legacy) is False
 
     def test_legacy_cutoff_in_past_rejects(self, monkeypatch):
-        import time
-
         auth = self._with_secret(monkeypatch)
         legacy = auth.create_legacy_session_token("s1")
+        monkeypatch.setenv("GAOBAO_SESSION_TOKEN_ALLOW_LEGACY", "true")
         monkeypatch.setenv("GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF", str(int(time.time()) - 1))
         assert auth.verify_session_token("s1", legacy) is False
+
+    def test_legacy_accepted_in_explicit_future_window(self, monkeypatch):
+        auth = self._with_secret(monkeypatch)
+        legacy = auth.create_legacy_session_token("s1")
+        monkeypatch.setenv("GAOBAO_SESSION_TOKEN_ALLOW_LEGACY", "true")
+        monkeypatch.setenv("GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF", str(int(time.time()) + 600))
+        assert auth._legacy_tokens_allowed() is True
+        assert auth.verify_session_token("s1", legacy) is True

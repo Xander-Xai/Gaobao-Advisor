@@ -23,13 +23,14 @@ logger = logging.getLogger(__name__)
 
 _SECRET: str | None = None
 
-# Explicit session-token lifetime. Tokens are now ``v1.<exp>.<hmac>``; the
-# legacy deterministic token (plain HMAC of the session id, no expiry) is still
-# accepted during a documented migration window and can be switched off with
-# ``GAOBAO_SESSION_TOKEN_ALLOW_LEGACY=false`` or a ``..._LEGACY_CUTOFF`` epoch.
+# Explicit session-token lifetime. Tokens are now ``v1.<exp>.<hmac>``.
+# The legacy deterministic token (plain HMAC of the session id, no expiry) is
+# denied by default. A bounded migration window is open only when explicitly
+# enabled *and* a valid future cutoff epoch is configured; no cutoff, an
+# invalid cutoff or an expired cutoff all fail closed.
 _DEFAULT_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60
 _MAX_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
-_LEGACY_FALSE = {"0", "false", "no", "off"}
+_LEGACY_TRUE = {"1", "true", "yes", "on"}
 
 
 def _token_ttl_seconds() -> int:
@@ -42,15 +43,24 @@ def _token_ttl_seconds() -> int:
 
 
 def _legacy_tokens_allowed() -> bool:
-    if os.getenv("GAOBAO_SESSION_TOKEN_ALLOW_LEGACY", "true").strip().lower() in _LEGACY_FALSE:
+    """Return True only inside an explicit, bounded legacy migration window.
+
+    Migration is opt-in: ``GAOBAO_SESSION_TOKEN_ALLOW_LEGACY`` must be truthy and
+    ``GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF`` must be a valid future Unix epoch.
+    A missing, invalid or already-expired cutoff denies legacy tokens, so the
+    historical unexpiring token cannot be used by default.
+    """
+    enabled = os.getenv("GAOBAO_SESSION_TOKEN_ALLOW_LEGACY", "").strip().lower()
+    if enabled not in _LEGACY_TRUE:
         return False
     cutoff = os.getenv("GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF", "").strip()
     if not cutoff:
-        return True
+        return False
     try:
-        return int(time.time()) <= int(cutoff)
+        cutoff_epoch = int(cutoff)
     except (TypeError, ValueError):
         return False
+    return int(time.time()) <= cutoff_epoch
 
 
 def _get_secret() -> bytes:

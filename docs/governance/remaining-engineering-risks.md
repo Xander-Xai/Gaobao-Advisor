@@ -188,9 +188,11 @@ the mapping used here.
   **V5.1 (2026-12-11) partial remediation:** `server/auth.py` now issues
   `v1.<expires_at_unix>.<hmac(secret, session_id + expires_at)>` tokens with an
   explicit TTL (`GAOBAO_SESSION_TOKEN_TTL_SECONDS`, default 7 days), rejects
-  expired tokens, and still accepts the legacy deterministic token during a
-  configurable migration window (`GAOBAO_SESSION_TOKEN_ALLOW_LEGACY`,
-  `GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF`). Global invalidation remains available by
+  expired tokens, and denies the legacy deterministic token by default. A
+  bounded migration window accepts it only when explicitly enabled
+  (`GAOBAO_SESSION_TOKEN_ALLOW_LEGACY`) **and** a valid future cutoff epoch is
+  configured (`GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF`); a missing, invalid or
+  expired cutoff fails closed. Global invalidation remains available by
   rotating `SESSION_SECRET`. **Per-session revocation is not implemented** and
   needs a session-store/schema decision; do not add a session table, full IAM, or
   refactor auth without a separate Owner decision.

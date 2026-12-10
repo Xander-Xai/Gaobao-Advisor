@@ -19,8 +19,9 @@ steps in `docs/governance/v51-release-candidate-20261211.md`. Production remains
   enabled with a Redis/fail-closed backend; startup validates it and the compose
   file sets it explicitly (F19).
 - Privacy: RAG-cache DEBUG logs no longer include raw user query prefixes (F23).
-- Session tokens: new `v1.<exp>.<hmac>` tokens carry an explicit expiry; legacy
-  deterministic tokens remain accepted during a configurable migration window.
+- Session tokens: new `v1.<exp>.<hmac>` tokens carry an explicit expiry; the
+  legacy deterministic token is denied by default and only accepted inside an
+  explicit migration window bounded by a valid future cutoff epoch.
   Per-session revocation remains an Owner decision (F09, bounded).
 - CI evidence: the 5 previously-unselected Python MySQL tests are added to the
   integration job; coverage XML/HTML are emitted and uploaded (F07/F08).
