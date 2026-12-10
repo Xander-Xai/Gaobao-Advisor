@@ -9,16 +9,16 @@ export function useVoice(wsUrl) {
   const ws = ref(null)
 
   function connect(sessionId, scene, token) {
-    // Backend (server/routes/voice.py) closes the socket with code 4001
-    // when token is missing/invalid. Append it as a query param to satisfy
-    // verify_session_token(session_id, token) on the server side.
+    // The session token is NOT placed in the URL (proxy/access logs). The
+    // backend reads an explicit auth frame before processing any business
+    // frame; see server/routes/voice.py.
     const params = new URLSearchParams({ session_id: sessionId, scene })
-    if (token) params.set('token', token)
     const url = wsUrl || `ws://${location.host}/ws/call?${params.toString()}`
     ws.value = new WebSocket(url)
     ws.value.binaryType = 'arraybuffer'
 
     ws.value.onopen = () => {
+      ws.value.send(JSON.stringify({ type: 'auth', session_id: sessionId, token: token || '' }))
       isConnected.value = true
       phase.value = 'listening'
     }

@@ -53,6 +53,21 @@ currently encrypted at rest by this feature. Do not enable it for real personal
 data until identity binding, encryption, retention and privacy review have been
 completed.
 
+Expired preference rows are filtered on read, but physical deletion is not
+automatic: an operator runs the bounded, idempotent prune command
+`USER_MEMORY_ENABLED=true python -m scripts.prune_user_memory` (add
+`--include-semantic` to prune expired semantic rows when that subsystem is
+enabled). A daily example is provided in `scripts/crontab.example`; installing
+it remains an deployment decision. Vault erase removes the vault's structured
+and semantic rows; session erase and vault erase remain separate identities.
+Backup retention is governed by the operator's backup policy and is not removed
+by an application delete.
+
+When the embedding provider recovers, `hash-v1` fallback rows are not compared
+with provider vectors. An operator may migrate them explicitly with the dry-run
+first tool `python -m scripts.reembed_semantic_memory` (add `--apply` to write);
+it refuses to write while the provider is still falling back.
+
 ## External model and telemetry processing
 
 When an operator configures an LLM provider, ordinary consultation prompts and

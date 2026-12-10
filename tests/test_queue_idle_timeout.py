@@ -83,3 +83,38 @@ def test_real_read_timeout_still_surfaces_as_unavailable(monkeypatch):
         assert "timed out" in str(exc)
     else:  # pragma: no cover - the timeout must not be swallowed
         raise AssertionError("a real read timeout must not be treated as idle")
+
+
+def test_transport_failure_closes_pooled_client(monkeypatch):
+    """A failed call must close the pooled client, not just drop the reference."""
+    import pytest
+
+    closed = {"count": 0}
+    client = _FakeClient(exc=RuntimeError("connection reset"))
+    client.close = lambda: closed.__setitem__("count", closed["count"] + 1)
+    _patch_from_url(monkeypatch, client)
+
+    queue = RedisQueue(url="redis://localhost:6379/0", key="gaobao:test:close")
+    with pytest.raises(QueueUnavailable):
+        queue.dequeue(timeout=2)
+
+    assert queue._client is None  # noqa: SLF001 - assert resource was released
+    assert closed["count"] == 1
+
+
+def test_ping_failure_closes_pooled_client(monkeypatch):
+    """A failed ping uses the same close-on-failure path."""
+
+    def _boom():
+        raise RuntimeError("ping failed")
+
+    closed = {"count": 0}
+    client = _FakeClient(item=None)
+    client.ping = _boom
+    client.close = lambda: closed.__setitem__("count", closed["count"] + 1)
+    _patch_from_url(monkeypatch, client)
+
+    queue = RedisQueue(url="redis://localhost:6379/0", key="gaobao:test:ping")
+    assert queue.ping() is False
+    assert queue._client is None  # noqa: SLF001
+    assert closed["count"] == 1

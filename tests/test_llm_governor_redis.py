@@ -13,7 +13,9 @@ from server.services.llm_governor import LLMGovernor, LLMQuotaExceeded, QuotaLim
 
 
 def _redis():
-    url = os.getenv("GAOBAO_GOVERNOR_TEST_REDIS_URL", "redis://127.0.0.1:6379/0")
+    # CI exposes the disposable Redis as REDIS_TEST_URL (host port 6380); keep
+    # the dedicated override for local runs and fall back to the default port.
+    url = os.getenv("GAOBAO_GOVERNOR_TEST_REDIS_URL") or os.getenv("REDIS_TEST_URL") or "redis://127.0.0.1:6379/0"
     try:
         import redis
 

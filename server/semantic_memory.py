@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 from datetime import timedelta
@@ -26,6 +27,8 @@ from sqlalchemy.exc import IntegrityError
 from db.database import get_session
 from db.models import SemanticMemoryEntry, _utcnow
 from server.user_memory import MemoryDisabled, MemoryInvalid, vault_id_for_token
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_KINDS = frozenset({"preference", "fact", "goal"})
 DEFAULT_TTL_DAYS = {"preference": 180, "fact": 365, "goal": 365}
@@ -158,19 +161,52 @@ class MiniMaxEmbedding:
 
 
 class _FallbackEmbedding:
-    """Provider embedding that falls back to hashing without inventing vectors."""
+    """Provider embedding that falls back to hashing without inventing vectors.
+
+    The effective model id is tracked per call. A fallback hash vector must never
+    be persisted as if it came from the provider model: that would put two
+    incompatible vector spaces under one ``embedding_model`` label and let a
+    recovered provider silently compare 1536-d query vectors with 384-d hashes
+    (or rank hash rows as provider rows). ``write_memory``/``retrieve`` read
+    ``effective_model_id()`` after embedding so each row is attributed to the
+    model that actually produced it.
+    """
 
     def __init__(self, primary, fallback):
         self._primary = primary
         self._fallback = fallback
         self.model_id = primary.model_id
         self.dim = primary.dim
+        self._last_model_id = primary.model_id
+        self._last_dim = primary.dim
 
     def embed(self, texts: list[str], *, query: bool = False) -> list[np.ndarray]:
         try:
-            return self._primary.embed(texts, query=query)
-        except Exception:
-            return self._fallback.embed(texts, query=query)
+            vectors = self._primary.embed(texts, query=query)
+        except Exception as exc:
+            logger.warning(
+                "Primary embedding failed; using local hash fallback for this call (%s)",
+                type(exc).__name__,
+            )
+            vectors = self._fallback.embed(texts, query=query)
+            self._last_model_id = self._fallback.model_id
+            self._last_dim = self._fallback.dim
+            return vectors
+        self._last_model_id = self._primary.model_id
+        self._last_dim = self._primary.dim
+        return vectors
+
+    def effective_model_id(self) -> str:
+        return self._last_model_id
+
+    def effective_dim(self) -> int:
+        return self._last_dim
+
+
+def _effective_model_id(embedder) -> str:
+    """Return the model that produced the most recent vectors for this call."""
+    resolver = getattr(embedder, "effective_model_id", None)
+    return resolver() if callable(resolver) else embedder.model_id
 
 
 def get_embedder():
@@ -244,6 +280,7 @@ def write_memory(
     vault_id = vault_id_for_token(token)
     embedder = get_embedder()
     vector = embedder.embed([cleaned])[0]
+    embedding_model = _effective_model_id(embedder)
     sha = _sha256(cleaned)
     now = _utcnow()
     expires = now + timedelta(days=ttl)
@@ -275,7 +312,7 @@ def write_memory(
                 slot.text_sha256 = sha
                 slot.embedding = _pack(vector)
                 slot.embedding_dim = int(vector.shape[0])
-                slot.embedding_model = embedder.model_id
+                slot.embedding_model = embedding_model
                 slot.version += 1
                 slot.updated_at = now
                 slot.expires_at = expires
@@ -289,7 +326,7 @@ def write_memory(
             text_sha256=sha,
             embedding=_pack(vector),
             embedding_dim=int(vector.shape[0]),
-            embedding_model=embedder.model_id,
+            embedding_model=embedding_model,
             source=source,
             trust="USER_CONFIRMED",
             version=1,
@@ -401,6 +438,7 @@ def retrieve(
     vault_id = vault_id_for_token(token)
     embedder = get_embedder()
     qvec = embedder.embed([query], query=True)[0]
+    query_model = _effective_model_id(embedder)
 
     db = get_session()
     try:
@@ -409,7 +447,7 @@ def retrieve(
             .filter(
                 SemanticMemoryEntry.vault_id == vault_id,
                 SemanticMemoryEntry.expires_at > _utcnow(),
-                SemanticMemoryEntry.embedding_model == embedder.model_id,
+                SemanticMemoryEntry.embedding_model == query_model,
             )
             .all()
         )

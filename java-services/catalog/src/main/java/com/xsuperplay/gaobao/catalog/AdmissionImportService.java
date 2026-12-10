@@ -227,8 +227,12 @@ public class AdmissionImportService {
         int inserted = 0;
         int updated = 0;
         for (AdmissionImportWriteRepository.StagedRow row : records) {
+            // Decide insert vs update from the pre-upsert business key, not from
+            // the driver-dependent affected-row count (0/1/2 semantics differ
+            // between useAffectedRows modes for unchanged rows).
+            boolean existed = repository.admissionScoreExists(row);
             int affected = repository.upsertAdmissionScore(row);
-            if (affected == 1) {
+            if (!existed && affected == 1) {
                 inserted++;
             } else {
                 updated++;
