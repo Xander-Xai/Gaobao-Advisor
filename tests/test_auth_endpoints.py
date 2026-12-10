@@ -108,7 +108,7 @@ class TestChatTokenIssuance:
             assert response.status_code == 401
 
     def test_valid_session_can_continue_without_rotating_identity(self, monkeypatch):
-        from server.auth import create_session_token
+        from server.auth import create_session_token, verify_session_token
 
         monkeypatch.setattr("server.routes.chat.get_advisor_graph", lambda: _FakeGraph())
         session_id = "test-owned-session-01"
@@ -125,7 +125,11 @@ class TestChatTokenIssuance:
             if line.startswith("data: ") and '"type": "done"' in line
         )
         assert done["session_id"] == session_id
-        assert done["session_token"] == token
+        # Tokens now carry an explicit expiry, so a reissue need not be
+        # byte-identical; the identity contract is that the returned token
+        # verifies for the same session and not for another one.
+        assert verify_session_token(session_id, done["session_token"])
+        assert not verify_session_token("another-session", done["session_token"])
 
 
 class TestProfileAuth:
