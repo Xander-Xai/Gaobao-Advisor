@@ -5,9 +5,14 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 governance 2026-12-10)
 
-- **Formal Release:** `v3.4.2` → commit `94fa41e`.
+- **Formal Release:** `v3.4.3` → commit `5828036` (annotated tag; GitHub
+  Release published 2026-12-10 with SBOM and signed image).
+- **Current default branch:** `master` = `5828036`
+  (`release: v3.4.3 version metadata and closeout notes`, PR #274, merged
+  2026-12-10). The demo-remediation, release-readiness and #273 closeout work is
+  **merged**. The V4 local fixes are **not** released.
 - **Baseline:** the G04.6 freeze baseline is master `c3c0787` (the master head
   at freeze time). Post-freeze documentation maintenance continued on master
   (`5b139f9`), in the life-cycle convergence round and in the source-navigation
@@ -17,9 +22,8 @@ snapshots as current status.
   subtask granularity; one superseded pre-v3.3.0 governance report was removed
   from the tracked tree (its text remains in Git history and in the external
   ledger). No runtime, contract, evaluation or release artifact changed.
-- **Governance:** `FROZEN`. **Formal
-  Release:** `PUBLISHED`. **Production:** `HOLD` (`PRODUCTION_VALIDATED` is not
-  claimed).
+- **Governance:** `FROZEN`. **Formal Release:** `v3.4.3` `PUBLISHED`.
+  **Production:** `HOLD` (`PRODUCTION_VALIDATED` is not claimed).
 - **Owner review:** Xander's Owner review is complete (owner-attested; recorded
   in the evaluation attestation).
 - **Evidence limits:** current demo/regression data is synthetic; isolated
@@ -29,29 +33,27 @@ snapshots as current status.
   production accuracy or real admissions quality is claimed.
 - **External acceptance:** six production acceptance Issues remain **OPEN** —
   #104, #147, #204, #216, #219, #220.
-- **Known release delta:** master `386c62b` is **7 commits / 7 files ahead**
-  and **0 behind** the formal release `v3.4.2` (`94fa41e`) — the delta is
-  **not** only the `release.yml` change. Three distinct states: (1) between
-  the formal release `v3.4.2` (`94fa41e`) and the G04.6 freeze baseline
-  `c3c0787` sits the release workflow fix (PR #267 `df9bf23`/`c3c0787`:
-  `actions/checkout` + `--repo` in `publish-release`, 4 lines); (2) the
-  remainder of the delta is documentation and maintenance only —
-  `CHANGELOG.md`, `CONTRIBUTING.md`, `README.md`,
-  `docs/PROJECT_STATUS.md` — plus the removal of the superseded
-  `FINAL-GOVERNANCE-REPORT.md`; (3) the post-freeze master commits (`5b139f9`,
-  `18b6984`/`d7b1b51`, `7ab34d7`/`386c62b`) are documentation, maintenance and
-  source-navigation work only — **no business runtime change** was introduced,
-  and no new tag or release exists.
+- **Release delta:** master `5828036` and tag `v3.4.3` point at the same commit
+  (**0 commits / 0 files** apart). `v3.4.3` publishes the previously merged
+  #273 closeout (T-12 vault cascade, T-15 authenticated cover, T-16 default-off
+  voice, R03 cross-refresh idempotency, public sanitization and tests). The old
+  `v3.4.2` delta (16 commits / 76 files) is closed by this release.
+- **Unreleased local work:** the V4 fixes in
+  `fix/v4-closeout-20261210` (SSE reliability, embedding fallback attribution,
+  voice first-frame auth, Redis close, Java publish counts, real-MySQL vault
+  test, operator tools, docs) are **not** on `master` and **not** in `v3.4.3`.
+  They require a separate reviewed PR and CI before any release.
 - **Current evaluation index:** [`docs/evaluation/INDEX.md`](evaluation/INDEX.md).
 
-### Demo remediation verification (2026-12-09, not merged)
+### Demo remediation verification (2026-12-09; merged via PR #273)
 
 Remediation commit `a79095eb1a471c85ffe106732700764831c4091f` (tree
-`baf7d3ea03eb9a706de36013c5a4b82e02154c3d`) sits on the pre-merge remediation
-branch over base audit
-`8e96df45f70896e397cf96f25a4f30169ec4fec0`. It is **not** merged to `master`.
-These numbers are exact-SHA engineering verification, not a release or
-production claim; production remains **HOLD**.
+`baf7d3ea03eb9a706de36013c5a4b82e02154c3d`) was verified on the pre-merge
+remediation branch over base audit
+`8e96df45f70896e397cf96f25a4f30169ec4fec0`. The equivalent closeout work is now
+**merged to `master` as `4af4ad4` via PR #273** (head `1ffe4fa`). These numbers
+are exact-SHA engineering verification, not a release or production claim;
+production remains **HOLD**.
 
 - **Java exact SHA:** Catalog 85 + Gateway 8 JVM unit tests and 24 MySQL IT, 0
   failures/errors/skips (MySQL 8.4.13). Receipt:
@@ -69,11 +71,11 @@ production claim; production remains **HOLD**.
 - No production accuracy, independent blind test or complete IAM/multi-tenant
   claim is made.
 
-### Release-readiness closeout (2026-12-10)
+### Release-readiness closeout (2026-12-10; merged)
 
-After the `a79095e` verification above, the closeout branch
-`release-readiness/engineering-closeout-20261210` integrates the following on
-top of master `8e96df4`:
+The closeout branch `release-readiness/engineering-closeout-20261210` (head
+`1ffe4fa`) integrated the following on top of master `8e96df4` and was
+**merged to `master` as `4af4ad4` via PR #273**:
 
 - **Cross-refresh publish idempotency (R03):** the admin import publish
   `X-Request-Id` persists per batch in `sessionStorage` so a retry after a lost
@@ -97,6 +99,44 @@ specified in
 [`governance/remaining-engineering-risks.md`](governance/remaining-engineering-risks.md).
 Default-branch sanitization does not remove pre-existing historical exposure in
 older commits, tags or forks. Production remains **HOLD**.
+
+### V4 governance follow-up (2026-12-10, local branch `fix/v4-closeout-20261210`)
+
+This follow-up starts from public master `4af4ad4` in an isolated worktree. It
+does not change the release, tag or production state.
+
+- **Spec closure:** restored the original T-13 (GB-07, SSE), T-14 (GB-13,
+  embedding fallback), T-17 (GB-17, documentation) and T-20
+  (GB-18/19/20/23, runtime) definitions in
+  [`governance/remaining-engineering-risks.md`](governance/remaining-engineering-risks.md);
+  corrected this ledger's stale master/merge/release snapshot.
+- **Engineering fixes:** SSE heartbeat + disconnect cleanup + per-process stream
+  bound; embedding fallback records the real model/dimension and never compares
+  vector spaces; Redis queue closes the pooled client on failure; Java publish
+  insert/update counts use a pre-upsert business-key check (sequential
+  determinism only — the concurrent-publish residual is tracked as `PARTIAL` in
+  the T-20-D register entry, not claimed PASS); voice uses first-frame auth
+  instead of a token in the URL (default-off retained).
+- **Local verification:** the V4 branch is now based on `5828036` (v3.4.3);
+  the measured working tree was `4af4ad4` + the same V4 diff (the subsequent
+  version bump changes metadata only, not logic). full Python suite **2342 passed / 58 skipped / 3 xfailed**, coverage
+  **76.97%** (70% floor met). Focused regression set — semantic memory, queue,
+  SSE, voice, chat SSE, vault erasure, report auth, prune CLI, publication
+  boundary and the real-MySQL T-12 cascade test — **163 passed** (MySQL 8.4,
+  disposable `gaobao_test`, `MYSQL_TEST_URL`). Frontend **160 passed** and
+  `vue-tsc` clean. Java `AdmissionImportServiceTest` **20 passed**;
+  `AdmissionImportMySqlIT` **25 passed** against MySQL 8.4 at
+  `127.0.0.1:13306`. Two-instance Redis governor tests **3 passed** against a
+  disposable Redis and are now included in the CI Redis job (they read
+  `REDIS_TEST_URL`). Operator memory tools: prune CLI **3 passed** and
+  re-embed CLI **3 passed** (dry-run default, fail-closed, idempotent); a daily
+  prune example is in `scripts/crontab.example`. Ruff check/format and
+  `git diff --check` clean. The specific local counts above are the earlier
+  V4-author measurement on `4af4ad4` + the same diff; they are not the merged
+  commit's result and must not be quoted as such. The authoritative gate is the
+  required remote CI on the exact PR head (CI, CodeQL, Java Services, Release
+  verification), which must be green before merge. No new Release/Tag, no push,
+  no production action; production remains **HOLD**.
 
 ## Status vocabulary
 
@@ -738,7 +778,7 @@ explicitly cleared):
 | Issue | Mainline state | Disposition / release condition |
 |---|---|---|
 | #104 | Real-provider 39-case rerun is 39/39 deterministic content/citation checks on owner-attested frozen cases, not accuracy or independent gold | OPEN; needs authorized data rights, independent gold/reviewer and provider billing reconciliation |
-| #147 | MiniMax real Context A/B completed (2 trials × 2 arms × 8 cases, 5/8 both, no holdout regression, significance NOT_ESTABLISHED); Skills/Memory A/B and UAT remain | OPEN; needs same-protocol Skills/Memory runs, independent reviewer and production-like UAT environment |
+| #147 | Context, Skills and Memory A/B runs are recorded (Context `-7.87%` input tokens with no significant pooled quality change; Skills `7/8→8/8` at higher prompt cost; Memory A/B/C no stable benefit at `+37%` input tokens). Independent reviewer and production-like UAT remain. | OPEN; needs an independent reviewer and a controlled production-like UAT environment (the same-protocol A/B runs are already recorded, with negative results preserved) |
 | #204 | Opt-in flow implemented; v3.2.0 formal-entry real-model run closed the managed sandbox execution leg on synthetic data: auto-approval and distinct-admin approval each reached `SUCCEEDED` / `VERIFIED_RESEARCH`, partial data `NEEDS_REVIEW`, no-history refusal with 0 model calls (`docs/validation/harness-e2e-20261205.md`) | OPEN; needs authorized data/version manifest, independent operator identity and enabled non-production environment acceptance |
 | #216 | **Shared governor implemented and worker-connected (2026-12-05).** RPM/TPM/concurrency via Redis Lua, TTL leases, task budgets, chat/judge/Deep Agents admission; worker pins and imports `redis`; Redis-required/fail_closed rejects instead of silently degrading, dev fallback observable; two OS processes share a test quota with released leases; v3.2.0 LocalBackend real research had 23 admitted calls, and v3.2.1 proved 8 real research calls used RedisBackend with usage settled | `IMPLEMENTED / VERIFIED` on a **local engineering test quota**; real provider quota contract, real 429 observation, deployed-Redis outage and invoice reconciliation remain external, so production acceptance stays OPEN |
 | #219 | **Semantic memory implemented (default OFF).** Shared vault identity, explicit writes, screening, dedupe/TTL/delete, embedding retrieval, bounded inert injection; real MiniMax A/B/C showed no stable benefit (+37% input tokens) | `IMPLEMENTED / VERIFIED`; real identity binding, retention/erasure policy and a larger independent memory-effect study remain external, so production memory stays OPEN/OFF |

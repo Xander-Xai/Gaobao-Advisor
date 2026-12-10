@@ -4,6 +4,13 @@
 - 日期：2026-10-30
 - 关联：Phase 2 / `db/database.py`、`db/migrate.py`、`migrations/`、`server/admin/queue.py`、`server/admin/worker.py`、`docker-compose.full.yml`
 
+> **2026-12-10 现状更新（不重写历史 ADR）**：本 ADR 记录的是引入 MySQL/Redis
+> 时的“SQLite 默认、MySQL 显式 opt-in”决策。当前仓库的标准全栈 Compose
+> （`docker-compose.full.yml`）已把 MySQL 8.4 与 Redis 7 作为默认运行依赖；
+> `docker-compose.industrial.yml` 要求显式托管的 MySQL/Redis。
+> SQLite 仅用于轻量开发、冒烟测试和隔离的 research journal（见 `SPEC.md`）。
+> 生产状态仍为 **HOLD**。若需要改变“默认拓扑”，应新增 ADR，而不是改写本文件。
+
 ## 背景
 
 原项目默认 SQLite + WAL，满足零依赖演示，但 JD 要求 MySQL、Redis、消息队列和异步任务。

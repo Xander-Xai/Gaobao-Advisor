@@ -12,6 +12,12 @@ authorised private workspace; they are not published here.
 Status legend: `FIXED`, `PARTIAL`, `DEFERRED`, `BLOCKED`, `VERIFIED_EXISTING`,
 `NOT_RUN`, `UNKNOWN`. Production remains **HOLD** regardless of these states.
 
+GB identifiers in this register follow the V1.0 panoramic independent audit
+§4.5/§8 (T-13=GB-07, T-14=GB-13, T-17=GB-17, T-20=GB-18/19/20/23). The audit is
+preserved in the authorised private evidence archive; a separate local
+governance note happens to reuse "GB-07" for a documentation item, which is not
+the mapping used here.
+
 ## T-12 — Memory vault delete completeness
 
 - **Original evidence:** `DELETE /api/v1/memory/vault` previously removed only
@@ -29,29 +35,62 @@ Status legend: `FIXED`, `PARTIAL`, `DEFERRED`, `BLOCKED`, `VERIFIED_EXISTING`,
 - **Acceptance:** vault erase returns `deleted_semantic_entries`, both
   `user_memory_entries` and `semantic_memory_entries` are zero for the vault,
   repeated erase is a clean 401/404, and no foreign-key error occurs.
-- **Status:** `FIXED` (2026-12-10) — cascade delete added; focused test
-  `test_vault_erasure_cascades_semantic_rows`.
+- **Status:** `FIXED` (2026-12-10) — cascade delete added; SQLite test
+  `test_vault_erasure_cascades_semantic_rows` plus a real-MySQL FK test
+  `tests/test_memory_mysql.py::test_vault_erasure_cascades_semantic_rows_on_mysql`
+  (structured + semantic rows deleted, other vault untouched, repeated erase is a
+  clean unauthorized failure).
 - **Blocker / stop:** none for the code path. Physical expiry still relies on
   an operator `prune_expired` run (see T-19); do not add a scheduler service.
 
-## T-13 — Registered item (acceptance retained, deferred)
+## T-13 — SSE reliability (GB-07)
 
-- **Original evidence:** Owner task list item; exact subject is not present in
-  the local public evidence set.
-- **Impact / trigger:** unknown until the Owner confirms the subject.
-- **Security severity:** unclassified.
-- **Delivery priority:** low until a core-path failure is observed.
-- **Recommended fix:** none this round; retain acceptance conditions once the
-  subject is confirmed.
-- **Acceptance / blocker / stop:** deferred per closeout directive (no core
-  link failure observed). Stop if it would require an architecture or database
-  model change.
+- **Original evidence:** `server/routes/chat.py` streamed SSE without a
+  heartbeat; `nginx*.conf` read timeouts are long; a disconnect did not stop
+  downstream `asyncio.to_thread` work; there was no active-connection bound.
+- **Impact:** a silent stream can hold a connection open, and a disconnected
+  client can still trigger model/DB work. Public deployment adds cost/DoS risk.
+- **Trigger:** slow graph/model/DB step or a client that disconnects mid-answer.
+- **Security severity:** medium (availability/cost).
+- **Delivery priority:** P2.
+- **Status:** `FIXED` (2026-12-10 V4). `chat.py` now wraps the SSE generator in a
+  heartbeat producer (`SSE_HEARTBEAT_SECONDS`, default 15s), reserves a
+  per-process stream slot (`SSE_MAX_ACTIVE_CONNECTIONS`, default 64) and returns
+  503 when full, releases the slot in `finally` plus an idempotent
+  `BackgroundTask`, and cancels the producer on disconnect. A producer task keeps
+  the heartbeat independent of a slow graph/model call.
+- **Tests:** `tests/test_sse_reliability.py` (heartbeat during silence,
+  cancellation release, per-process limit, idempotent release);
+  `tests/test_chat_sse.py` regression.
+- **Limit / stop:** cancellation stops further downstream work but cannot
+  force-stop a Python thread already running inside `asyncio.to_thread`. The
+  in-process counter is **not** distributed capacity governance; do not describe
+  it as cluster-wide SSE capacity. Nginx timeout tuning is not claimed as a fix.
 
-## T-14 — Registered item (acceptance retained, deferred)
+## T-14 — Embedding fallback consistency (GB-13)
 
-Same handling as T-13: recorded for completeness, deferred because no core-path
-failure is observed and the exact subject is not in the local public evidence.
-No code change this round.
+- **Original evidence:** `_FallbackEmbedding.embed` returned local hash vectors
+  while exposing the primary provider's `model_id`. Writes during an outage were
+  stored as provider rows; after recovery the 1536-d query skipped the 384-d
+  rows, and while the outage persisted, hash vectors could be labelled as the
+  provider model.
+- **Impact:** memory written during a provider outage is not retrievable after
+  recovery, and model attribution in storage is wrong. Feature is default off.
+- **Trigger:** configured MiniMax embedder plus a provider error and fallback.
+- **Security severity:** low-medium (correctness/privacy attribution).
+- **Delivery priority:** P2.
+- **Status:** `FIXED` (2026-12-10 V4). The fallback tracks the effective model
+  per call; writes persist the real `embedding_model` (`hash-v1`) and the real
+  dimension; retrieval filters by the query's effective model, so different
+  vector spaces are never compared.
+- **Tests:** `tests/test_semantic_memory.py::test_fallback_embedding_reports_effective_model_per_call`
+  and `::test_fallback_rows_are_tagged_and_never_cross_compared`.
+- **Limit / stop:** fallback rows are not automatically re-embedded. The
+  operator tool `python -m scripts.reembed_semantic_memory` is dry-run by
+  default, refuses to write while the provider is still falling back, updates
+  only `hash-v1` rows and is idempotent. Applying it to a live index still
+  requires an explicit `--apply`; tests use a synthetic database only.
+  `tests/test_reembed_semantic_memory.py` covers dry-run, apply and fail-closed.
 
 ## T-15 — Report cover authenticated display
 
@@ -85,19 +124,38 @@ No code change this round.
   is a follow-up.
 - **Acceptance:** default run closes `/ws/call` (1008); enabling the flag
   restores existing behaviour; no new voice auth stack.
-- **Status:** `FIXED` for the kill-switch (default off) 2026-12-10. Query-string
-  token transport remains a tracked follow-up (`PARTIAL`).
-- **Blocker / stop:** do not build a new voice authentication system this round.
+- **Status:** `FIXED` (2026-12-10 V4). The default-off kill switch is retained.
+  The browser now authenticates with an explicit first WebSocket frame (session
+  token never in the URL); the legacy `?token=` transport is opt-in only via
+  `VOICE_ALLOW_QUERY_TOKEN=false` by default. The server rejects
+  timeout/missing/cross-session/invalid first frames with 4001 before processing
+  any business frame.
+- **Tests:** `tests/server/routes/test_voice_routes.py` (timeout, cross-session,
+  query-token-off, authenticated injection path).
+- **Blocker / stop:** do not build a new voice authentication system. The bearer
+  session token still has no expiry (T-18) and voice remains default off.
 
-## T-17 — Verify existing evidence (no redevelopment)
+## T-17 — Documentation consistency (GB-17)
 
-- **Original evidence:** Owner task list item to verify existing evidence.
-- **Impact / trigger:** none observed; no core-path failure.
-- **Security severity:** n/a.
-- **Delivery priority:** low.
-- **Recommended fix:** verify only; do not rebuild.
-- **Acceptance / blocker / stop:** `VERIFIED_EXISTING` where evidence already
-  exists; no new implementation.
+- **Original evidence:** `docs/PROJECT_STATUS.md` carried a stale
+  master/merge/release-delta snapshot (claiming the remediation branch was not
+  merged and master was `386c62b`); ADR-008 described a SQLite-default topology
+  that no longer matches the full-stack Compose path; this register mislabelled
+  T-13/T-14/T-17/T-20 as "subject unknown"; old plan text referenced the
+  removed `tasks/todo.md`.
+- **Impact:** readers and agents can misjudge the current branch, release and
+  capability state.
+- **Security severity:** low (documentation/accuracy).
+- **Delivery priority:** P2.
+- **Status:** `FIXED` (2026-12-10 V4). `PROJECT_STATUS.md` now records master
+  `4af4ad4`, the merged PR #273, the recalculated `v3.4.2` delta and the
+  corrected risk-register mapping; the #147 disposition no longer contradicts
+  the recorded Skills/Memory A/B results (only independent review and UAT
+  remain); ADR-008 carries a current-topology update; the dual-ledger marker was
+  already fixed in `repository-status-2026-11-07.md`; deleted `tasks/todo.md`
+  has no current tracked reference.
+- **Tests / acceptance:** documentation review, link/path check and
+  `git diff --check`. Do not create a second status ledger.
 
 ## T-18 — Session token lifecycle / revocation
 
@@ -108,15 +166,29 @@ No code change this round.
 - **Trigger:** possession of a leaked session token.
 - **Security severity:** medium.
 - **Delivery priority:** P2 (design-level).
-- **Recommended fix:** version the token with an issued-at time and enforce a
-  maximum age, keeping legacy verification for one release. This is NOT a
-  one-line change.
-- **Acceptance:** tokens expire; old tokens rejected after the window; session
-  isolation preserved.
-- **Status:** `DEFERRED` (2026-12-10) — requires a token-format change with
-  back-compat; not safe to land in a targeted security patch.
-- **Blocker / stop:** do not add a new session table or refactor auth in this
-  round without a separate Owner decision.
+- **Minimal design (proposed, not implemented):** sign a versioned token
+  `v2.<issued_at_unix>.<hmac(secret, session_id + issued_at)>`; verification
+  accepts a `v2` token within `SESSION_TOKEN_TTL_SECONDS` and the existing
+  64-hex token during a compatibility window, then the legacy form is removed.
+  No new session table; every worker must already share `SESSION_SECRET`.
+- **Impact / rollback:** a token-format change with a legacy acceptance window
+  avoids forced logout; rollback is restoring legacy acceptance or the prior
+  code. Tampering and unknown prefixes fail closed.
+- **Tests required:** issue/verify, expired rejection, legacy acceptance during
+  the window, tamper/unknown prefix, cross-worker verification with the same
+  secret.
+- **Java identity domain:** admin tokens come from `CATALOG_ADMIN_TOKENS` with
+  no TTL/revocation; `admin` subsumes every role; approve/publish do not require
+  a different actor from the creator. Role separation is not person separation
+  or two-person review. A distinct-approver check is implementable from the
+  existing `created_by`/`approved_by`/`published_by` columns but would break the
+  single-token demo, so it is an explicit Owner decision rather than a silent
+  default change.
+- **Status:** `BLOCKED_OWNER` / `DEFERRED` (2026-12-10) — requires a token-format
+  change with back-compat and an identity/approval policy decision; not safe to
+  land as a targeted security patch.
+- **Blocker / stop:** do not add a new session table, full IAM, or refactor auth
+  in this round without a separate Owner decision.
 
 ## T-19 — Memory privacy retention
 
@@ -135,21 +207,92 @@ No code change this round.
   field encryption without a threat model and key-management decision.
 - **Acceptance:** expiry is documented; declared erasure paths remove their
   rows; no new service.
-- **Status:** `PARTIAL` — vault cascade fixed (T-12); scheduled prune is
-  `DEFERRED` to operations; encryption `DEFERRED` (see decision below).
+- **Status:** `PARTIAL` — vault cascade fixed (T-12). Structured
+  `user_memory.prune_expired` is exposed through the operator CLI
+  `python -m scripts.prune_user_memory`; semantic rows are pruned only with
+  `--include-semantic` while `SEMANTIC_MEMORY_ENABLED` is on (otherwise the CLI
+  prints `SKIPPED_DISABLED`). Both are bounded, idempotent and delete only
+  expired rows. A daily cron example is added to `scripts/crontab.example`;
+  installing/monitoring it remains an operator deployment step (not claimed as
+  executed here). Session erase and
+  vault erase remain separate identities. Encryption `DEFERRED` (see decision
+  below). PRIVACY.md documents the split, read-time filtering and backup limits.
+- **Tests:** `tests/test_prune_user_memory_cli.py` (opt-in, disabled skip,
+  no call without flag) and `tests/test_cross_task_user_memory.py` expiry test.
 - **Encryption decision:** not added. Current storage protection and
   key-management capability do not justify a new application-layer encryption
   system; revisit only with a documented threat model.
 
-## T-20 — Verify existing evidence (no redevelopment)
+## T-20 — Runtime details (GB-18/19/20/23)
 
-Same handling as T-17: `VERIFIED_EXISTING`; no new implementation.
+### T-20-A — Redis client close (GB-18)
+
+- **Original evidence:** `RedisQueue` set `_client = None` on ping/enqueue/dequeue
+  failures without calling `close()`, and a failed connect could drop the local
+  client without closing it.
+- **Status:** `FIXED` (2026-12-10 V4). Failure paths call an idempotent
+  `close()`; a failed connect closes the just-created client.
+- **Tests:** `tests/test_queue_idle_timeout.py::test_transport_failure_closes_pooled_client`
+  and `::test_ping_failure_closes_pooled_client`.
+
+### T-20-B — Report 401/404 (GB-19)
+
+- **Original evidence:** an authenticated caller could distinguish "not found"
+  (404) from "not yours" (401).
+- **Assessment:** report ids are random `uuid4` values (`server/report/models.py`),
+  not enumerable, and no report content is exposed. Standard auth semantics
+  (401 for missing/invalid credentials) are retained rather than collapsed to a
+  misleading 404.
+- **Status:** `VERIFIED_EXISTING` (2026-12-10 V4); no code change.
+
+### T-20-C — SSRF (GB-20)
+
+- **Original evidence:** `check_ssrf` had no call site.
+- **Assessment:** no user-controllable outbound URL exists. The only outbound
+  HTTP call in `server/` is the semantic-memory embedding provider, whose base
+  URL is operator configuration, not request input. Prompt injection remains a
+  separate input-screening concern.
+- **Status:** `VERIFIED_EXISTING` (2026-12-10 V4). Do not add a network feature
+  just to call the helper.
+
+### T-20-D — Publish count semantics (GB-23)
+
+- **Original evidence:** the service inferred "inserted" from
+  `INSERT ... ON DUPLICATE KEY UPDATE` affected rows (`== 1`), but Connector/J
+  `useAffectedRows` changes 0/1/2 semantics; an unchanged republish could be
+  counted as an insert.
+- **Status:** `PARTIAL` (2026-12-10 V4). The reported *sequential* defect is
+  fixed: insert-vs-update is decided from a pre-upsert business-key existence
+  check inside the publish transaction, so an unchanged republish (affected rows
+  0 or 1 depending on `useAffectedRows`) is no longer mis-counted as an insert.
+  The affected-row value is only used to confirm a brand-new insert.
+- **Concurrency residual (not fixed, not claimed PASS):** `publish` runs at
+  `Isolation.READ_COMMITTED`. Under READ COMMITTED, InnoDB takes no gap locks for
+  a plain/locking read, so the existence pre-check is a statement-level read and
+  does **not** serialize two *simultaneous* publishes that each introduce the
+  same new business key. Both writers still converge on one row (the functional
+  unique index + upsert prevent duplication and data corruption), but the audit
+  counters can attribute the second writer as an insert when its upsert only
+  found an unchanged row. The pre-check therefore does not by itself prove
+  concurrent count correctness. A deterministic count would need an
+  insert-then-update split via duplicate-key fallback, or REPEATABLE READ gap
+  locking; that is deferred rather than changing publish isolation in a targeted
+  closeout.
+- **Tests:** `AdmissionImportServiceTest` (unchanged-row counts as updated;
+  race case) and `AdmissionImportMySqlIT` real-MySQL tests, including
+  `inserted_count=0/updated_count=1` for existing business keys. These cover the
+  sequential path; no concurrent-publish stress test is claimed.
+- **Limit / stop:** counts are a per-batch audit metric, not a concurrency-exact
+  or distributed exactly-once guarantee.
 
 ## Owner decisions still needed
 
-1. Confirm the subjects of T-13/T-14 (and T-17/T-20 if distinct from "verify
-   existing") so the register can record exact acceptance conditions.
-2. Decide whether to pursue T-18 versioned session tokens (design change).
-3. Decide whether voice should remain default-off permanently or move the token
-   out of the query string and re-enable it for the demo.
-4. Decide whether an operator prune schedule for T-19 is provisioned.
+The T-13/T-14/T-17/T-20 subjects were recovered from the V1.0 panoramic audit
+§8 (GB-07, GB-13, GB-17 and GB-18/19/20/23) and are no longer unknown.
+
+1. Decide whether to pursue T-18 versioned session tokens (design change).
+2. Decide whether voice should be re-enabled for a demo now that the browser
+   uses first-frame auth (`VOICE_ENABLED` still defaults off).
+3. Decide whether an operator prune schedule for T-19 is provisioned.
+4. Decide whether persisted `hash-v1` memory rows need a one-off re-embedding
+   migration after a provider recovery.
