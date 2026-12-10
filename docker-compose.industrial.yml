@@ -32,6 +32,9 @@ services:
       GAOBAO_CHAT_COMPACTION_ENABLED: "false"
       GAOBAO_CHAT_SNAPSHOT_ENABLED: "false"
       ADMISSIONS_RESEARCH_ENABLED: "false"
+      GAOBAO_LLM_GOVERNOR_ENABLED: "true"
+      GAOBAO_LLM_GOVERNOR_BACKEND: redis
+      GAOBAO_LLM_GOVERNOR_FAILURE_MODE: fail_closed
     volumes:
       - industrial_api_data:/app/data
       - ${GAOBAO_ADMISSIONS_MANIFEST_HOST_PATH:?reviewed manifest path required}:/run/admissions/manifest.json:ro
@@ -68,6 +71,9 @@ services:
       GAOBAO_CHAT_COMPACTION_ENABLED: "false"
       GAOBAO_CHAT_SNAPSHOT_ENABLED: "false"
       ADMISSIONS_RESEARCH_ENABLED: "false"
+      GAOBAO_LLM_GOVERNOR_ENABLED: "true"
+      GAOBAO_LLM_GOVERNOR_BACKEND: redis
+      GAOBAO_LLM_GOVERNOR_FAILURE_MODE: fail_closed
       GAOBAO_CHAT_SNAPSHOT_MAINTENANCE_ENABLED: "true"
     volumes:
       - ${GAOBAO_ADMISSIONS_MANIFEST_HOST_PATH:?reviewed manifest path required}:/run/admissions/manifest.json:ro

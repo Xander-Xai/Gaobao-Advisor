@@ -192,18 +192,29 @@ class DefaultMemoryManager(MemoryManager):
         super().__init__(llm_func=llm_func, **kwargs)
 
     async def _default_llm_summarize(self, messages: list[dict]) -> str:
-        """Use the project's LLM for summarization."""
+        """Use the project's LLM for summarization, governed like any call."""
         from openai import AsyncOpenAI
 
         from config.loader import load_llm_config
+        from server.llm_usage import provider_label
+        from server.services.llm_call_guard import amodel_call
 
         cfg = load_llm_config()
-        client = AsyncOpenAI(api_key=cfg["api_key"], base_url=cfg["base_url"])
-
-        response = await client.chat.completions.create(
-            model=cfg["model"],
-            messages=messages,
-            temperature=0.3,
-            max_tokens=500,
-        )
+        provider = provider_label(cfg.get("base_url"))
+        estimated_input_tokens = sum(len(str(item.get("content", ""))) for item in messages) // 4
+        async with amodel_call(
+            provider,
+            cfg.get("model", ""),
+            operation="summarize",
+            estimated_input_tokens=estimated_input_tokens,
+            reserved_output_tokens=500,
+        ) as call:
+            client = AsyncOpenAI(api_key=cfg["api_key"], base_url=cfg["base_url"])
+            response = await client.chat.completions.create(
+                model=cfg["model"],
+                messages=messages,
+                temperature=0.3,
+                max_tokens=500,
+            )
+            call.settle(getattr(response, "usage", None))
         return response.choices[0].message.content or ""

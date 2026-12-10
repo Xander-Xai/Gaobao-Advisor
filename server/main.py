@@ -52,11 +52,13 @@ async def lifespan(app: FastAPI):
         industrial_enabled,
         validate_industrial_config,
         validate_industrial_dependencies,
+        validate_industrial_governor,
     )
 
     if industrial_enabled():
         validate_industrial_config(os.environ)
         validate_industrial_dependencies()
+        validate_industrial_governor()
 
     init_sentry()
     initialize_agent_otel()

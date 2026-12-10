@@ -95,6 +95,22 @@ The standard-local deployment candidate (`python scripts/compose_standard.py up 
 > HA, no capacity/SLA). See [Java microservices](../java-microservices.md) and
 > [admissions import governance](../business/admissions-import-governance.md).
 
+**Nginx routing by profile (source of truth).** Three reverse-proxy configs
+exist and differ on purpose:
+
+- `nginx.demo.conf` (default `docker-compose.yml`): `/api/` and `/ws/` both go
+  directly to Python FastAPI (HTTP-only demo; no Java gateway).
+- `deploy/java/nginx.conf` (`docker-compose.java.yml`, `docker-compose.industrial.yml`):
+  `/api/` goes to the Java Gateway; `/ws/` intentionally returns **404** because
+  voice WebSocket is default-off and not exposed in the Java profiles.
+- `nginx.conf` (`docker-compose.prod.yml`, TLS/Let's Encrypt candidate):
+  legacy production-style config that proxies directly to FastAPI and does not
+  front the Java Gateway.
+
+The `/ws` → Python statement above describes the demo/standard topology; it does
+not apply to the Java/industrial gateway profiles, which deliberately close it.
+
+
 ```mermaid
 flowchart LR
     Browser["Browser<br/>Vue 3 SPA"] -->|HTTP / SSE| Nginx["Nginx<br/>demo reverse proxy"]

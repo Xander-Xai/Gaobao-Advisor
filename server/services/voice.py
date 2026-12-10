@@ -5,6 +5,8 @@ Adapted from EduAgent backend/app/modules/voice/service.py.
 
 import os
 
+from server.services.llm_call_guard import model_call
+
 VOICE_RENDER_SYSTEM_PROMPT = (
     "你是教育规划电话模式助手。\n"
     "你会收到一段已经完成推理的规划结论，请把它改写成适合电话里直接说出来的中文回复。\n"
@@ -33,25 +35,34 @@ class VoiceService:
             from openai import OpenAI
 
             style = SCENE_VOICE_STYLES.get(scene, "")
-            client = OpenAI(
-                api_key=self.chat_api_key,
-                base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
-            )
-            response = client.chat.completions.create(
-                model=self.chat_model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": VOICE_RENDER_SYSTEM_PROMPT + f"\n语气风格：{style}",
-                    },
-                    {
-                        "role": "user",
-                        "content": f"请将以下规划结论改写为电话中直接说出来的口语：\n\n{text}",
-                    },
-                ],
-                temperature=0.7,
-                max_tokens=500,
-            )
+            estimated_input_tokens = (len(text) + len(VOICE_RENDER_SYSTEM_PROMPT) + len(style)) // 4
+            with model_call(
+                "dashscope",
+                self.chat_model,
+                operation="voice",
+                estimated_input_tokens=estimated_input_tokens,
+                reserved_output_tokens=500,
+            ) as call:
+                client = OpenAI(
+                    api_key=self.chat_api_key,
+                    base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+                )
+                response = client.chat.completions.create(
+                    model=self.chat_model,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": VOICE_RENDER_SYSTEM_PROMPT + f"\n语气风格：{style}",
+                        },
+                        {
+                            "role": "user",
+                            "content": f"请将以下规划结论改写为电话中直接说出来的口语：\n\n{text}",
+                        },
+                    ],
+                    temperature=0.7,
+                    max_tokens=500,
+                )
+                call.settle(getattr(response, "usage", None))
             return response.choices[0].message.content.strip()
         except Exception:
             return text  # Fallback: return original text if rendering fails

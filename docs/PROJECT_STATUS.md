@@ -5,14 +5,21 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10; V5.1 closeout 2026-12-11)
+
+- **V5.1 closeout (2026-12-11, local candidate):** version metadata bumped to
+  `3.4.4`; F06 provider-governor coverage, F19 industrial fail-closed, F23
+  privacy logging, F09 bounded token expiry, F07/F08 CI/coverage evidence and
+  documentation fixes are prepared on an isolated `v5.1-closeout` worktree. No
+  remote tag/Release/PR was created; production stays **HOLD**. See
+  [`governance/v51-release-candidate-20261211.md`](governance/v51-release-candidate-20261211.md).
 
 - **Formal Release:** `v3.4.3` → commit `5828036` (annotated tag; GitHub
   Release published 2026-12-10 with SBOM and signed image).
-- **Current default branch (verified baseline):** `master` = `b5e4519`
-  (`V4 closeout: SSE, embedding fallback, voice auth, Redis close, publish
-  counts, memory tests`, PR #275, merged 2026-12-10). The demo-remediation,
-  release-readiness, #273 closeout and V4 (#275) work is **merged**. The V4
+- **Current default branch (verified baseline):** `master` = `d55f745`
+  (`fix(catalog): arbitrate publish counts atomically under concurrency`, PR
+  #276 / V4.1). The demo-remediation, release-readiness, #273 closeout, V4
+  (#275 `b5e4519`) and V4.1 (#276 `d55f745`) work is **merged**. The V4/V4.1
   fixes are **not** part of the `v3.4.3` release. Later documentation/closure
   commits stack on top; consult GitHub for the live head rather than a copied SHA.
 - **Baseline:** the G04.6 freeze baseline is master `c3c0787` (the master head
@@ -36,10 +43,11 @@ snapshots as current status.
 - **External acceptance:** six production acceptance Issues remain **OPEN** —
   #104, #147, #204, #216, #219, #220.
 - **Release delta:** tag `v3.4.3` = `5828036`; verified baseline master
-  `b5e4519` is **10 commits / 27 files** ahead (1465 insertions / 134
-  deletions). Those 10 commits are the merged PR #275 V4 closeout (SSE,
-  embedding fallback, voice first-frame auth, Redis close, publish counts,
-  memory/vault tests, operator tools, docs). `v3.4.3` itself still publishes the
+  `d55f745` is **11 commits / 28 files** ahead (1586 insertions / 152
+  deletions). Those 11 commits are the merged PR #275 V4 closeout plus PR #276
+  V4.1 (SSE, embedding fallback, voice first-frame auth, Redis close, publish
+  counts, memory/vault tests, operator tools, docs, atomic publish-count
+  arbitration). `v3.4.3` itself still publishes the
   earlier merged #273 closeout (T-12 vault cascade, T-15 authenticated cover,
   T-16 default-off voice, R03 cross-refresh idempotency, public sanitization
   and tests). The old `v3.4.2` delta (16 commits / 76 files) is closed by the
@@ -47,8 +55,10 @@ snapshots as current status.
 - **Merged but unreleased work:** the V4 fixes (SSE reliability, embedding
   fallback attribution, voice first-frame auth, Redis close, Java publish
   counts, real-MySQL vault test, operator tools, docs) were **merged to
-  `master` via PR #275 at `b5e4519`**. They are **not** in the `v3.4.3` release;
-  publishing them would require a new Release, which has not been created.
+  `master` via PR #275 at `b5e4519`**, and V4.1 (atomic publish-count
+  arbitration) via PR #276 at `d55f745`. They are **not** in the `v3.4.3`
+  release; a v3.4.4 candidate (version metadata only, no remote tag) is
+  prepared in the V5.1 closeout worktree.
 - **Current evaluation index:** [`docs/evaluation/INDEX.md`](evaluation/INDEX.md).
 
 ### Demo remediation verification (2026-12-09; merged via PR #273)

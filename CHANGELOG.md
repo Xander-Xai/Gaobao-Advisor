@@ -4,11 +4,38 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## v3.4.4 — V5.1 closeout candidate (UNRELEASED; no remote tag)
+
+Candidate only. Version metadata and source/tests/docs are prepared locally in an
+isolated worktree; **no tag, GitHub Release, image or production deployment was
+created**. Publishing requires Owner authorization and the remote verification
+steps in `docs/governance/v51-release-candidate-20261211.md`. Production remains
+**HOLD**.
+
+- LLM resource governance: chat rewrite, memory summarizer, embeddings and voice
+  now pass the shared `model_call`/`amodel_call` governor and task budget;
+  quota/budget rejection skips the provider call (F06).
+- Industrial fail-closed: the industrial profile now requires the LLM governor
+  enabled with a Redis/fail-closed backend; startup validates it and the compose
+  file sets it explicitly (F19).
+- Privacy: RAG-cache DEBUG logs no longer include raw user query prefixes (F23).
+- Session tokens: new `v1.<exp>.<hmac>` tokens carry an explicit expiry; legacy
+  deterministic tokens remain accepted during a configurable migration window.
+  Per-session revocation remains an Owner decision (F09, bounded).
+- CI evidence: the 5 previously-unselected Python MySQL tests are added to the
+  integration job; coverage XML/HTML are emitted and uploaded (F07/F08).
+- Docs: README/status/quick-start/topology/legacy responsibility corrected (F01,
+  F02, F12, F13, F15, F17, F18).
+
+No production accuracy, independent blind test, provider invoice reconciliation
+or UAT is claimed by this candidate.
+
 ## v3.4.3 — engineering closeout and public sanitization (2026-12-10)
 
 Patch release from `master` `4af4ad4` (PR #273). Synthetic/demo source release;
 production remains **HOLD**. This release publishes the closeout fixes already
-merged on `master`; it does not include the later unmerged V4 local work.
+merged on `master`; it does not include the later V4 (#275 `b5e4519`) / V4.1
+(#276 `d55f745`) work, which was merged after this release.
 
 - T-12: `DELETE /api/v1/memory/vault` cascades semantic rows before deleting the
   vault, so erasure is complete and foreign-key safe.
@@ -58,8 +85,9 @@ image (`openssl` / `libssl3t64` / `libzstd1`) and in the image's bundled Python
 packaging tooling (`wheel`, `jaraco.context`). This patch applies the published
 OS security upgrades (`apt-get upgrade`) and upgrades the packaging toolchain in
 the image; application dependencies still come strictly from `requirements.lock`.
-No application behavior change. The published release is **v3.4.1**; the
-un-released `v3.4.0` tag is not moved.
+No application behavior change. The `v3.4.1` tag exists, but no GitHub Release
+was published for it (the release workflow failed); the shipped release after
+this point is v3.4.2. The un-released `v3.4.0` tag is not moved.
 
 ## v3.4.0 — G04.5 owner review, release and governance closeout (2026-12-08)
 

@@ -17,10 +17,40 @@ import hmac
 import logging
 import os
 import secrets
+import time
 
 logger = logging.getLogger(__name__)
 
 _SECRET: str | None = None
+
+# Explicit session-token lifetime. Tokens are now ``v1.<exp>.<hmac>``; the
+# legacy deterministic token (plain HMAC of the session id, no expiry) is still
+# accepted during a documented migration window and can be switched off with
+# ``GAOBAO_SESSION_TOKEN_ALLOW_LEGACY=false`` or a ``..._LEGACY_CUTOFF`` epoch.
+_DEFAULT_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60
+_MAX_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
+_LEGACY_FALSE = {"0", "false", "no", "off"}
+
+
+def _token_ttl_seconds() -> int:
+    raw = os.getenv("GAOBAO_SESSION_TOKEN_TTL_SECONDS", str(_DEFAULT_TOKEN_TTL_SECONDS)).strip()
+    try:
+        ttl = int(raw)
+    except (TypeError, ValueError):
+        ttl = _DEFAULT_TOKEN_TTL_SECONDS
+    return max(60, min(ttl, _MAX_TOKEN_TTL_SECONDS))
+
+
+def _legacy_tokens_allowed() -> bool:
+    if os.getenv("GAOBAO_SESSION_TOKEN_ALLOW_LEGACY", "true").strip().lower() in _LEGACY_FALSE:
+        return False
+    cutoff = os.getenv("GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF", "").strip()
+    if not cutoff:
+        return True
+    try:
+        return int(time.time()) <= int(cutoff)
+    except (TypeError, ValueError):
+        return False
 
 
 def _get_secret() -> bytes:
@@ -85,21 +115,45 @@ def ensure_secret_ready() -> None:
     _get_secret()
 
 
+def _sign(session_id: str, expires_at: int) -> str:
+    return hmac.new(_get_secret(), f"{session_id}.{expires_at}".encode(), hashlib.sha256).hexdigest()
+
+
 def create_session_token(session_id: str) -> str:
-    """Create an HMAC-SHA256 token for the given session_id."""
-    secret = _get_secret()
-    return hmac.new(secret, session_id.encode(), hashlib.sha256).hexdigest()
+    """Create an HMAC-SHA256 token with an explicit expiry for ``session_id``."""
+    expires_at = int(time.time()) + _token_ttl_seconds()
+    return f"v1.{expires_at}.{_sign(session_id, expires_at)}"
 
 
 def verify_session_token(session_id: str, token: str | None) -> bool:
-    """Verify the token matches the session_id. Returns False on any error."""
+    """Verify the token matches ``session_id`` and has not expired.
+
+    Legacy deterministic tokens are accepted only while the migration window is
+    open; see ``_legacy_tokens_allowed``. Returns False on any error.
+    """
     if not session_id or not token:
         return False
     try:
-        expected = create_session_token(session_id)
+        if token.startswith("v1."):
+            parts = token.split(".")
+            if len(parts) != 3:
+                return False
+            _, expires_raw, digest = parts
+            expires_at = int(expires_raw)
+            if expires_at < int(time.time()):
+                return False
+            return hmac.compare_digest(_sign(session_id, expires_at), digest)
+        if not _legacy_tokens_allowed():
+            return False
+        expected = create_legacy_session_token(session_id)
         return hmac.compare_digest(expected, token)
     except Exception:
         return False
+
+
+def create_legacy_session_token(session_id: str) -> str:
+    """Pre-V5.1 deterministic token (no expiry). Kept for migration checks only."""
+    return hmac.new(_get_secret(), session_id.encode(), hashlib.sha256).hexdigest()
 
 
 def bearer_token(authorization: str | None) -> str | None:
