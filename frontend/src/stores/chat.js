@@ -1,22 +1,111 @@
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { chatAPI } from '../api/client'
+
+// Bucket used before any session is selected (direct test/component use).
+const UNBOUND_VIEW = ''
 
 export const useChatStore = defineStore('chat', () => {
   const sessions = ref([])
   const currentSessionId = ref(null)
-  const messages = ref([])
   const isStreaming = ref(false)
-  const slots = ref({})
   // HMAC session token returned by the backend in the SSE `done` event.
   // Required to call /api/v1/profile/* and the /ws/call voice endpoint.
-  const sessionToken = ref(null)
   const sessionTokens = ref({}) // Private, in-memory credentials by server-owned session ID.
   const idempotentSessions = new Set() // Capability advertised by a successful server turn.
-  let viewEpoch = 0
-  watch(currentSessionId, () => { viewEpoch += 1 }, { flush: 'sync' })
   // Last user-visible stream/network error. Cleared at the start of each turn.
   const lastError = ref(null)
+
+  // Per-session message arrays and slot snapshots. They are exposed through
+  // the computed `messages` / `slots` getters below so the public store API
+  // stays stable while different sessions never share a view.
+  const messagesBySession = reactive(new Map())
+  const slotsBySession = reactive(new Map())
+  const viewKey = id => id ?? UNBOUND_VIEW
+  const messagesView = id => {
+    const key = viewKey(id)
+    let view = messagesBySession.get(key)
+    if (!view) {
+      view = reactive([])
+      messagesBySession.set(key, view)
+    }
+    return view
+  }
+  const slotsView = id => {
+    const key = viewKey(id)
+    let view = slotsBySession.get(key)
+    if (!view) {
+      view = reactive({})
+      slotsBySession.set(key, view)
+    }
+    return view
+  }
+  const setSlotsForSession = (id, data) => {
+    slotsBySession.set(viewKey(id), data && typeof data === 'object' ? data : {})
+  }
+
+  // Stable fallbacks for a session ID selected without a sessions entry (some
+  // callers assign currentSessionId directly). The sync watcher below normally
+  // materializes a real bucket first; these only prevent throwing.
+  const EMPTY_MESSAGES = reactive([])
+  const EMPTY_SLOTS = reactive({})
+  const messages = computed({
+    get: () => messagesBySession.get(viewKey(currentSessionId.value)) || EMPTY_MESSAGES,
+    set: view => messagesBySession.set(viewKey(currentSessionId.value), Array.isArray(view) ? view : []),
+  })
+  const slots = computed({
+    get: () => slotsBySession.get(viewKey(currentSessionId.value)) || EMPTY_SLOTS,
+    set: view => setSlotsForSession(currentSessionId.value, view),
+  })
+  // The credential always follows the currently selected server session ID.
+  // The writable setter keeps direct `store.sessionToken = ...` use working
+  // while still storing the value in the session-keyed map.
+  const sessionToken = computed({
+    get() {
+      return sessionTokens.value[viewKey(currentSessionId.value)] || null
+    },
+    set(token) {
+      const key = viewKey(currentSessionId.value)
+      if (token === null || token === undefined || token === '') delete sessionTokens.value[key]
+      else sessionTokens.value[key] = token
+    },
+  })
+
+  let viewEpoch = 0
+  // Materialize the selected session's view synchronously so a direct
+  // `store.currentSessionId = id` assignment has a stable messages/slots view.
+  watch(currentSessionId, id => {
+    viewEpoch += 1
+    messagesView(id)
+    slotsView(id)
+  }, { flush: 'sync' })
+
+  // Move a placeholder session's view (messages, slots, token) to the
+  // server-assigned ID without detaching the in-progress turn's array.
+  function bindSessionView(fromId, toId) {
+    if (!fromId || fromId === toId) return
+    const fromKey = viewKey(fromId)
+    const toKey = viewKey(toId)
+    const sessionMessages = messagesBySession.get(fromKey)
+    if (sessionMessages) {
+      messagesBySession.delete(fromKey)
+      messagesBySession.set(toKey, sessionMessages)
+    }
+    const sessionSlots = slotsBySession.get(fromKey)
+    if (sessionSlots) {
+      slotsBySession.delete(fromKey)
+      slotsBySession.set(toKey, sessionSlots)
+    }
+    if (Object.prototype.hasOwnProperty.call(sessionTokens.value, fromKey)) {
+      sessionTokens.value[toKey] = sessionTokens.value[fromKey]
+      delete sessionTokens.value[fromKey]
+    }
+    if (idempotentSessions.has(fromId)) {
+      idempotentSessions.delete(fromId)
+      idempotentSessions.add(toId)
+    }
+  }
+
   // Explicit opt-in capability; never written to local/session storage.
   let memoryCredential = null
   const memoryEnabled = ref(false)
@@ -25,17 +114,15 @@ export const useChatStore = defineStore('chat', () => {
     memoryCredential = token
     memoryEnabled.value = Boolean(token)
   }
-  watch(currentSessionId, id => { sessionToken.value = id ? (sessionTokens.value[id] || null) : null })
 
   function createSession(scene = 'gaokao') {
     const prefix = `session-${Date.now()}`
     let id = prefix
     for (let i = 1; sessions.value.some(s => s.id === id); i++) id = `${prefix}-${i}`
     sessions.value.unshift({ id, scene, title: '新对话', createdAt: new Date() })
+    messagesView(id)
+    slotsView(id)
     currentSessionId.value = id
-    sessionToken.value = null // Never reuse a previous session's capability token.
-    slots.value = {}
-    messages.value = []
     lastError.value = null
     return id
   }
@@ -44,22 +131,26 @@ export const useChatStore = defineStore('chat', () => {
     if (isStreaming.value) return // Only one in-flight stream owns this global message view.
     if (!currentSessionId.value) createSession()
     const initiatingId = currentSessionId.value
+    // Bind this turn to the initiating session's own views. Guards below still
+    // check `isCurrent()`, but every write targets this session explicitly so
+    // a later selection change can never redirect it into another session.
+    const initiatingMessages = messagesView(initiatingId)
     const credential = sessionTokens.value[initiatingId] || null
     const epoch = viewEpoch
     const isCurrent = () => currentSessionId.value === initiatingId && viewEpoch === epoch
     const memory = memoryCredential
-    const originalSlots = JSON.parse(JSON.stringify(slots.value))
+    const originalSlots = JSON.parse(JSON.stringify(slotsView(initiatingId)))
     const key = credential && !memory && idempotentSessions.has(initiatingId) && globalThis.crypto?.getRandomValues
       ? Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
       : null
     isStreaming.value = true
     lastError.value = null
-    messages.value.push({ role: 'user', content: text })
+    initiatingMessages.push({ role: 'user', content: text })
     let assistantContent = ''
     let doneReceived = false
     let serverError = false
     let nextSlots = null
-    const assistantIndex = messages.value.length
+    const assistantIndex = initiatingMessages.length
     // Metadata may arrive before the first token (sources/rag_status) — buffer
     // it and fold it onto the assistant message once it exists.
     const pending = {
@@ -72,7 +163,7 @@ export const useChatStore = defineStore('chat', () => {
       researchIntent: null,
     }
 
-    const findAssistant = () => messages.value[messages.value.length - 1]
+    const findAssistant = () => initiatingMessages[initiatingMessages.length - 1]
     const applyPendingMeta = msg => {
       if (!msg || msg.role !== 'assistant') return
       if (pending.sources) msg.sources = pending.sources
@@ -93,20 +184,25 @@ export const useChatStore = defineStore('chat', () => {
           idempotentSessions.delete(initiatingId)
           return
         }
-        doneReceived = true
         // A different session may have been selected while fetch was in-flight.
-        // Only update the session which *initiated* the request.
+        // Only the session which *initiated* the request may be updated; the
+        // selected session's view must remain untouched.
+        const ownsView = isCurrent()
+        doneReceived = true
         const issuedId = event.session_id || initiatingId
         const entry = sessions.value.find(s => s.id === initiatingId)
         if (entry) entry.id = issuedId
+        // Rename the per-session view so switching back later restores the
+        // same messages/slots under the server-assigned ID.
+        bindSessionView(initiatingId, issuedId)
         if (event.session_token) sessionTokens.value[issuedId] = event.session_token
+        else if (ownsView) delete sessionTokens.value[issuedId]
         if (event.idempotency_supported === true && event.session_token) idempotentSessions.add(issuedId)
         else idempotentSessions.delete(issuedId)
-        if (isCurrent()) {
-          if (key && nextSlots !== null) slots.value = nextSlots
+        if (ownsView) {
+          if (key && nextSlots !== null) setSlotsForSession(issuedId, nextSlots)
           if (key && findAssistant()?.role === 'assistant') findAssistant().messageId = event.message_id
           currentSessionId.value = issuedId
-          sessionToken.value = event.session_token || null
         }
         return
       }
@@ -119,7 +215,7 @@ export const useChatStore = defineStore('chat', () => {
         if (last?.role === 'assistant') {
           last.content = assistantContent
         } else {
-          messages.value.push({
+          initiatingMessages.push({
             role: 'assistant',
             content: assistantContent,
             qualityGrade: null,
@@ -129,7 +225,7 @@ export const useChatStore = defineStore('chat', () => {
         }
       } else if (event.type === 'slots') {
         if (key) nextSlots = event.data
-        else slots.value = event.data
+        else setSlotsForSession(initiatingId, event.data)
       } else if (event.type === 'quality') {
         pending.qualityGrade = event.grade || null
         pending.rewritten = event.rewritten || false
@@ -158,7 +254,7 @@ export const useChatStore = defineStore('chat', () => {
         serverError = true
         // A server-declared failure is never a successful turn.
         lastError.value = event.message || '服务暂时不可用，请稍后重试'
-        messages.value.push({
+        initiatingMessages.push({
           role: 'assistant',
           content: lastError.value,
           error: true,
@@ -175,7 +271,7 @@ export const useChatStore = defineStore('chat', () => {
       if (last?.role === 'assistant') {
         if (!last.error) last.incomplete = true
       } else {
-        messages.value.push({
+        initiatingMessages.push({
           role: 'assistant',
           content: fallbackMessage,
           error: true,
@@ -199,7 +295,7 @@ export const useChatStore = defineStore('chat', () => {
         if (doneReceived || serverError || !key || attempt !== 0 || !isCurrent()) break
         // Replay begins from byte zero. Remove only this turn's assistant
         // output; never append a second user message or apply partial slots.
-        messages.value.splice(assistantIndex)
+        initiatingMessages.splice(assistantIndex)
         assistantContent = ''
         nextSlots = null
         Object.assign(pending, {

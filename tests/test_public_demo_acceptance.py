@@ -463,8 +463,10 @@ class TestExcludedAssetsAbsent:
         # sync test and the accompanying backup/monitoring/validation
         # documentation. It is bounded source, test and documentation growth,
         # no data-corpus import, so the reviewed file-count ceiling moves to
-        # 1030 and the reviewed byte ceiling moves to 13MiB. The path, corpus,
-        # attribution and binary-data gates below remain intact.
+        # 1050 (2026-12-10 closeout added the T-12..T-20 risk register, R03
+        # idempotency tests, the report-cover test, CLAUDE.md and sanitized
+        # evaluation receipts) and the reviewed byte ceiling moves to 13MiB.
+        # The path, corpus, attribution and binary-data gates below remain intact.
         result = subprocess.run(
             ["git", "ls-tree", "-r", "-l", "-z", "HEAD"],
             cwd=REPO_ROOT,
@@ -472,7 +474,7 @@ class TestExcludedAssetsAbsent:
             check=True,
         )
         entries = [entry for entry in result.stdout.split(b"\x00") if entry]
-        assert 50 < len(entries) <= 1030
+        assert 50 < len(entries) <= 1050
         sizes = []
         for entry in entries:
             metadata, _ = entry.split(b"\t", 1)

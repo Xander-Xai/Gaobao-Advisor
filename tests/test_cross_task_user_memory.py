@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from db.database import Base
-from db.models import Conversation, UserMemoryEntry, UserMemoryVault, _utcnow
+from db.models import Conversation, SemanticMemoryEntry, UserMemoryEntry, UserMemoryVault, _utcnow
 from server import user_memory as service
 from server.routes import chat as chat_routes
 from server.routes import user_memory as memory_routes
@@ -498,3 +498,32 @@ def test_expired_preference_not_deleted_by_stale_client(client_db):
     with factory() as db:
         assert db.query(UserMemoryEntry).count() == 1
     assert service.prune_expired()["expired_entries_deleted"] == 1
+
+
+def test_vault_erasure_cascades_semantic_rows(client_db):
+    client, factory = client_db
+    token = create_token(client)
+    with factory() as db:
+        vault = db.query(UserMemoryVault).one()
+        db.add(
+            SemanticMemoryEntry(
+                vault_id=vault.id,
+                kind="fact",
+                slot_key=None,
+                text="synthetic preference",
+                text_sha256="0" * 64,
+                embedding=b"\x00",
+                embedding_dim=1,
+                embedding_model="hash",
+                expires_at=_utcnow() + timedelta(days=1),
+            )
+        )
+        db.commit()
+        assert db.query(SemanticMemoryEntry).count() == 1
+
+    erased = client.delete("/api/v1/memory/vault", headers=headers(token))
+    assert erased.status_code == 200, erased.text
+    assert erased.json()["deleted_semantic_entries"] == 1
+    with factory() as db:
+        assert db.query(SemanticMemoryEntry).count() == 0
+        assert db.query(UserMemoryVault).count() == 0

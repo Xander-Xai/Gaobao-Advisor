@@ -7,6 +7,12 @@ import pytest
 from server.routes.voice import _SESSION_ID_RE
 
 
+@pytest.fixture(autouse=True)
+def _enable_voice(monkeypatch):
+    # Voice is opt-in; the endpoint tests below exercise the enabled path.
+    monkeypatch.setenv("VOICE_ENABLED", "true")
+
+
 class TestSessionIdValidation:
     """Tests for session_id format validation."""
 
@@ -239,3 +245,21 @@ class TestVoiceEndpointErrorHandling:
                 scene="gaokao",
                 token="valid-token",
             )
+
+
+class TestVoiceDisabledByDefault:
+    @pytest.mark.asyncio
+    async def test_voice_disabled_when_flag_absent(self, monkeypatch):
+        """Voice must be closed unless VOICE_ENABLED is explicitly enabled."""
+        from server.routes.voice import voice_call
+
+        monkeypatch.delenv("VOICE_ENABLED", raising=False)
+        mock_ws = AsyncMock()
+        mock_ws.accept = AsyncMock()
+        mock_ws.send_json = AsyncMock()
+        mock_ws.close = AsyncMock()
+
+        await voice_call(mock_ws, session_id="test123", scene="gaokao", token="any")
+
+        mock_ws.close.assert_called_once_with(code=1008, reason="Voice disabled")
+        mock_ws.accept.assert_not_called()

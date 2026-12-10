@@ -98,7 +98,8 @@ def _sql_evidence_present(state: dict) -> bool:
     """True when the structured data node returned usable admissions evidence.
 
     A missing RAG receipt must not turn a SQL-backed answer into a policy
-    refusal. This checks the deterministic data node's known result keys.
+    refusal. This checks the deterministic data node's known result keys and is
+    only a fact-evidence check: SQL rows never establish policy text.
     """
     data = state.get("data_query_results") or {}
     if not isinstance(data, dict) or data.get("error"):
@@ -106,6 +107,24 @@ def _sql_evidence_present(state: dict) -> bool:
     return any(
         data.get(key) for key in ("match_schools", "schools_by_major", "rank_info", "major_info", "industrial_history")
     )
+
+
+_POLICY_EVIDENCE_REFUSAL = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
+
+
+def _policy_evidence_missing(state: dict) -> bool:
+    """True when a policy/knowledge question has no retrieved policy evidence.
+
+    SQL fact rows are a different evidence class: they can prove a score or a
+    school row, but not the text of an admissions policy. They must not exempt
+    a ``knowledge_query`` turn from the RAG requirement.
+    """
+    return bool(state.get("knowledge_query")) and not bool(state.get("rag_evidence"))
+
+
+def _refusal_required(state: dict) -> bool:
+    """REFUSE is terminal, and a policy answer without RAG evidence refuses."""
+    return state.get("route_path") == "REFUSE" or _policy_evidence_missing(state)
 
 
 _STRUCTURED_FACT_QUERY = re.compile(r"能上哪些|能报哪些|可以上哪些|多少分|录取线|最低分|位次|招生计划|分数线|投档线")
@@ -134,7 +153,7 @@ def _structured_deterministic_first(state: dict) -> bool:
         return False
     if not _sql_evidence_present(state):
         return False
-    if state.get("knowledge_query") and not state.get("rag_evidence") and not _sql_evidence_present(state):
+    if _policy_evidence_missing(state):
         return False
     return True
 
@@ -201,14 +220,16 @@ def _finalize_chat_answer(
     if not candidate.strip():
         candidate, model_generated = fallback, False
 
-    _sql_ok = _sql_evidence_present(final)
-    _policy_no_evidence = final.get("knowledge_query") and not final.get("rag_evidence") and not _sql_ok
-    _route_refuse = final.get("route_path") == "REFUSE" and not _sql_ok
+    _policy_no_evidence = _policy_evidence_missing(final)
+    _route_refuse = final.get("route_path") == "REFUSE"
+    _refused = _route_refuse or _policy_no_evidence
     _raw_candidate = candidate
     _was_model_generated = model_generated
-    if model_generated and (_route_refuse or _policy_no_evidence):
+    if _refused:
         # A SQL score row does not establish the text of an admissions policy.
-        candidate = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
+        # A terminal route or missing policy evidence always serves the bounded
+        # refusal, even when the caller passed a generic template candidate.
+        candidate = _POLICY_EVIDENCE_REFUSAL
         model_generated = False
     if _was_model_generated:
         try:
@@ -241,7 +262,7 @@ def _finalize_chat_answer(
         return draft
 
     checked = check(candidate)
-    degraded = False
+    degraded = _refused
     review_reasons = []
     if model_generated:
         review_reasons = _deterministic_gate_issues(final, candidate)
@@ -425,7 +446,7 @@ async def _sse_generator(
     if query_state:
         initial_state["_query_state"] = query_state
 
-    from server.agent.research_routing import CLARIFY, DYNAMIC_RESEARCH, classify_request
+    from server.agent.research_routing import CLARIFY, DYNAMIC_RESEARCH, REFUSE, classify_request
 
     # One authoritative routing decision per turn. The path is carried into
     # state/trace, counted as a metric, and echoed on the final event so the
@@ -456,7 +477,11 @@ async def _sse_generator(
             clarification = (
                 bool(missing_fields) and "question_generate" in trace_nodes and not result.get("knowledge_query")
             )
-            if result.get("boundary_reply"):
+            if result.get("route_path") == REFUSE:
+                # An explicit refusal is terminal; unrelated SQL rows must not
+                # re-open the turn for a model or template answer.
+                result["route_reason"] = result.get("route_reason") or "explicit refusal"
+            elif result.get("boundary_reply"):
                 result["route_path"] = CLARIFY
                 result["route_reason"] = "safe boundary: unsupported scope or unknown entity"
             elif clarification:
@@ -527,21 +552,21 @@ async def _sse_generator(
     degraded = False
     degraded_message = ""
     deterministic_path = False
+    refused = not industrial_enabled() and _refusal_required(result)
     turn_budget = TaskBudget(profile="consultation")
 
-    if is_template and llm_configured:
-        _sql_ok = _sql_evidence_present(result)
-        _policy_no_evidence = result.get("knowledge_query") and not result.get("rag_evidence") and not _sql_ok
-        _route_refuse = result.get("route_path") == "REFUSE" and not _sql_ok
-        if _structured_deterministic_first(result) and not _route_refuse and not _policy_no_evidence:
+    if refused:
+        # REFUSE is terminal: it never spends a model call and always serves
+        # the bounded refusal instead of a generic or SQL-flavoured template.
+        reply = _POLICY_EVIDENCE_REFUSAL
+        degraded = True
+        degraded_message = "缺少可验证的知识依据，已停止模型生成"
+    elif is_template and llm_configured:
+        if _structured_deterministic_first(result):
             # Fact-clear structured query: the verified deterministic template is
             # authoritative. Skip an LLM draft that could only be rejected and
             # replaced by this same template.
             deterministic_path = True
-        elif _route_refuse or _policy_no_evidence:
-            reply = "当前知识库未收录足够的政策或规则依据，无法验证该问题。请查阅当地教育考试院官方公告。"
-            degraded = True
-            degraded_message = "缺少可验证的知识依据，已停止模型生成"
         else:
             try:
                 with use_task_budget(turn_budget):
@@ -613,7 +638,11 @@ async def _sse_generator(
     if final.get("research_request_intent"):
         yield f"data: {json.dumps({'type': 'research_intent', 'enabled': final['research_request_enabled'], 'reasons': [] if final['research_request_enabled'] else list(research_gate().reasons)})}\n\n"
 
-    if quality_degraded:
+    refused = refused or (not industrial_enabled() and _refusal_required(final))
+    if refused:
+        degraded = True
+        degraded_message = degraded_message or "缺少可验证的知识依据，已停止模型生成"
+    elif quality_degraded:
         degraded = True
         degraded_message = "模型回答未通过来源或质量规则检查，已使用本地模板"
 
@@ -640,7 +669,7 @@ async def _sse_generator(
 
     if final.get("research_request_intent"):
         path = "EXPECTED_RESEARCH_ENTRY"
-    elif final.get("route_path") == "REFUSE":
+    elif refused or final.get("route_path") == "REFUSE":
         path = "EXPECTED_REFUSAL"
     elif final.get("route_path") == "CLARIFY":
         path = "EXPECTED_CLARIFICATION"
@@ -661,9 +690,13 @@ async def _sse_generator(
         "route": final.get("route_path"),
         "route_reason": final.get("route_reason"),
         "path": path,
-        "engine": "llm_draft"
-        if (is_template and llm_configured and not degraded and not deterministic_path)
-        else "deterministic_template",
+        "engine": "deterministic_template"
+        if refused
+        else (
+            "llm_draft"
+            if (is_template and llm_configured and not degraded and not deterministic_path)
+            else "deterministic_template"
+        ),
         "degraded": bool(degraded),
         "degraded_message": degraded_message,
         "review_reason_codes": final.get("review_reason_codes") or [],

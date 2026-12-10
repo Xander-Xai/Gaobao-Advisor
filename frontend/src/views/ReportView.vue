@@ -8,7 +8,7 @@
         <button @click="loadReport">重试</button>
       </div>
       <div v-else-if="reportStore.hasReport" class="report-content">
-        <ReportCover :reportId="reportId" />
+        <ReportCover :reportId="reportId" :sessionToken="chatStore.sessionToken" />
         <section class="info-section">
           <h2>👤 考生信息</h2>
           <div class="info-grid">

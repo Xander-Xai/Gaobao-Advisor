@@ -152,7 +152,7 @@ Docker). It asserts:
 Command:
 
 ```bash
-cd /home/dev/projects/gaobao/final-b-lite-20261206
+cd <local-workspace>/final-b-lite-20261206
 REDIS_URL=redis://127.0.0.1:16379/0 \
 DATABASE_URL=sqlite:////tmp/researchC_<unique>.db \
 python3 -m pytest tests/test_research_reliability_20261206.py -q \

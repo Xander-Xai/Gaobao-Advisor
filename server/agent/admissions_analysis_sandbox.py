@@ -233,11 +233,15 @@ def execute_admissions_analysis(
                 if result.returncode != 0:
                     receipt["error"] = "execution_failed"
                     # Bounded diagnostics for the operator. The code is untrusted
-                    # model output; never log raw rows, credentials or the payload.
+                    # model output; never log raw stderr, rows, credentials or the payload.
+                    stderr = result.stderr or ""
+                    if isinstance(stderr, bytes):
+                        stderr = stderr.decode("utf-8", errors="replace")
                     logger.warning(
-                        "Admissions analysis sandbox exited non-zero (rc=%s, stderr=%r)",
+                        "Admissions analysis sandbox exited non-zero (rc=%s, stderr_len=%s, stderr_sha256=%s)",
                         result.returncode,
-                        (result.stderr or "")[:500],
+                        len(stderr),
+                        _digest(stderr.encode("utf-8", errors="replace"))[:12],
                     )
                 else:
                     # Exact canonical equality prevents invented metrics, extra
@@ -246,10 +250,11 @@ def execute_admissions_analysis(
                     if _json(candidate) != _json(expected):
                         receipt["error"] = "oracle_mismatch"
                         logger.warning(
-                            "Admissions analysis oracle mismatch (candidate_type=%s, candidate_keys=%s, expected_keys=%s)",
+                            "Admissions analysis oracle mismatch "
+                            "(candidate_type=%s, candidate_key_count=%s, expected_keys_match=%s)",
                             type(candidate).__name__,
-                            sorted(candidate)[:20] if isinstance(candidate, dict) else None,
-                            sorted(expected)[:20] if isinstance(expected, dict) else None,
+                            len(candidate) if isinstance(candidate, (dict, list)) else None,
+                            isinstance(candidate, dict) and set(candidate) == set(expected),
                         )
                     else:
                         receipt["status"] = "VERIFIED_DESCRIPTIVE_ANALYSIS"

@@ -214,7 +214,7 @@ public class AdmissionImportService {
 
         List<AdmissionImportWriteRepository.StagedRow> records = repository.findRecords(batchId);
         requirePublishable(batch, records);
-        requireReferencesExist(records);
+        requirePublishableData(records);
 
         // Claim the batch after the data is known-good. If anything below fails
         // this update rolls back with the rest of the transaction, leaving the
@@ -434,10 +434,17 @@ public class AdmissionImportService {
         }
     }
 
-    private void requireReferencesExist(List<AdmissionImportWriteRepository.StagedRow> records) {
+    /**
+     * Re-runs the same deterministic rules used by validation on the staged
+     * rows immediately before the first publish write. Staging status flags are
+     * not trusted as the data contract once rows are approved.
+     */
+    private void requirePublishableData(List<AdmissionImportWriteRepository.StagedRow> records) {
+        List<ImportRecordInput> inputs = new ArrayList<>(records.size());
         Set<Long> schoolIds = new LinkedHashSet<>();
         Set<Long> majorIds = new LinkedHashSet<>();
         for (AdmissionImportWriteRepository.StagedRow row : records) {
+            inputs.add(toInput(row));
             if (row.schoolId() != null && row.schoolId() > 0) {
                 schoolIds.add(row.schoolId());
             }
@@ -445,18 +452,20 @@ public class AdmissionImportService {
                 majorIds.add(row.majorId());
             }
         }
-        Set<Long> knownSchools = repository.existingSchoolIds(schoolIds);
-        Set<Long> knownMajors = repository.existingMajorIds(majorIds);
-        for (AdmissionImportWriteRepository.StagedRow row : records) {
-            if (row.schoolId() == null || !knownSchools.contains(row.schoolId())) {
-                throw CatalogException.conflict(
-                        "UNKNOWN_SCHOOL", "school_id " + row.schoolId() + " does not exist at publish time");
-            }
-            if (row.majorId() != null && !knownMajors.contains(row.majorId())) {
-                throw CatalogException.conflict(
-                        "UNKNOWN_MAJOR", "major_id " + row.majorId() + " does not exist at publish time");
+        AdmissionValidationEngine.ValidationResult result = engine.validate(
+                inputs, repository.existingSchoolIds(schoolIds), repository.existingMajorIds(majorIds));
+        if (result.invalidCount() == 0) {
+            return;
+        }
+        for (AdmissionValidationEngine.ValidatedRecord record : result.records()) {
+            for (ImportIssue issue : record.issues()) {
+                if (ImportIssue.ERROR.equals(issue.severity())) {
+                    throw CatalogException.conflict(
+                            issue.code(), "row " + record.rowNo() + ": " + issue.message());
+                }
             }
         }
+        throw CatalogException.conflict("INVALID_STATE", "Staged rows failed publish-time validation");
     }
 
     private String writeIssues(List<ImportIssue> issues) {

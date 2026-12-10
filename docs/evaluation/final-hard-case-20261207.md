@@ -197,9 +197,9 @@ coverage/failure contract handling, not correctness superiority. The earlier
 2026-12-06 observation of 5/6 and the later 6/6 are both retained: the failure
 was a transport-retry gap, not evidence that sparse data defeats the Agent.
 
-## 5a. Resume candidate metrics (whole-group, same frozen 22-case set)
+## 5a. Evaluation candidate metrics (whole-group, same frozen 22-case set)
 
-These are the primary resume candidate metrics. All are on the **same frozen
+These are the primary evaluation candidate metrics. All are on the **same frozen
 22-case hard set** and are **whole-group** figures, not single-task latencies.
 
 | Metric | Before | After | Change |
@@ -221,6 +221,17 @@ first-pass over the 6 LLM-path tasks (n=6/22). Limits to keep attached: syntheti
 blind human review, `independence=false`); single-run observation with observed
 model run-to-run variability (earlier repeats 21/22); not production admissions
 accuracy.
+
+### Errata (2026-12-09, documentation-only)
+
+- **DYN-06 business outcome vs task status.** The `3 / 2 / 1 / 0` row in §5 is a
+  **business-outcome** classification. DYN-06's terminal task status is
+  `FAILED` with `failure=no_admission_history`; the evaluator reclassifies it as
+  an expected refusal and reports `0 failed`. Always disclose the underlying
+  FAILED status when quoting "0 failed"; the historical run and receipt are
+  otherwise unchanged.
+- The formal 12-scope research receipt has the same pattern for RES-012
+  (`FAILED` / `no_admission_history`; 0 transport; 11 sandbox).
 
 ## 6. Reproduce
 

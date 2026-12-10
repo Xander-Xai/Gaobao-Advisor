@@ -155,12 +155,12 @@ sequenceDiagram
 |---|---|---|
 | 确定性优先（冻结 22 例困难集，干净 `d0528b8`） | 默认产品配置 **22/22**（12 确定性、6 模型路径、6/6 首过、0 降级、30 calls、93.9s）；模型路径消融 **22/22**、16/18 首过、90 calls、298.9s | 22/22 是冻结回归成功率；**90→30 calls、298.9→93.9s 是成本/时延轴（两臂都 22/22），不是准确率提升**；`independence=false` |
 | Evidence Gate | **32 条确定性探针**：应接受误杀 **0/17**、应拒绝误放 **0/15**；G04.3 **16 条真实候选**全部正确、误杀 0/16、误放 **N/A（无错误候选）** | 两个实验分开报告；16 条候选**未验证错误拦截**；`ADV-POL-16` 为**正确草稿被否定词表误杀**，已修复并回归 |
-| Java 业务 | **80 JVM unit（catalog 72 + gateway 8）+ 18 真实 MySQL IT**（`a3e261c`）；导入→审核→原子发布、丢响应幂等重放、跨语言读取断言 | 历史 v3.3.0 为 77/16；合成数据，非生产 SLA |
+| Java 业务 | **Catalog 85 + Gateway 8 JVM unit + 24 真实 MySQL IT**（精确 SHA `a79095e`；0 failed/skipped）；导入→审核→原子发布、丢响应幂等重放、跨语言读取断言 | 历史 `a3e261c` 为 80/18、`v3.3.0` 为 77/16；合成数据，非生产 SLA |
 | 全栈可靠性（故障注入） | 暂停 MySQL：`/api/v1/health` **13.7s → 0.63s**、`/health/live` 6s 超时 → 0.005s，liveness 恢复；合并后 CI/Java/CodeQL 全绿 | 本地/CI 最小栈，非生产 HA/SLO |
-| Deep Agents 受控研究 | 6 个范围：**3 完整 / 2 部分 / 1 预期拒答 / 0 失败**，5 次 Sandbox，宿主独立校验；12 条正式：10/1/1 | **保留反面结论**：结构化范围内相对固定 Workflow **无准确率/契约优势**，成本/时延更高；非生产 |
-| 30 条合成开发 holdout（诊断） | 系统 **23/30**、模型路径交付 **9/17**、可观测严格首过 **9/9**、回归 **6/8**（另一次实验） | dirty 诊断（`a3e261c`），非干净 master、非准确率、非独立盲测；已由 Owner Xander 签署 `human.review`（2026-12-08，owner-attested） |
+| Deep Agents 受控研究 | 6 个范围：**3 完整 / 2 部分 / 1 预期拒答**，5 次 Sandbox，宿主独立校验；12 条正式：10/1/1 | **保留反面结论**：结构化范围内相对固定 Workflow **无准确率/契约优势**，成本/时延更高；预期拒答范围（DYN-06 / RES-012）的底层任务状态为 **FAILED(`no_admission_history`)**，由评测器按业务结果归类为预期拒答；非生产 |
+| 30 条合成开发 holdout（诊断） | 系统 **23/30**（5 部分 / 2 不安全）、模型路径交付 **9/17**、正式聚合严格首过 **9/17=52.94%**（9/9 为可观测 `rewrite_attempts` 的成功子集）、澄清 3/3、拒答 6/8、回退 5；回归 **6/8**（另一次实验） | dirty 诊断（`a3e261c`），非干净 master、非准确率、非独立盲测；已由 Owner Xander 签署 `human.review`（2026-12-08，owner-attested） |
 
-面试指标与 Bad Case 的完整口径见 `INTERVIEW-EVIDENCE-PACK.md`；本文不逐日罗列历史测试计数。
+评估指标与 Bad Case 的完整口径见 [`docs/evaluation/INDEX.md`](docs/evaluation/INDEX.md) 与 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)；本文不逐日罗列历史测试计数。
 
 ## 8. 快速运行及可复现演示
 
@@ -262,7 +262,7 @@ docker compose --env-file .env.industrial -f docker-compose.industrial.yml down
 - [安全政策](SECURITY.md) · [隐私边界](PRIVACY.md) · [数据许可](DATA_LICENSE.md) · [版本变更](CHANGELOG.md)
 - [仓库结构与源码导航](#10-仓库结构与源码导航) — 目录地图与四条核心源码阅读路径。
 
-**版本与许可**：应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.4.2`）；发布版本与变更见 [CHANGELOG.md](CHANGELOG.md)，最新 Release 为 [`v3.4.2`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.2)。所有版本均为合成数据/本地工程验证，生产验收仍为 **HOLD**。代码采用 [MIT License](LICENSE)；演示数据与合成语料授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。
+**版本与许可**：应用版本由 [`server/__init__.py`](server/__init__.py) 定义（当前 `3.4.2`）；发布版本与变更见 [CHANGELOG.md](CHANGELOG.md)，最新 Release 为 [`v3.4.2`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.2)。**当前 tree 的演示数据是合成的；历史提交/隔离评测资产包含第三方衍生数据，其再分发权利未经验证**（见 [DATA_LICENSE.md](DATA_LICENSE.md) / [SECURITY.md](SECURITY.md) / [Issue #58](https://github.com/Xander-Xai/Gaobao-Advisor/issues/58)），且不授予任何再分发权利。生产验收仍为 **HOLD**。代码采用 [MIT License](LICENSE)；演示数据与合成语料授权见 [DATA_LICENSE.md](DATA_LICENSE.md)，第三方归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。MIT 代码许可不授予再分发使用者导入的第三方招生数据或语料的权利。
 
 ## 10. 仓库结构与源码导航
 
@@ -303,7 +303,7 @@ docker compose --env-file .env.industrial -f docker-compose.industrial.yml down
 3. 私有 Journal 与执行：[`server/agent/admissions_research_taskrun.py`](server/agent/admissions_research_taskrun.py)（`ResearchJournal` / `execute_approved`）。
 4. Supervisor：[`server/agent/research_supervisor.py`](server/agent/research_supervisor.py)。
 5. Deep Agents Harness：[`server/agent/admissions_deepagents.py`](server/agent/admissions_deepagents.py)。
-6. 受限 Sandbox：[`server/agent/sandbox_runtime.py`](server/agent/sandbox_runtime.py)；独立校验 / 宿主 Oracle：[`server/agent/portfolio_sql_oracle.py`](server/agent/portfolio_sql_oracle.py)。
+6. 受限 Sandbox：[`server/agent/sandbox_runtime.py`](server/agent/sandbox_runtime.py)；独立校验 / 宿主 Oracle：[`server/agent/admissions_analysis_sandbox.py`](server/agent/admissions_analysis_sandbox.py)（宿主 `_expected()`，独立描述性统计 Oracle）。`server/agent/portfolio_sql_oracle.py` 是**仅合成数据**的 lab TaskRun Oracle，不是正式宿主 Oracle。
 
 **路径 3 — Java 导入：导入 → 校验 → 审核 → 事务发布 → Python 读取**
 

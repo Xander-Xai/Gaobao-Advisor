@@ -43,7 +43,22 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException exc) {
+        ImportPayloadException payload = findCause(exc, ImportPayloadException.class);
+        if (payload != null) {
+            return ResponseEntity.badRequest().body(new ApiError(payload.code(), payload.getMessage()));
+        }
         return ResponseEntity.badRequest().body(new ApiError("INVALID_JSON", "Request body is missing or malformed"));
+    }
+
+    private static <T extends Throwable> T findCause(Throwable failure, Class<T> type) {
+        Throwable current = failure.getCause();
+        while (current != null) {
+            if (type.isInstance(current)) {
+                return type.cast(current);
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 
     @ExceptionHandler(DuplicateKeyException.class)

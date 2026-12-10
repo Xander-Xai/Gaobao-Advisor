@@ -132,6 +132,27 @@ class AdmissionValidationEngineTest {
     }
 
     @Test
+    void missingMinScoreIsRejectedAsScoreRequired() {
+        var missing = new ImportRecordInput(
+                1L, 10L, "示例省", 2025, "本科一批", "物理",
+                null, 660.0, 670, 1000, 5, null);
+        var result = engine.validate(List.of(missing), java.util.Set.of(1L), java.util.Set.of(10L));
+        assertEquals(1, result.invalidCount());
+        assertEquals(true, result.records().get(0).issues().stream()
+                .anyMatch(issue -> issue.code().equals("SCORE_REQUIRED")));
+    }
+
+    @Test
+    void missingOptionalAverageAndMaximumScoresAreAllowed() {
+        var minOnly = new ImportRecordInput(
+                1L, 10L, "示例省", 2025, "本科一批", "物理",
+                650, null, null, 1000, 5, null);
+        var result = engine.validate(List.of(minOnly), java.util.Set.of(1L), java.util.Set.of(10L));
+        assertEquals(1, result.validCount());
+        assertEquals(0, result.invalidCount());
+    }
+
+    @Test
     void scoreOrderRankAndPlanAreChecked() {
         var bad = new ImportRecordInput(
                 1L, 10L, "示例省", 2025, "本科一批", "物理",

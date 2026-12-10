@@ -51,9 +51,15 @@ class AdmissionImportServiceTest {
 
     private static AdmissionImportWriteRepository.StagedRow staged(
             long id, Long schoolId, Long majorId, String status) {
+        return staged(id, schoolId, majorId, status, 650, 660.0, 670);
+    }
+
+    private static AdmissionImportWriteRepository.StagedRow staged(
+            long id, Long schoolId, Long majorId, String status,
+            Integer minScore, Double avgScore, Integer maxScore) {
         return new AdmissionImportWriteRepository.StagedRow(
                 id, (int) id, schoolId, majorId, "示例省", 2025, "本科一批", null, "物理",
-                650, 660.0, 670, 1000, 5, status, null);
+                minScore, avgScore, maxScore, 1000, 5, status, null);
     }
 
     @Test
@@ -211,6 +217,61 @@ class AdmissionImportServiceTest {
 
         assertEquals("UNKNOWN_SCHOOL", failure.code());
         verify(repository, never()).markPublished(anyLong(), anyString(), anyInt(), anyString());
+    }
+
+    @Test
+    void publishRejectsIncompleteStagedScoresBeforeAnyWrite() {
+        when(repository.findBatch(30)).thenReturn(Optional.of(batch(30, "APPROVED", 3, 1, 1, 0)));
+        when(repository.findRecords(30)).thenReturn(List.of(staged(1, 1L, 10L, "VALID", null, 660.0, 670)));
+        when(repository.existingSchoolIds(any())).thenReturn(Set.of(1L));
+        when(repository.existingMajorIds(any())).thenReturn(Set.of(10L));
+
+        var failure = assertThrows(CatalogException.class,
+                () -> service.publish(30, new AdminPrincipal("paul", "publisher"), null));
+
+        assertEquals("SCORE_REQUIRED", failure.code());
+        assertEquals(409, failure.status().value());
+        verify(repository, never()).markPublished(anyLong(), anyString(), anyInt(), anyString());
+        verify(repository, never()).upsertAdmissionScore(any());
+        verify(repository, never()).insertPublishLog(anyLong(), anyString(), anyInt(), anyInt(), anyInt(), anyString());
+    }
+
+    @Test
+    void publishRejectsInvalidStagedScoresBeforeAnyWrite() {
+        when(repository.findBatch(31)).thenReturn(Optional.of(batch(31, "APPROVED", 3, 1, 1, 0)));
+        when(repository.findRecords(31)).thenReturn(List.of(staged(1, 1L, 10L, "VALID", 950, 1001.0, 1002)));
+        when(repository.existingSchoolIds(any())).thenReturn(Set.of(1L));
+        when(repository.existingMajorIds(any())).thenReturn(Set.of(10L));
+
+        var failure = assertThrows(CatalogException.class,
+                () -> service.publish(31, new AdminPrincipal("paul", "publisher"), null));
+
+        assertEquals("INVALID_SCORE_RANGE", failure.code());
+        assertEquals(409, failure.status().value());
+        verify(repository, never()).markPublished(anyLong(), anyString(), anyInt(), anyString());
+        verify(repository, never()).upsertAdmissionScore(any());
+    }
+
+    @Test
+    void publishSucceedsWithCompleteValidatedData() {
+        when(repository.findBatch(32)).thenReturn(Optional.of(batch(32, "APPROVED", 3, 1, 1, 0)));
+        when(repository.findRecords(32)).thenReturn(List.of(staged(1, 1L, 10L, "VALID")));
+        when(repository.existingSchoolIds(any())).thenReturn(Set.of(1L));
+        when(repository.existingMajorIds(any())).thenReturn(Set.of(10L));
+        when(repository.markPublished(32, "APPROVED", 3, "paul")).thenReturn(1);
+        when(repository.upsertAdmissionScore(any())).thenReturn(1);
+
+        PublishOutcome outcome = service.publish(32, new AdminPrincipal("paul", "publisher"), "req-32");
+
+        assertEquals("PUBLISHED", outcome.state());
+        assertEquals(1, outcome.publishedRecords());
+        assertEquals(1, outcome.insertedCount());
+        assertEquals(0, outcome.updatedCount());
+        verify(repository).upsertAdmissionScore(any());
+        verify(repository).insertPublishLog(eq(32L), eq("paul"), eq(1), eq(1), eq(0), anyString());
+        verify(repository).insertAudit(eq("req-32"), eq("paul"), eq("publisher"),
+                eq("admission_import.publish"), eq("admission_import_batch"), eq("32"),
+                eq("PUBLISHED"), anyString());
     }
 
     @Test

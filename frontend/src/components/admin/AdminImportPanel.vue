@@ -89,8 +89,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { AdminApiError, adminApi } from '../../api/admin'
+import { readStoredPublishKey, storePublishKey } from '../../utils/importRequestId'
 import type { ImportBatchDetail, ImportBatchView, PublishOutcome } from '../../types/admin'
 
 const javaToken = ref('')
@@ -124,6 +125,32 @@ const error = ref('')
 const batches = ref<ImportBatchView[]>([])
 const detail = ref<ImportBatchDetail | null>(null)
 const publishOutcome = ref<PublishOutcome | null>(null)
+const createKey = ref<string | null>(null)
+const publishKeys = new Map<number, string>()
+
+function newKey(prefix: string): string {
+  const value = globalThis.crypto?.randomUUID?.()
+  return value ? `${prefix}-${value}` : `${prefix}-${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`
+}
+
+function ensureCreateKey(): string {
+  if (!createKey.value) createKey.value = newKey('import-create')
+  return createKey.value
+}
+
+function ensurePublishKey(batchId: number): string {
+  let key = publishKeys.get(batchId)
+  if (!key) {
+    key = readStoredPublishKey(batchId) ?? newKey('import-publish')
+    publishKeys.set(batchId, key)
+  }
+  storePublishKey(batchId, key)
+  return key
+}
+
+watch(payloadText, () => {
+  createKey.value = null
+})
 
 function fail(exc: unknown): void {
   error.value = exc instanceof AdminApiError ? `${exc.code} (${exc.status})` : String(exc)
@@ -136,8 +163,8 @@ async function create(): Promise<void> {
   publishOutcome.value = null
   try {
     const payload = JSON.parse(payloadText.value)
-    const key = `import-${crypto.randomUUID()}`
-    detail.value = await adminApi.createImportBatch(payload, javaToken.value, key)
+    detail.value = await adminApi.createImportBatch(payload, javaToken.value, ensureCreateKey())
+    createKey.value = null
   } catch (exc) {
     fail(exc)
   } finally {
@@ -162,7 +189,9 @@ async function openBatch(id: number): Promise<void> {
   busy.value = true
   error.value = ''
   try {
-    detail.value = await adminApi.getImportBatch(id, javaToken.value)
+    const loaded = await adminApi.getImportBatch(id, javaToken.value)
+    if (detail.value?.batch.id !== id) publishOutcome.value = null
+    detail.value = loaded
   } catch (exc) {
     fail(exc)
   } finally {
@@ -198,11 +227,12 @@ async function approveBatch(): Promise<void> {
 
 async function publishBatch(): Promise<void> {
   if (!detail.value) return
+  const batchId = detail.value.batch.id
   busy.value = true
   error.value = ''
   try {
-    publishOutcome.value = await adminApi.publishImportBatch(detail.value.batch.id, javaToken.value)
-    detail.value = await adminApi.getImportBatch(detail.value.batch.id, javaToken.value)
+    publishOutcome.value = await adminApi.publishImportBatch(batchId, javaToken.value, ensurePublishKey(batchId))
+    detail.value = await adminApi.getImportBatch(batchId, javaToken.value)
   } catch (exc) {
     fail(exc)
   } finally {

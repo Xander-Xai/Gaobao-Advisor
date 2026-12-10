@@ -1,15 +1,54 @@
 <template>
   <div class="cover-container">
     <img v-if="coverUrl" :src="coverUrl" alt="金榜题名封面" class="cover-image" />
-    <div v-else class="cover-placeholder"><p>封面加载中...</p></div>
+    <div v-else class="cover-placeholder"><p>{{ failed ? '封面加载失败' : '封面加载中...' }}</p></div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-const props = defineProps({ reportId: { type: String, required: true } })
+import { onBeforeUnmount, ref, watch } from 'vue'
+
+const props = defineProps({
+  reportId: { type: String, required: true },
+  // Bearer session token; the SVG endpoint is owner-authenticated, and an
+  // <img src> cannot attach an Authorization header, so we fetch it as a blob.
+  sessionToken: { type: String, default: null },
+})
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-const coverUrl = computed(() => `${API_BASE}/report/${props.reportId}/cover.svg`)
+const coverUrl = ref('')
+const failed = ref(false)
+let objectUrl = ''
+
+function revoke() {
+  if (objectUrl) {
+    URL.revokeObjectURL(objectUrl)
+    objectUrl = ''
+  }
+}
+
+async function load() {
+  revoke()
+  coverUrl.value = ''
+  failed.value = false
+  if (!props.sessionToken) {
+    failed.value = true
+    return
+  }
+  try {
+    const response = await fetch(`${API_BASE}/report/${encodeURIComponent(props.reportId)}/cover.svg`, {
+      headers: { Authorization: `Bearer ${props.sessionToken}` },
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const blob = await response.blob()
+    objectUrl = URL.createObjectURL(blob)
+    coverUrl.value = objectUrl
+  } catch {
+    failed.value = true
+  }
+}
+
+watch(() => [props.reportId, props.sessionToken], load, { immediate: true })
+onBeforeUnmount(revoke)
 </script>
 
 <style scoped>

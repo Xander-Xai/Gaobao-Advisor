@@ -2,7 +2,7 @@
 
 ## 1. Exact scope and baseline
 
-- Worktree: `/home/dev/projects/gaobao/governance-worktree`
+- Worktree: `<local-workspace>/governance-worktree`
 - Branch: `governance/research-default-20261204`
 - Baseline commit: `23598cc2f7fdc652f940a16835df270d98e29165`
   (`git rev-parse HEAD`; `git rev-parse origin/master` and
@@ -156,9 +156,9 @@ Post-review hardening applied in the same change set:
 1. Baseline and branch:
 
 ```bash
-git -C /home/dev/projects/gaobao/governance-worktree rev-parse HEAD && \
-git -C /home/dev/projects/gaobao/governance-worktree branch --show-current && \
-git -C /home/dev/projects/gaobao/governance-worktree status --short
+git -C <local-workspace>/governance-worktree rev-parse HEAD && \
+git -C <local-workspace>/governance-worktree branch --show-current && \
+git -C <local-workspace>/governance-worktree status --short
 ```
 
 Result: `23598cc2f7fdc652f940a16835df270d98e29165`, branch
@@ -172,7 +172,7 @@ block.
 2. Base verification:
 
 ```bash
-cd /home/dev/projects/gaobao/governance-worktree && \
+cd <local-workspace>/governance-worktree && \
 git rev-parse origin/master && git merge-base HEAD origin/master && \
 git log --oneline -1 origin/master
 ```
@@ -208,7 +208,7 @@ failure was the `NameError` in the capability endpoint described in §6.
 5. Required verification (final, after the §6 fix):
 
 ```bash
-cd /home/dev/projects/gaobao/governance-worktree && \
+cd <local-workspace>/governance-worktree && \
 python3 -m pytest tests/test_research_acceptance_matrix.py \
   tests/test_research_default_governance.py -q --no-cov
 ```

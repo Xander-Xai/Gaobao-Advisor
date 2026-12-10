@@ -119,3 +119,18 @@ is included in `/options.capability` and SSE `research_intent.reasons`. The
 dedicated `GET /api/v1/chat/research-runs/capability` endpoint is a verified
 contract: anonymous callers receive only the enabled/ready booleans, and an
 authenticated session additionally receives the explicit prerequisite reasons.
+
+## Repository publication boundary
+
+This repository is a public engineering reference implementation, not a personal career portfolio or job-search workspace.
+
+- Public scope is limited to redistributable application code, architecture and API contracts, synthetic/demo data, reproducible engineering tests, and accurately qualified evaluation evidence.
+- Private-career artifacts are outside this repository's scope: resumes/CVs, job applications, target-role or JD analysis, salary/recruiter records, interview question banks and answers, oral scripts, personal project narratives, and personal employment/contribution claims. Store them only in an Owner-approved private workspace.
+- Restricted material must not be published: identifiable student/family records, private consultation conversations, non-public admissions datasets, operator credentials, employer/customer internal documents, or third-party data without documented redistribution rights.
+- Mixed engineering and career material must be split. The public portion may retain independently verifiable technical facts, source/code references, test denominators, synthetic-data labels, and limitations; career framing and personal attribution remain private.
+- Do not infer personal authorship, employment, job title, employer deployment, or individual contribution from repository history. Any public personal attribution requires explicit Owner approval of the exact wording and supporting evidence.
+- Public metrics and historical evaluations must preserve their original denominator, dataset/model/code fingerprint, environment, negative results, and limitations. They must not be reframed or selectively edited to improve a resume or interview narrative.
+- Pre-existing career-facing artifacts are legacy exposure, not precedent or permission for new publication. Inventory them and propose a separate Owner-approved remediation; do not silently delete files or rewrite public history.
+- Removing a file in a later commit does not remove prior commits, tags, releases, pull-request diffs, caches, mirrors, or clones. History rewriting, force-push, tag/PR deletion, and cache-purge requests require separate explicit authorization, impact analysis, and a recovery plan.
+
+The detailed coding-agent publication gate is maintained in [`AGENTS.md`](AGENTS.md). Do not create a second publication-policy ledger.

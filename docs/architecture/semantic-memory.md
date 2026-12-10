@@ -76,7 +76,7 @@ failure is logged and the turn proceeds without it.
 `benchmarks/semantic_memory_eval.py` measures offline retrieval and an A/B/C
 real-model ablation (MiniMax-M3.1-Flash, 6 synthetic scenarios, 18 calls,
 0 provider errors). Raw receipt:
-`private-validation/.../semantic-memory-eval-20261205.json`.
+`<local-evidence-archive>/.../semantic-memory-eval-20261205.json`.
 
 Retrieval (15 memories incl. 10 distractors, top-3):
 

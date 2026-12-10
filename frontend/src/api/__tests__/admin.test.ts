@@ -89,6 +89,68 @@ describe('adminApi', () => {
     expect(JSON.parse(String(calls[0].init.body))).toEqual({ filters: { province: '示例省·甲' } })
   })
 
+  it('sends Idempotency-Key and a stable X-Request-Id when creating an import batch', async () => {
+    const calls = installFetch(() =>
+      response({ batch: { id: 9, state: 'DRAFT' }, records: [] }, 201),
+    )
+    await adminApi.createImportBatch(
+      {
+        title: '示例合成招生导入',
+        records: [
+          {
+            school_id: 1,
+            province: '示例省·甲',
+            year: 2025,
+            batch: '本科批',
+            subject_type: '物理类',
+          },
+        ],
+      },
+      'java-token',
+      'idem-import-123456',
+    )
+    expect(calls[0].init.headers['Idempotency-Key']).toBe('idem-import-123456')
+    expect(calls[0].init.headers['X-Request-Id']).toBe('idem-import-123456')
+    expect(calls[0].init.headers.Authorization).toBe('Bearer java-token')
+  })
+
+  it('sends X-Request-Id when publishing an import batch', async () => {
+    const calls = installFetch(() =>
+      response({
+        batch_id: 3,
+        state: 'PUBLISHED',
+        published_records: 2,
+        inserted_count: 1,
+        updated_count: 1,
+      }),
+    )
+    const outcome = await adminApi.publishImportBatch(3, 'java-token', 'synthetic-request-id')
+    expect(calls[0].url).toBe('/api/v1/admin/admissions/import-batches/3/publish')
+    expect(calls[0].init.method).toBe('POST')
+    expect(calls[0].init.headers['X-Request-Id']).toBe('synthetic-request-id')
+    expect(calls[0].init.headers.Authorization).toBe('Bearer java-token')
+    expect(outcome.published_records).toBe(2)
+  })
+
+  it('keeps the server request id when a publish fails', async () => {
+    installFetch(() =>
+      response(
+        {
+          code: 'PUBLISH_ALREADY_COMMITTED',
+          message: 'Batch is already published',
+          request_id: 'req-server-9',
+        },
+        409,
+      ),
+    )
+    await expect(adminApi.publishImportBatch(3, 'java-token', 'req-client')).rejects.toMatchObject({
+      name: 'AdminApiError',
+      code: 'PUBLISH_ALREADY_COMMITTED',
+      status: 409,
+      requestId: 'req-server-9',
+    })
+  })
+
   it('surfaces network failures as AdminApiError', async () => {
     vi.stubGlobal(
       'fetch',

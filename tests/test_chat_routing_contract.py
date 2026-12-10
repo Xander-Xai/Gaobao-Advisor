@@ -176,9 +176,15 @@ def test_major_name_in_fact_query_does_not_become_policy_refuse():
     assert classify_request(message, rag_evidence=False).path != REFUSE
 
 
-def test_sql_evidence_suppresses_policy_only_refusal():
-    from server.routes.chat import _sql_evidence_present
+def test_sql_evidence_does_not_suppress_policy_evidence_gate():
+    from server.routes.chat import _policy_evidence_missing, _sql_evidence_present
 
-    assert _sql_evidence_present({"data_query_results": {"match_schools": [{"school_name": "x"}]}})
+    sql_state = {"data_query_results": {"match_schools": [{"school_name": "x"}]}}
+    assert _sql_evidence_present(sql_state)
     assert not _sql_evidence_present({"data_query_results": {}})
     assert not _sql_evidence_present({"data_query_results": {"error": "boom"}})
+
+    policy_state = {**sql_state, "knowledge_query": True, "rag_evidence": False}
+    assert _policy_evidence_missing(policy_state)
+    assert not _policy_evidence_missing({**policy_state, "rag_evidence": True})
+    assert not _policy_evidence_missing({**sql_state, "knowledge_query": False, "rag_evidence": False})

@@ -1,6 +1,8 @@
 """Business sandbox contract tests; real Docker is exercised separately in CI."""
 
+import hashlib
 import json
+import logging
 import subprocess
 from pathlib import Path
 
@@ -84,7 +86,7 @@ def test_requires_authorization_before_execution(monkeypatch):
         (RESULT, False, False),
     ],
 )
-def test_bounded_read_only_mount_and_independent_oracle(monkeypatch, output, cleanup, success):
+def test_bounded_read_only_mount_and_independent_oracle(monkeypatch, caplog, output, cleanup, success):
     def run(command, **kwargs):
         assert command[0:2] == ["docker", "run"]
         assert command[command.index("--network") + 1] == "none"
@@ -96,18 +98,64 @@ def test_bounded_read_only_mount_and_independent_oracle(monkeypatch, output, cle
         assert set(p.name for p in root.iterdir()) == {"rows.json", "analysis.py"}
         assert json.loads((root / "rows.json").read_bytes())["rows"] == ROWS
         assert (root / "analysis.py").read_bytes() == b"print('test')"
-        return subprocess.CompletedProcess(command, 0, json.dumps(output), "private stderr")
+        return subprocess.CompletedProcess(command, 0, json.dumps(output), "PRIVATE_ROW_SECRET_STDERR")
 
     monkeypatch.setattr(sandbox, "_bounded_docker_run", run)
     monkeypatch.setattr(sandbox, "_remove_and_verify_container", lambda name: cleanup)
+    caplog.set_level(logging.WARNING)
     result = sandbox.execute_admissions_analysis(
         ROWS, SCOPE, ("year",), b"print('test')", image_id=IMAGE, approval_ref="approved", authorized=True
     )
     assert (result["status"] == "VERIFIED_DESCRIPTIVE_ANALYSIS") is success
     assert ("result" in result) is success
     assert result["admissions_recommendation_verified"] is False
-    assert "private stderr" not in json.dumps(result)
+    assert "PRIVATE_ROW_SECRET_STDERR" not in json.dumps(result)
+    assert "PRIVATE_ROW_SECRET_STDERR" not in caplog.text
     assert "approved" not in json.dumps(result)
+
+
+def test_nonzero_exit_logs_only_controlled_stderr_diagnostics(monkeypatch, caplog):
+    stderr = "PRIVATE_ROW_SECRET: raw untrusted row 600 620\n" * 3
+
+    def run(command, **kwargs):
+        return subprocess.CompletedProcess(command, 3, "", stderr)
+
+    monkeypatch.setattr(sandbox, "_bounded_docker_run", run)
+    monkeypatch.setattr(sandbox, "_remove_and_verify_container", lambda name: True)
+    caplog.set_level(logging.WARNING)
+    receipt = sandbox.execute_admissions_analysis(
+        ROWS, SCOPE, ("year",), b"print('test')", image_id=IMAGE, approval_ref="approved", authorized=True
+    )
+    assert receipt["status"] == "BLOCKED"
+    assert receipt["error"] == "execution_failed"
+    assert receipt["cleanup_verified"] is True
+    assert "PRIVATE_ROW_SECRET" not in caplog.text
+    assert "rc=3" in caplog.text
+    assert f"stderr_len={len(stderr)}" in caplog.text
+    assert hashlib.sha256(stderr.encode()).hexdigest()[:12] in caplog.text
+    assert "PRIVATE_ROW_SECRET" not in json.dumps(receipt)
+
+
+def test_oracle_mismatch_logs_no_untrusted_candidate_keys(monkeypatch, caplog):
+    sentinel = "PRIVATE_ROW_SECRET"
+    candidate = {"groups": [], sentinel: sentinel}
+
+    def run(command, **kwargs):
+        return subprocess.CompletedProcess(command, 0, json.dumps(candidate), sentinel + "_STDERR")
+
+    monkeypatch.setattr(sandbox, "_bounded_docker_run", run)
+    monkeypatch.setattr(sandbox, "_remove_and_verify_container", lambda name: True)
+    caplog.set_level(logging.WARNING)
+    receipt = sandbox.execute_admissions_analysis(
+        ROWS, SCOPE, ("year",), b"print('test')", image_id=IMAGE, approval_ref="approved", authorized=True
+    )
+    assert receipt["status"] == "BLOCKED"
+    assert receipt["error"] == "oracle_mismatch"
+    assert sentinel not in caplog.text
+    assert "candidate_type=dict" in caplog.text
+    assert f"candidate_key_count={len(candidate)}" in caplog.text
+    assert "expected_keys_match=False" in caplog.text
+    assert sentinel not in json.dumps(receipt)
 
 
 def test_no_rows_or_too_many_rows_never_run(monkeypatch):

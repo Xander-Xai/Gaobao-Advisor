@@ -3,7 +3,7 @@
 Read-only inventory of the Gaobao-Advisor worktrees and local evidence on this
 host. This is a disposition ledger, not a cleanup log: **nothing with unique
 unmerged content was deleted.** The active PR worktree is
-`/home/dev/projects/gaobao/final-remediation-20261206`
+`<local-workspace>/final-remediation-20261206`
 (`governance/final-remediation-20261206`, HEAD `df2d5f6`, PR #258).
 
 Baselines: `origin/master` = `f35cadc`; `df2d5f6` is 4 ahead / 0 behind.
@@ -23,10 +23,10 @@ Baselines: `origin/master` = `f35cadc`; `df2d5f6` is 4 ahead / 0 behind.
 | `gaobao-minimax-acceptance` | independent clone / `d98853c` | clean | local commit `5570894` absent from main | **PRESERVE_ARCHIVE** |
 | `takeover-master-20261202` | broken gitfile | unrecoverable git | `.env.full` plaintext (secure first); content reachable at `7aed777` | **NO_VALUE_ARCHIVE** (secure secret) |
 | `validation-worktree` | plain copy (no `.git`) | n/a | 2 nginx files duplicated | **NO_VALUE_ARCHIVE** |
-| `private-validation` | plain dir | n/a | load/eval evidence (load-ci, research-eval) | **PRESERVE_ARCHIVE** |
+| `<local-evidence-archive>` | plain dir | n/a | load/eval evidence (load-ci, research-eval) | **PRESERVE_ARCHIVE** |
 
-Out-of-repo evidence: `/home/dev/private` (~160M), `/home/dev/audit` (~290M),
-`/home/dev/archives` (explicit manifest). Keep; do not bulk-delete.
+Out-of-repo evidence: `<local-evidence-archive>` (~160M), `<local-archive>/audit` (~290M),
+`<local-archive>/archives` (explicit manifest). Keep; do not bulk-delete.
 
 ## Rules applied
 

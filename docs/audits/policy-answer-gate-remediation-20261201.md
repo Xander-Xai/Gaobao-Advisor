@@ -91,7 +91,7 @@ outside Git in the private validation directory.
 ## Reproduction
 
 ```bash
-cd /home/dev/projects/gaobao/private-validation
+cd <local-evidence-archive>
 set -a && . ./siliconflow.env && set +a
 export GAOBAO_LLM_TIMEOUT_SECONDS=300 GAOBAO_JUDGE_TIMEOUT_SECONDS=20
 python3 real_model_eval.py --split all --include-answer \

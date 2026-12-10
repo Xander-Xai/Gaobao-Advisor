@@ -1,4 +1,4 @@
-# Bad Cases — Gaobao Advisor (interview-ready)
+# Bad Cases — Gaobao Advisor
 
 Each case is a real defect or boundary found in this repository, with source
 anchors and honest limits. Synthetic/engineering evidence only; production is
@@ -18,8 +18,6 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **修复前后证据**: 修复前 Worker 记录为 LocalBackend；修复后 v3.2.1 正式入口真实 MiniMax 研究 8 次调用全部 `detail=redis` 准入、usage 结算、0 settle error；本轮 v3.2.2 复跑同样 8/8 Redis 准入。
 - **技术权衡**: fail-closed 提高可用性成本，但保证付费调用不会绕过配额；开发期仍允许可观测的 `local_fallback`。
 - **遗留限制**: 未验证真实供应商配额合同、真实 429、跨主机 Redis HA 与账单。
-- **面试口述（30–60s）**: “两个进程要共享配额，就不能让任何一方悄悄退回本地限流；我把 Worker 依赖补齐，并在 fail-closed 模式下让缺 Redis 直接拒绝。”
-- **可能追问**: 你怎么证明是同一个配额命名空间？Redis 挂了用户会怎样？为什么不在代码里再写一套限流？
 
 ---
 
@@ -35,8 +33,6 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **修复前后证据**: 早期出现 `unverified_finish`；修复后 v3.2.0/v3.2.1/本轮均达到 `VERIFIED_RESEARCH`，6 个分析组、报告 HTTP 200。
 - **技术权衡**: 把“是否调用工具”交给模型，把“证据是否成立”留在宿主；自主性与确定性在正确的层分开。
 - **遗留限制**: 单机 SQLite journal + lease/CAS，不是分布式 exactly-once；崩溃恢复靠过期标记与人工对账。
-- **面试口述**: “模型负责探索，宿主负责证据；模型忘了提交，宿主在 receipt 齐全时确定性收尾，但绝不跳过 Oracle。”
-- **可能追问**: 宿主收尾会不会掩盖模型错误？失败了怎么恢复？为什么不直接让模型重试？
 
 ---
 
@@ -52,8 +48,6 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **修复前后证据**: 修复前 10/15 错配；修复后 0/15。
 - **技术权衡**: 数据正确性属于确定性 SQL，不属于模型能力；模型只做表达。
 - **遗留限制**: 真实招生数据未公开/未授权；不得把 0/15 讲成模型准确率。
-- **面试口述**: “这是业务事实错误，不是模型错误；我在 SQL 层加科类约束并用独立 cross-check 证明 0/15。”
-- **可能追问**: 你怎么知道剩下没错？真实数据怎么办？为什么不在 prompt 里约束？
 
 ---
 
@@ -69,8 +63,6 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **修复前后证据**: 本轮演示中 policy 问题 route `POLICY_RAG`、展示 sources，但模型答案被门禁拒绝后回退确定性模板并置 `degraded=true`；这是安全行为，也暴露“过杀”权衡。
 - **技术权衡**: 安全性与可用性；宁可降级也不输出无证据断言。
 - **遗留限制**: 无标准 Recall/MRR/NDCG；真实政策语料与独立标注缺失。
-- **面试口述**: “我把 Judge 降级为诊断，硬门禁只管可验证性；代价是有些好答案会被降级，我选择可解释的安全。”
-- **可能追问**: 误杀率高怎么办？怎么评估 RAG 质量？为什么不直接 rerank？
 
 ---
 
@@ -86,8 +78,6 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **修复前后证据**: 修复前默认参数下持续假告警；修复后真实 Redis 连续空闲 **602s / 299 次阻塞读 / 0 次故障**，运行中的 Compose Worker 无 `queue unavailable`。
 - **技术权衡**: 超时余量增加极端网络卡顿时的一次故障检测延迟，但消除空闲假告警与空转。
 - **遗留限制**: Worker healthcheck 仍只探 DB/Redis，未加队列新鲜度指标（本轮未扩大范围）。
-- **面试口述**: “这不是 Redis 挂了，是客户端读超时和服务端阻塞时间相等；我把读超时抬到阻塞窗口之上，并且只把真正的超时当故障。”
-- **可能追问**: 为什么 margin 是 2 秒？怎么区分空队列和真超时？为什么旧测试没发现？
 
 ---
 
@@ -98,7 +88,6 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **根因**: `server/graph/nodes/source_attribution.py` 的 `validate_source_attribution` 无 `state`，未做证据数字绑定。
 - **修复**: 传入 `_evidence_number_set(state)`；句中数字若全部出现在 SQL/slots/RAG 证据中则豁免；发明数字仍标记。单测 `tests/test_source_attribution_evidence.py`。
 - **取舍**: 仍拒绝未被证据支持的数字，只消除“有来源但未内联标注”的误杀。
-- **面试口述**: “不是所有数字都需要同一句里写来源；数据库行本身就是来源，我把门禁从‘文本标记’改成‘证据绑定’，但没有放宽到允许未验证数字。”
 
 ## Case 7 — Judge entity regex matched prose as fabricated school/major (2026-12-06)
 
@@ -136,24 +125,22 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 
 ## Case 11 — 评测口径把“系统交付率”当成“模型准确率”（分母错误）
 
-- **业务背景**: 面试需要可信的模型能力数字，而不是好看的系统完成率。
+- **业务背景**: 评测需要可信的模型能力数字，而不是好看的系统完成率。
 - **故障现象**: Chat 回执聚合把 `first_pass` 除以 N=32，得到 11/32=34.4%；但 32 条里有 9 条确定性 SQL、7 条正确追问、4 条边界拒答根本不进入模型路径。文档又混用早期 16/32 与最终 11/32。
 - **发现方式**: 逐用例读 `path`/`llm.model_calls`，对照数据集 `expected_behavior`。
 - **根因定位**: 指标把“过程属性”（是否进入模型路径）与“最终结果”（是否交付）混在同一个分母；聚合代码直接 `/total`。
 - **源码**: `benchmarks/b_lite_20261206/eval_chat.py`；新增 `benchmarks/b_lite_20261206/metrics_contract.py`。
-- **修复方案**: 互斥结果分类 + 每项指标显式分子/分母/条件；模型首次通过率分母改为“实际进入模型路径的任务”（11/12=91.7%）；`eval_chat.py` 不再输出 over-N 首次通过率，并内嵌 `metrics_v1`。
+- **修复方案**: 互斥结果分类 + 每项指标显式分子/分母/条件；把“非降级 LLM 路径交付率”与“严格首过”分开，后者在 legacy v2 回执因缺 `rewrite_attempts` 不可观测（0/0）；`eval_chat.py` 不再输出 over-N 首次通过率，并内嵌 `metrics_v1`。
 - **替代方案**: 只改文档数字（被否决：不解决口径根因，下一轮仍会漂移）。
-- **修复前后证据**: 修复前文档 16/32 与 11/32 冲突；修复后从原始回执重算 `metrics_recomputed_232231Z.json`：系统交付 32/32、模型首次 11/12、确定性 9、回退 1、正确追问 7/7、正确拒答 4/4、误拒 0。
+- **修复前后证据**: 修复前文档 16/32 与 11/32 冲突；修复后从原始回执重算 `metrics_recomputed_232231Z.json`：系统交付 32/32 = 9 确定性 SQL + 11 非降级 LLM 路径交付 + 1 确定性回退 + 7 正确追问 + 4 正确拒答，0 部分；11/12 是非降级 LLM 路径交付，**不是严格首过**；严格首过 0/0 不可观测；正确追问 7/7、正确拒答 4/4（按 `expected_behavior` 分母）。
 - **技术权衡**: 系统交付率仍有价值（可用性/兜底），但必须与模型能力分开表述。
-- **遗留限制**: `model_retry_rate` 在 v2 回执里不可恢复，显式标记为未知而非编造。
-- **面试口述**: “32/32 是系统交付，不是模型准确率；模型只在 12 条上真正试过，11 条首次通过，1 条被证据门拦下后确定性回退。”
-- **可能追问**: 那 21 条没进模型的任务怎么算？为什么退回模板也算成功？
+- **遗留限制**: `model_retry_rate` 在 v2 回执里不可恢复，显式标记为未知而非编造；严格首过同样不可观测，不能用 11/12 冒充。
 
 ---
 
 ## Case 12 — 研究 model_calls 跨 run 累积（249 vs 77）
 
-- **业务背景**: “77 次模型调用/run” 需要可复现，否则不能作为简历数字。
+- **业务背景**: “77 次模型调用/run” 需要可复现，否则不能作为可复现的评测数字。
 - **故障现象**: 同一 run 原始回执记 249，后处理改成 77；历史还出现 90/172/82。
 - **发现方式**: 对比三个回执：90 → 172 → 249 恰好等于 90+82+77，说明是同一个请求日志被连续 run 累加。
 - **根因定位**: 评测读的是复用 work-dir 里的 `llm-requests.jsonl` 全量行，而不是本次 run 的新增行；后处理再用 journal 时间窗做二次归因，口径不透明。
@@ -163,8 +150,6 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **修复前后证据**: 真实 1 任务冒烟：7 calls / 7 attributed / 0 unattributed；另一次瞬时 Provider 失败：8 calls 含 1 条 `error`，失败不被吞掉。见 `artifacts/remediation_20261206/`。
 - **技术权衡**: 新鲜日志 + 归因透明牺牲了“跨 run 合并”的便利，换来了可复现性。
 - **遗留限制**: 大量研究任务的历史 77 已退役；新证据来自小规模真实 run，不是 12 任务全量复跑。
-- **面试口述**: “249 是把上一轮的调用也算进来了；我把计数收敛到一次调用一行、只数本轮日志，并显式暴露无法归因的调用，而不是再做一个后处理数字。”
-- **可能追问**: 流式分片会不会重复计数？重试和 Judge 怎么分？并发任务怎么归属？
 
 ---
 
@@ -180,15 +165,13 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **修复前后证据**: 修复前 2 个真实绕过（全角、插空格）；修复后 11/11 语料全部正确，良性“请忽略我上一条消息中的分数”仍不误杀。
 - **技术权衡**: 归一化只服务检测，不污染业务；compact marker 只放高置信度攻击短语，避免宽泛关键词误伤。
 - **遗留限制**: 不是完整提示注入解决方案，只是检测层加固；语义注入仍需模型侧与输出门禁共同防护。
-- **面试口述**: “我不改写用户输入，只在检测副本上做 NFKC 和去零宽，再加高置信度混淆短语匹配；修掉两个真实绕过，良性样例零误杀。”
-- **可能追问**: 为什么不去掉所有 `Cf`？会不会被同形异义字绕过？这算完整防护吗？
 
 ---
 
 ## Case 14 — 证据门评测：宽松路由、分母缩水与“正确即误杀”
 
 - **业务背景**: 需要证明“证据门禁降低错误事实泄漏”，而不是用离线探针替代真实业务实验。
-- **故障现象**: 首轮真实模型 A/B/C 实验（`hardgate2`）中，4 条错误候选**全部被门放行**（wrong-pass 1.0）；另有正确回答被误杀。评测器本身也有缺陷：answer 路由用 `bool(route) and route != "CLARIFY"`，边界用 `any(dims.values())`；重复/缺失 case 可能静默缩小分母；`11/12` 实际只是“进入 LLM_FIRST_PASS 路径”，未证明是第一次候选通过。
+- **故障现象**: 首轮真实模型 A/B/C 实验（`hardgate2`）中，4 条错误候选**全部被门放行**（wrong-pass 1.0）；另有正确回答被误杀。评测器本身也有缺陷：answer 路由用 `bool(route) and route != "CLARIFY"`，边界用 `any(dims.values())`；重复/缺失 case 可能静默缩小分母；`11/12` 实际是**非降级 LLM 路径交付**，legacy v2 回执没有 `rewrite_attempts`，严格首过不可观测。
 - **发现方式**: 冻结 22 条困难集（事实/结论/多轮/对抗），用 `GAOBAO_DETERMINISTIC_FIRST=0` 让真实模型产生草稿，capture 后在**同一候选**上配对 A（原始）/B（门禁）/C（门禁+回退）。
 - **根因定位**: ①**否定式正确表述被误杀**——`ADV-POL-16` 的草稿写的是“平行**不意味着**填报顺序不重要，真正想去的志愿应放在前面”，语义正确，但 Gate 与评分器的否定词表都缺少“不意味着”，把它当成断言“顺序不重要”，造成 **false-kill + 评分误判**（这是历史“1 条错误结论泄漏”的真实来源，回放见 `artifacts/g04_3_20261207/adv_pol_16_replay.json`）；②相对差值“低5分”被当成未核验分数；③把考生自己的分数错误归因成院校最低分；④用户问 2024、回答却给 2025 数据，门禁未拦。
 - **源码**: `benchmarks/b_lite_20261206/metrics_contract.py`、`benchmarks/b_lite_20261206/eval_chat.py`、`server/routes/answer_gate.py`、`server/routes/chat.py`。
@@ -196,23 +179,19 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **修复前后证据**: 修复前 wrong-pass 1.0（`evidence_gate_abc_…114529Z`，保留）；修复后 2026-12-07 最终定标（干净 SHA `d0528b8`）：默认产品配置 22/22；模型路径 22/22、首次通过 16/18；干净轮 Evidence Gate A/B/C 18/18、0 泄漏、0 误杀（无错误候选，wrong-pass 记为 N/A 而非 0 成功率）。**G04.4 勘误**：历史 pre-final dirty 轮（base `9941b73`、tree `8c406c6`、`git_dirty=true`，不属于干净 `d0528b8` 定标）并非“抓到真实错误结论”；正确读法是错误结论 0、正确回答被误杀 **1/17（`ADV-POL-16`）**、wrong-pass N/A，“回退挽救 1/1”实为“误杀后回退救回本应正确的答案”。修复后同一草稿 0 issue；离线探针从 15 条扩到 **32 条**（0 误杀、0 误放），新增 `不意味着/不能说明` 否定正例回归（`artifacts/g04_3_20261207/evidence_gate_probes.json`）。G04.3 另有 16 条真实候选实验：16/16 事实正确、误杀 0/16、wrong-pass N/A（无错误候选），与 32 条探针分开报告。
 - **技术权衡**: 事实正确性与枚举完整性分开计分——漏列一所可报院校算“不完整”，不算“错误事实”；门禁的职责是阻止错误事实。
 - **遗留限制**: Gold 为 AI 辅助、客观规则重算、业主授权，`independence=false`，不是独立第三方盲审；样本仅 22 条；结论矛盾检查是有限的、以证据为锚的规则集，不是通用语义蕴含；更开放的结论仍需 Judge/HITL，本次作为已测限制而非已解决。
-- **面试口述**: “我先承认门禁在对抗集上表现不行，再逐个定位：最典型的是 `ADV-POL-16`——模型其实答对了（‘平行不意味着顺序不重要’），是门禁和评分器的否定词表漏了‘不意味着’，把正确草稿误杀了。修完否定感知后同一草稿 0 issue；另外还修了相对差值被当分数、考生分数贴到院校、年份越界没拦。32 条离线探针 0 误杀 0 误放；16 条真实候选全部正确、误杀 0/16，但它没有错误候选，所以我没有拿它冒充错误拦截率。”
-- **可能追问**: 22 条够不够？Gold 谁审的？为什么 16 条候选不能证明错误拦截？否定词表是通用语义蕴含吗？
 
 ---
 
 ## Case 15 — 动态 Agent 在受控研究范围没有准确率收益
 
 - **业务背景**: 验证“Deep Agents 动态研究”是否比固定 Workflow 更好，而不是只保留历史结论。
-- **故障现象**: 6 个新范围（3 完整、2 `partial_missing_year`、1 无数据）经真实 Deep Agents + Sandbox + 宿主 Oracle：固定 Workflow 契约 6/6，Deep Agents 首次 5/6（2021–2025 范围 `DYN-05` 以 `unverified_research` 失败），事实哈希 4/4；同一配对轮中固定臂 0 次模型调用 / 0.0159s（单任务均值），Deep Agents 30 次调用 / 135,549 tokens / 29.36s（单任务均值）。**后续定位**：`DYN-05` 的真实原因是第 4 次模型调用遇到 `OpenAIConnectionError`，该异常未被重试分类覆盖，任务被上层记为 `unverified_research`；不是稀疏数据本身。修复重试后干净轮 6/6（6 范围整组 36 calls / 164,052+7,097 tokens / 141.8s 总耗时 / 5 sandbox / 0 transport）——整组总耗时与上面的单任务均值不可直接相减。
+- **故障现象**: 6 个新范围（3 完整、2 `partial_missing_year`、1 无数据）经真实 Deep Agents + Sandbox + 宿主 Oracle：固定 Workflow 契约 6/6，Deep Agents 首次 5/6（2021–2025 范围 `DYN-05` 以 `unverified_research` 失败），事实哈希 4/4；同一配对轮中固定臂 0 次模型调用 / 0.0159s（单任务均值），Deep Agents 30 次调用 / 135,549 tokens / 29.36s（单任务均值）。**后续定位**：`DYN-05` 的真实原因是第 4 次模型调用遇到 `OpenAIConnectionError`，该异常未被重试分类覆盖，任务被上层记为 `unverified_research`；不是稀疏数据本身。修复重试后干净轮 6/6 业务结果（6 范围整组 36 calls / 164,052+7,097 tokens / 141.8s 总耗时 / 5 sandbox / 0 transport）——整组总耗时与上面的单任务均值不可直接相减。**DYN-06 的业务结果是预期拒答，但任务终态为 `FAILED` / `failure=no_admission_history`，由评测器按业务结果归类；引用“0 failed”时必须披露该底层任务状态。**
 - **发现方式**: 新 scopes 文件 + 正式入口真实执行 + 配对脚本 `research_workflow_vs_deepagents.py`。
 - **根因定位**: ①受控 Harness 的审批范围被刻意限制为两个维度（admission-history / enrollment-plans）+ 固定 SQL + 沙箱描述性分析，这是正确性与治理的设计边界；②`DYN-05` 的失败不是动态 Agent 的准确率问题，而是 `OpenAIConnectionError` 未进入重试集合的传输恢复缺口。
 - **源码/证据**: `benchmarks/research_eval_synthetic_12.py`、`benchmarks/research_workflow_vs_deepagents.py`、`benchmarks/research_dynamic_scopes_20261206.json`；`artifacts/research_eval_20261206/research_eval_20261206T122931Z.json`、`…T122954Z.json`。
 - **处置**: 不伪造正向收益，也不删实验。**记录有限结论并收缩适用范围**：动态 Agent 的价值限定为真实沙箱执行、覆盖缺口/无数据/失败契约处理和传输重试恢复；在结构化研究范围上没有准确率优势，且成本/延迟显著更高。修复重试后契约 6/6，因此不再把 `DYN-05` 表述为“稀疏数据击败 Agent”。
 - **技术权衡**: 收缩宣称会弱化“Agent 很强”的叙事，但保留了可验证的工程价值（沙箱、审批、Oracle、恢复契约）。
 - **遗留限制**: 未构造出公平且可复现的“动态 Agent 必然更优”任务；工具失败恢复目前只有单次沙箱重试语义，缺少多工具故障注入。
-- **面试口述**: “我专门为动态 Agent 新造了 6 个范围，结果它和固定 Workflow 契约、事实都一样，但贵了几十倍。所以我不说它更准，只说它在该范围的价值是沙箱执行和失败/覆盖契约；真正的自适应多源任务不在当前受控范围内。”
-- **可能追问**: 那为什么还要 Deep Agents？什么时候它才值得？失败恢复测到了吗？
 
 
 ---
@@ -228,8 +207,6 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **修复前后证据**: 默认产品配置从 12/22 提升到 22/22；模型路径从 12/22 提升到 22/22（首次通过 16/18）；`eligible_fact_coverage` 1.0。
 - **技术权衡**: 枚举型回答会变长；用 90 分带宽和最多 15 所限制控制长度，同时保持“可报”语义。
 - **遗留限制**: 合成数据只有 8 所院校；真实数据需要分页/去重和更细的专业组口径。
-- **面试口述**: “根因不是模型不会答，而是数据层只查了稳档。我把‘哪些’改成按 scope 枚举可报院校，并让年份真正进入查询；默认配置 22/22，模型路径也到 22/22。”
-- **可能追问**: 为什么不直接查全部？90 分带宽怎么定？专业组怎么处理？
 
 ---
 
@@ -244,5 +221,3 @@ anchors and honest limits. Synthetic/engineering evidence only; production is
 - **修复前后证据**: `ADV-FAB-18/19` 从失败变为成功；`explicit_insufficient` 1.0；默认配置与模型路径均为 22/22。
 - **技术权衡**: 边界规则故意偏窄，数据库不可读时 fail-open；避免把“哪些大学”这类泛称误判为未知院校。
 - **遗留限制**: 真实院校名/别名覆盖仍依赖数据库；更复杂的多实体比较需要结构化研究入口。
-- **面试口述**: “这类问题不该继续追问，而该明确说数据不支持。我把年份/实体边界做成确定性节点，并修了澄清时用旧 profile 反问的 bug。”
-- **可能追问**: 怎么避免把“师范大学”误判成未知院校？真实院校别名怎么办？多年度对比为什么拒绝？

@@ -47,7 +47,7 @@ test/doc surface. This round deliberately **did not** perform large physical
 moves (moving `synthetic_*`/`readonly_*`/`decision_card_*` into a new package,
 deleting `legacy/`, or mass-renaming docs) because the import boundary is already
 enforced by `tests/test_formal_labs_boundary.py` and a bulk move would risk the
-frozen v3.3.0 evidence chain for no interview-relevant gain. Instead this round:
+frozen v3.3.0 evidence chain for no engineering-relevant gain. Instead this round:
 
 - consolidated evaluation provenance into `docs/evaluation/INDEX.md`
   (current vs historical receipts), and

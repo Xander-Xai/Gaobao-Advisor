@@ -15,7 +15,7 @@ the ~2,000-test Python suite, the 649-case RAG suite, or any paid model call.
 - The older `gaobao-advisor` checkout still holds its 45 uncommitted user
   changes. A fresh preservation snapshot (tracked diff, untracked archive,
   status list, the three trusted eval receipts and SHA-256 sums) is at
-  `/home/dev/projects/gaobao/private-validation/evidence/resume-20261202-preservation/`.
+  `<local-evidence-archive>/evidence/preservation-archive/`.
   Nothing in that checkout was staged, committed, stashed, reset or overwritten.
 - Environment: Docker Engine 29.9.3, Compose v5.7.1, Python 3.10.12. Ports 80,
   18080 and 18081 were already occupied by unrelated local services, so the

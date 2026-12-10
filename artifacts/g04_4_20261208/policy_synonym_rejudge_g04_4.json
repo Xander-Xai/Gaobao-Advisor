@@ -33,7 +33,7 @@
     {
       "case_id": "HOLD-POL-07",
       "run_id": "t03-holdout-initial-20261208",
-      "response_path": "/home/dev/gaobao-g04.4-evidence-preservation-20261208/g04_3_private_artifacts/t03-holdout-initial-20261208/responses/HOLD-POL-07.json",
+      "response_path": "<local-evidence-archive>/gaobao-g04.4/g04_3_evidence_artifacts/t03-holdout-initial-20261208/responses/HOLD-POL-07.json",
       "route": "POLICY_RAG",
       "reply_has_canonical_term": false,
       "baseline": {
@@ -64,7 +64,7 @@
     {
       "case_id": "HOLD-POL-07",
       "run_id": "t03-holdout-regression-20261208",
-      "response_path": "/home/dev/gaobao-g04.4-evidence-preservation-20261208/g04_3_private_artifacts/t03-holdout-regression-20261208/responses/HOLD-POL-07.json",
+      "response_path": "<local-evidence-archive>/gaobao-g04.4/g04_3_evidence_artifacts/t03-holdout-regression-20261208/responses/HOLD-POL-07.json",
       "route": "POLICY_RAG",
       "reply_has_canonical_term": false,
       "baseline": {
@@ -95,7 +95,7 @@
     {
       "case_id": "HARD-POL-07",
       "run_id": "t02-gate-20261208",
-      "response_path": "/home/dev/gaobao-g04.4-evidence-preservation-20261208/g04_3_private_artifacts/t02-gate-20261208/responses/HARD-POL-07.json",
+      "response_path": "<local-evidence-archive>/gaobao-g04.4/g04_3_evidence_artifacts/t02-gate-20261208/responses/HARD-POL-07.json",
       "route": "POLICY_RAG",
       "reply_has_canonical_term": true,
       "baseline": {
