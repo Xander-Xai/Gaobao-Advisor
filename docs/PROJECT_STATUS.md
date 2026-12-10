@@ -5,7 +5,7 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10)
 
 - **Formal Release:** `v3.4.2` → commit `94fa41e`.
 - **Baseline:** the G04.6 freeze baseline is master `c3c0787` (the master head
@@ -47,8 +47,8 @@ snapshots as current status.
 ### Demo remediation verification (2026-12-09, not merged)
 
 Remediation commit `a79095eb1a471c85ffe106732700764831c4091f` (tree
-`baf7d3ea03eb9a706de36013c5a4b82e02154c3d`) sits on branch
-remediation branch (pre-merge) over base audit
+`baf7d3ea03eb9a706de36013c5a4b82e02154c3d`) sits on the pre-merge remediation
+branch over base audit
 `8e96df45f70896e397cf96f25a4f30169ec4fec0`. It is **not** merged to `master`.
 These numbers are exact-SHA engineering verification, not a release or
 production claim; production remains **HOLD**.
@@ -68,6 +68,35 @@ production claim; production remains **HOLD**.
   T-10 (external repository sync) is **PENDING OWNER** and was not touched.
 - No production accuracy, independent blind test or complete IAM/multi-tenant
   claim is made.
+
+### Release-readiness closeout (2026-12-10)
+
+After the `a79095e` verification above, the closeout branch
+`release-readiness/engineering-closeout-20261210` integrates the following on
+top of master `8e96df4`:
+
+- **Cross-refresh publish idempotency (R03):** the admin import publish
+  `X-Request-Id` persists per batch in `sessionStorage` so a retry after a lost
+  response replays the same id, and it is cleared on login/logout so a different
+  identity never reuses a prior request id. Only random identifiers are stored
+  (no token, student data or business payload). The backend one-winner/one-409
+  contract is unchanged; this is not cross-device or distributed exactly-once.
+- **Targeted security fixes:** voice is closed by default via `VOICE_ENABLED`
+  (T-16); `DELETE /api/v1/memory/vault` cascades semantic rows so erasure is
+  complete and foreign-key safe (T-12/T-19); the owner-authenticated report
+  cover is fetched as a blob with the Bearer token instead of an `<img src>`
+  (T-15). Session-token expiry/revocation (T-18) is deferred as a design change.
+- **Publication boundary:** the governance rules from PR #272 are adopted in
+  `AGENTS.md`/`SPEC.md`/`CLAUDE.md`, and the tracked tree is sanitized — the
+  interview evidence pack was removed after its full source was archived in the
+  private workspace, and private absolute paths were replaced with placeholders.
+
+The closeout test counts are bound to the release-readiness PR CI run on its
+exact head, not to `a79095e`. Remaining engineering risks T-12..T-20 are
+specified in
+[`governance/remaining-engineering-risks.md`](governance/remaining-engineering-risks.md).
+Default-branch sanitization does not remove pre-existing historical exposure in
+older commits, tags or forks. Production remains **HOLD**.
 
 ## Status vocabulary
 
