@@ -4,6 +4,26 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## v3.4.3 — engineering closeout and public sanitization (2026-12-10)
+
+Patch release from `master` `4af4ad4` (PR #273). Synthetic/demo source release;
+production remains **HOLD**. This release publishes the closeout fixes already
+merged on `master`; it does not include the later unmerged V4 local work.
+
+- T-12: `DELETE /api/v1/memory/vault` cascades semantic rows before deleting the
+  vault, so erasure is complete and foreign-key safe.
+- T-15: the owner-authenticated report cover is fetched as a bearer-authenticated
+  blob instead of an `<img src>`, so the owner sees it without a token in the URL.
+- T-16: voice remains closed by default (`VOICE_ENABLED=false`).
+- R03: admin import publish request ids persist per batch and are cleared on
+  login/logout, so a lost-response retry replays the same id.
+- Public tree sanitized: private career material removed from the default tree
+  and private absolute paths scrubbed. This is not a history rewrite; older
+  commits, tags and releases retain historical exposure.
+
+No production accuracy, independent blind test, provider invoice reconciliation
+or UAT is claimed by this release.
+
 ## Unreleased — life-cycle convergence and repository slimming (2026-12-08)
 
 Documentation and maintenance only; no runtime, API, schema, evaluation or
