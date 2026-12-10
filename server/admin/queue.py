@@ -64,6 +64,7 @@ class RedisQueue:
             import redis
         except ImportError as exc:  # pragma: no cover - dependency is optional
             raise QueueUnavailable("redis package is not installed") from exc
+        client = None
         try:
             client = redis.Redis.from_url(
                 self.url,
@@ -73,11 +74,25 @@ class RedisQueue:
             )
             client.ping()
         except Exception as exc:
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
             raise QueueUnavailable("Redis is unreachable") from exc
         self._client = client
         self._socket_timeout = required
         self._connected = True
         return client
+
+    def _drop_client_after_failure(self) -> None:
+        """Release the pooled client before forgetting it.
+
+        Setting ``_client = None`` without ``close()`` leaks the connection
+        pool on repeated Redis failures. ``close`` is idempotent and best
+        effort, so it is safe on every transport error path.
+        """
+        self.close()
 
     def ping(self) -> bool:
         try:
@@ -86,8 +101,7 @@ class RedisQueue:
         except QueueUnavailable:
             return False
         except Exception:
-            self._connected = False
-            self._client = None
+            self._drop_client_after_failure()
             return False
 
     def enqueue(self, job_id: int) -> None:
@@ -95,8 +109,7 @@ class RedisQueue:
         try:
             client.lpush(self.key, str(job_id))
         except Exception as exc:
-            self._connected = False
-            self._client = None
+            self._drop_client_after_failure()
             raise QueueUnavailable("failed to enqueue quality job") from exc
 
     def dequeue(self, timeout: int = 2) -> int | None:
@@ -108,9 +121,7 @@ class RedisQueue:
         try:
             item = client.brpop(self.key, timeout=timeout)
         except Exception as exc:
-            self._connected = False
-            self._client = None
-            self._socket_timeout = None
+            self._drop_client_after_failure()
             raise QueueUnavailable(_dequeue_failure_message(exc)) from exc
         if not item:
             # Normal idle: the server replied nil after the blocking window.
