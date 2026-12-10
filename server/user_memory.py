@@ -21,7 +21,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
 from db.database import get_session
-from db.models import UserMemoryEntry, UserMemoryVault, _utcnow
+from db.models import SemanticMemoryEntry, UserMemoryEntry, UserMemoryVault, _utcnow
 
 ALLOWED_KEYS = frozenset({"preferred_regions", "interested_majors", "career_goal", "study_goal", "response_style"})
 _MAX_VALUE_LENGTH = 120
@@ -340,11 +340,20 @@ def erase_vault(token: str) -> dict[str, Any]:
         removed = (
             db.query(UserMemoryEntry).filter(UserMemoryEntry.vault_id == owner.id).delete(synchronize_session=False)
         )
+        # Semantic long-term memory shares the same vault identity. Remove those
+        # rows first so the vault delete never fails a foreign-key check and no
+        # orphaned semantic PII survives a user-requested vault erase.
+        removed_semantic = (
+            db.query(SemanticMemoryEntry)
+            .filter(SemanticMemoryEntry.vault_id == owner.id)
+            .delete(synchronize_session=False)
+        )
         db.delete(owner)
         db.commit()
         return {
             "live_memory_erased": True,
             "deleted_entries": removed,
+            "deleted_semantic_entries": removed_semantic,
             "credential_revoked": True,
             "backups_and_external_processors_erased": False,
         }

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import re
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -13,6 +14,11 @@ from server.services.voice import get_voice_service
 router = APIRouter(tags=["voice"])
 
 _SESSION_ID_RE = re.compile(r"^[a-zA-Z0-9_\-]{4,64}$")
+
+
+def _voice_enabled() -> bool:
+    """Voice is opt-in; the ASR/TTS path is a placeholder demo, not core."""
+    return os.getenv("VOICE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
 @router.websocket("/ws/call")
@@ -36,6 +42,10 @@ async def voice_call(
     if industrial_enabled():
         # Legacy voice path bypasses SSE finalization and has no real ASR/TTS.
         await websocket.close(code=1008, reason="Voice not released for industrial use")
+        return
+    if not _voice_enabled():
+        # Voice is disabled by default; operators opt in explicitly.
+        await websocket.close(code=1008, reason="Voice disabled")
         return
     await websocket.accept()
 
