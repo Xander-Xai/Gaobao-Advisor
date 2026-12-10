@@ -4,3 +4,8 @@
 # Keep this exact commit/rule/line fingerprint so all other secret findings
 # continue to fail CI. Never add broad repository/path/key-pattern exemptions.
 2c705491f51089efbb67b958948b6f2152895846:tests/test_agent_research_real_api_e2e.py:generic-api-key:41
+# Exact false-positive: deterministic synthetic X-Request-Id in an admin API test.
+# Gitleaks generic-api-key matched the third argument on this test call; it is a
+# request identifier, not an authentication credential. Keep this one fingerprint
+# only; do not add path-wide, rule-wide, or pattern-wide exemptions.
+a79095eb1a471c85ffe106732700764831c4091f:frontend/src/api/__tests__/admin.test.ts:generic-api-key:127
