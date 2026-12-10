@@ -5,7 +5,7 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze, 2026-12-08)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09)
 
 - **Formal Release:** `v3.4.2` → commit `94fa41e`.
 - **Baseline:** the G04.6 freeze baseline is master `c3c0787` (the master head
@@ -17,14 +17,16 @@ snapshots as current status.
   subtask granularity; one superseded pre-v3.3.0 governance report was removed
   from the tracked tree (its text remains in Git history and in the external
   ledger). No runtime, contract, evaluation or release artifact changed.
-- **Governance:** `FROZEN`. **Interview delivery:** `ACCEPTED`. **Formal
+- **Governance:** `FROZEN`. **Formal
   Release:** `PUBLISHED`. **Production:** `HOLD` (`PRODUCTION_VALIDATED` is not
   claimed).
 - **Owner review:** Xander's Owner review is complete (owner-attested; recorded
   in the evaluation attestation).
-- **Evidence limits:** synthetic data only, and no independent third-party blind
-  test (`independence=false`); no production accuracy or real admissions quality
-  is claimed.
+- **Evidence limits:** current demo/regression data is synthetic; isolated
+  historical evaluation assets include third-party-derived data whose
+  redistribution rights are unverified (see `DATA_LICENSE.md`, `SECURITY.md`,
+  Issue #58). No independent third-party blind test (`independence=false`); no
+  production accuracy or real admissions quality is claimed.
 - **External acceptance:** six production acceptance Issues remain **OPEN** —
   #104, #147, #204, #216, #219, #220.
 - **Known release delta:** master `386c62b` is **7 commits / 7 files ahead**
@@ -34,15 +36,38 @@ snapshots as current status.
   `c3c0787` sits the release workflow fix (PR #267 `df9bf23`/`c3c0787`:
   `actions/checkout` + `--repo` in `publish-release`, 4 lines); (2) the
   remainder of the delta is documentation and maintenance only —
-  `CHANGELOG.md`, `CONTRIBUTING.md`, `INTERVIEW-EVIDENCE-PACK.md`, `README.md`,
+  `CHANGELOG.md`, `CONTRIBUTING.md`, `README.md`,
   `docs/PROJECT_STATUS.md` — plus the removal of the superseded
   `FINAL-GOVERNANCE-REPORT.md`; (3) the post-freeze master commits (`5b139f9`,
   `18b6984`/`d7b1b51`, `7ab34d7`/`386c62b`) are documentation, maintenance and
   source-navigation work only — **no business runtime change** was introduced,
   and no new tag or release exists.
 - **Current evaluation index:** [`docs/evaluation/INDEX.md`](evaluation/INDEX.md).
-  **Interview evidence:**
-  [`INTERVIEW-EVIDENCE-PACK.md`](../INTERVIEW-EVIDENCE-PACK.md).
+
+### Demo remediation verification (2026-12-09, not merged)
+
+Remediation commit `a79095eb1a471c85ffe106732700764831c4091f` (tree
+`baf7d3ea03eb9a706de36013c5a4b82e02154c3d`) sits on branch
+remediation branch (pre-merge) over base audit
+`8e96df45f70896e397cf96f25a4f30169ec4fec0`. It is **not** merged to `master`.
+These numbers are exact-SHA engineering verification, not a release or
+production claim; production remains **HOLD**.
+
+- **Java exact SHA:** Catalog 85 + Gateway 8 JVM unit tests and 24 MySQL IT, 0
+  failures/errors/skips (MySQL 8.4.13). Receipt:
+  [`evaluation/java-exact-sha-20261209.md`](evaluation/java-exact-sha-20261209.md).
+  The earlier `a3e261c` 80/18 baseline is historical.
+- **Python:** 2318 passed, 57 skipped, 3 xfailed, 13 warnings, 483.75 s;
+  coverage TOTAL 76.78% (16,411 statements, 3,811 missed) — not 100%. Skip and
+  0%-module boundaries are disclosed in
+  [`evaluation/demo-readiness-20261209.md`](evaluation/demo-readiness-20261209.md).
+- **Frontend:** 151 tests in 24 files passed; `vue-tsc` typecheck clean.
+- **Readiness matrix:** T-01..T-11 verdicts, evidence and remaining demo risks
+  are in
+  [`evaluation/demo-readiness-20261209.md`](evaluation/demo-readiness-20261209.md).
+  T-10 (external repository sync) is **PENDING OWNER** and was not touched.
+- No production accuracy, independent blind test or complete IAM/multi-tenant
+  claim is made.
 
 ## Status vocabulary
 
@@ -85,14 +110,18 @@ master CI is green. Production remains HOLD. The current acceptance ledger is
   `tests/test_research_reliability_20261206.py`.
 - **Java admissions write domain**: import -> validate -> review -> atomic
   publish into `admission_scores`; idempotency key+hash, optimistic
-  `(id,state,version)` concurrency, server-side token→role auth, audit,
-  forced-failure rollback. **Historical `v3.3.0` verification was 77 JVM unit /
-  16 real-MySQL IT; the later G04.2 round (`a3e261c`) raised this to 80 JVM unit
-  tests (72 catalog + 8 gateway, `mvn test`, no database) + 18 real-MySQL
-  integration tests** (`AdmissionImportMySqlIT`, MySQL 8.4 at Alembic head
-  `20261206_0013`). The IT is now wired into CI (`java-mysql-integration` job:
-  MySQL service + Alembic pre-migration; fails closed if the DB is absent). See
-  `docs/business/admissions-import-governance.md`.
+  `(id,state,version)` concurrency, server-side token→role auth with normalized
+  path matching, audit, publish-time validation re-run, `COALESCE` protection
+  for optional columns, and proven post-write rollback. **Exact-SHA
+  verification at the 2026-12-09 remediation commit `a79095e` is Catalog 85 +
+  Gateway 8 JVM unit tests (0 failures/errors/skips, no database) and 24
+  real-MySQL IT (0 failed/skipped; MySQL 8.4.13)** (`AdmissionImportMySqlIT`,
+  Alembic head `20261206_0013`). The earlier G04.2 round (`a3e261c`) was 80 JVM
+  unit (72 + 8) + 18 IT; historical `v3.3.0` was 77/16 — both superseded. The IT
+  is wired into CI (`java-mysql-integration` job: MySQL service + Alembic
+  pre-migration; fails closed if the DB is absent). See
+  `docs/business/admissions-import-governance.md` and
+  [`evaluation/java-exact-sha-20261209.md`](evaluation/java-exact-sha-20261209.md).
 - **Architecture**: `server/routes/answer_gate.py` extracted; formal-vs-labs
   boundary test; experiment API operator+feature gated. **VERIFIED** by
   `tests/test_formal_labs_boundary.py`.
@@ -111,17 +140,22 @@ master CI is green. Production remains HOLD. The current acceptance ledger is
   oracle `b-lite-chat-oracle-v2`; gold is **owner-attested, not independent
   blind**. Metrics are recomputed from the raw receipt by
   `benchmarks/b_lite_20261206/metrics_contract.py`.
-- **System end-to-end task success 32/32** (deterministic SQL answers 9; model
-  first-pass 11; deterministic fallback 1; expected clarification 7; correct
-  refusal 4). This is a *delivery* rate, not model accuracy.
-- **Model first-pass 11/12 = 91.7% on the LLM candidate path** (denominator =
-  tasks that actually entered a model path). It is **not** 11/32 and must not be
-  read as model accuracy.
+- **System delivery 32/32** = 9 deterministic SQL + 11 non-degraded LLM-path
+  delivered + 1 deterministic fallback + 7 clarify + 4 refusal; 0 partial. This
+  is a *delivery* rate, not model accuracy.
+- **11/12 is non-degraded LLM-path delivery, not strict first-pass.** The
+  legacy v2 receipt has no `rewrite_attempts`, so strict first-pass is
+  **0/0/unobservable**; 11/12 must not be read as model accuracy or strict
+  first-pass.
 - Degraded 1/32 (the single fallback caught a model draft rejected by the
-  evidence gate).
+  evidence gate). Clarify 7/7 and refusal 4/4 use `expected_behavior`
+  denominators.
 - Research, 12 synthetic tasks through the formal entrypoint: 10
   `VERIFIED_RESEARCH`, 1 `VERIFIED_PARTIAL_RESEARCH`, 1 expected
-  `no_admission_history`, 0 transport failures, 11 Sandbox executions.
+  `no_admission_history` whose **terminal task status is `FAILED` with
+  `failure=no_admission_history`**; the evaluator business-outcome
+  reclassification reports `failed=0`, which must always be quoted with that
+  task-status disclosure. 0 transport failures; 11 Sandbox executions.
 - Paired structured comparison (12 tasks): deterministic no-model workflow
   12/12 @~0.01s / 0 calls vs Deep Agents 12/12 final (7/12 first-pass) @~12.85s /
   25 calls. Structured tasks favor the deterministic path.
@@ -168,8 +202,11 @@ root causes; this subsection is the authoritative final calibration.
   (0 wrong candidates)**; fallback-rescue **N/A (0 rejects)**. This run did
   **not** exercise error-blocking (`evidence_gate_abc_20261207T163252Z.json`).
 - **30-case synthetic development holdout (diagnostic, not accuracy):** first
-  run system **23/30**, model-path delivery **9/17**, observable strict
-  first-pass **9/9**, regression **6/8** (distinct run);
+  run system **23/30** (5 partial, 2 unsafe), model-path delivery **9/17**,
+  formal aggregate strict first-pass **9/17 = 52.94%**; **9/9 is only the
+  successful-and-observable subset** (9 strict successes among the 9 cases with
+  observable `rewrite_attempts`), not the aggregate rate; clarify 3/3, refusal
+  6/8, 5 fallback; regression **6/8** (distinct run);
   `git_sha=a3e261c`, `git_dirty=true`, human review **APPROVED by Owner
   Xander** on 2026-12-08 (owner-attested, `human.review=true`,
   `independence=false`; not an independent blind review). `deterministic_path=0` is a
@@ -178,9 +215,11 @@ root causes; this subsection is the authoritative final calibration.
   production accuracy, not an independent blind test. `HOLD-MT-17` in the
   8-case regression was a 401 harness-replay artifact, not model output.
 - **DYN-05:** the 2026-12-06 failure was an unretried `OpenAIConnectionError`,
-  not sparse data. Clean rerun is 6/6 (3 complete, 2 partial, 1 expected
-  refusal, 0 failed, 0 transport, 36 calls, 164,052/7,097 tokens, 141.8 s, 5
-  sandbox; `research_eval_20261206T185307Z.json`).
+  not sparse data. Clean rerun is 6/6 **business outcome** (3 complete, 2
+  partial, 1 expected refusal — DYN-06 terminal task status **FAILED** with
+  `failure=no_admission_history`; the evaluator reclassification reports 0
+  failed; 0 transport; 36 calls; 164,052/7,097 tokens; 141.8 s; 5 sandbox;
+  `research_eval_20261206T185307Z.json`).
 - **Fixed workflow vs dynamic Agent (unit boundary):** the paired 2026-12-06
   receipt is per-task mean A `0.0159 s/task` (0 calls) vs B `29.36 s/task`
   (30 calls, contract 5/6 before the retry fix). The separate clean 2026-12-07
@@ -189,7 +228,7 @@ root causes; this subsection is the authoritative final calibration.
   accuracy or contract advantage for the dynamic Agent on this structured
   scope; its demonstrated value is sandbox execution and coverage/failure-
   contract handling.
-- **Resume candidate metrics — three separate comparisons on the same frozen
+- **Evaluation candidate metrics — three separate comparisons on the same frozen
   22-case set (do not merge):** strict pass **12/22 = 54.5%**
   (`hardgate-final-0f335f8`, 82 calls / 357.1 s) → **22/22 = 100%** (default
   product config, 30 calls / 93.9 s); model calls **90 → 30 (-66.7%)** and
@@ -198,7 +237,9 @@ root causes; this subsection is the authoritative final calibration.
   Limits: synthetic data, frozen regression/hard set (`independence=false`, not
   a blind holdout), single run with model run-to-run variability; not
   production accuracy.
-- Full Python regression: **2251 passed, 56 skipped, 3 xfailed**.
+- Full Python regression at `d0528b8` (historical): **2251 passed, 56 skipped,
+  3 xfailed**. Current exact-SHA run at `a79095e`: **2318 passed, 57 skipped,
+  3 xfailed, 13 warnings, 483.75 s; coverage 76.78%** (not 100%).
 - Write-up: `docs/evaluation/final-hard-case-20261207.md`.
 
 ### G04.4 status update (2026-12-08)
@@ -292,7 +333,7 @@ replace the 32-case baseline above.
 
 The historical "77 calls" (and earlier 90/172/82/249) came from a request log
 reused across runs (90+82+77=249 cumulative lines) with post-hoc journal-window
-attribution. That figure is **retired as a resume claim**. The harness now counts
+attribution. That figure is **retired as a measurement claim**. The harness now counts
 at a single boundary — one `end`/`error` row per logical model call in a
 **fresh per-run log** — and reports attributed vs unattributed calls explicitly.
 Each row is now attributed to exactly one task; overlapping journal windows are
@@ -371,14 +412,16 @@ Agent/Java/RAG/Memory capability.
 | Redis governor two-process | 5/15/0 | v3.2.1 `34c9fac` | local test quota | not provider contract |
 | **This round research** | **1/1 VERIFIED_RESEARCH** | **v3.2.2 candidate `ecf93f8` tree** | synthetic, MiniMax-M3.1-Flash | single approved cohort |
 | **This round chat smoke** | **3/3 rubric** | **v3.2.2 candidate `ecf93f8` tree** | synthetic, MiniMax-M3.1-Flash | smoke only; F08 caveat |
+| **Java exact SHA (current)** | **Catalog 85 + Gateway 8 unit; 24 MySQL IT; 0 failed/skipped** | 2026-12-09 `a79095e` (tree `baf7d3e`) | MySQL 8.4.13 | historical `a3e261c` 80/18; `v3.3.0` 77/16; see `evaluation/java-exact-sha-20261209.md` |
 | **Final hard set / default** | **22/22** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 12 det / 6 LLM, 6/6 first-pass; not real accuracy |
 | **Final hard set / model path** | **22/22, 16/18 first-pass** | 2026-12-07 `d0528b8` | synthetic, MiniMax-M3.1-Flash | 2 degraded; earlier repeats 21/22 |
 | **Final Evidence Gate A/B/C (corrected)** | **clean 18/18 all arms, wrong-pass N/A; 16-candidate run 16/16 fact-correct, false-kill 0/16, wrong-pass N/A; 32 probes 0/17, 0/15** | clean `d0528b8` + G04.3 `a3e261c` (dirty) | synthetic, same candidates | **G04.4 errata:** `ADV-POL-16` was a correct-draft **false-kill**, not a wrong-conclusion catch; fix + replay in `artifacts/g04_3_20261207/adv_pol_16_replay.json` |
-| **30-case synthetic dev holdout (diagnostic)** | **system 23/30; model-path 9/17; strict 9/9; regression 6/8** | G04.3 `a3e261c` (dirty) | synthetic, MiniMax-M3.1-Flash | not accuracy, not clean master; Owner-approved 2026-12-08 (owner-attested), not independent |
-| **Final dynamic research (6)** | **6/6; 3/2/1; 0 transport** | 2026-12-07 `d0528b8` | synthetic, MiniMax + sandbox | DYN-05 transport retry fixed |
-| **Final full Python suite** | **2251 passed / 56 skipped / 3 xfailed** | 2026-12-07 `d0528b8` | pytest | not a production claim |
+| **30-case synthetic dev holdout (diagnostic)** | **system 23/30 (5 partial / 2 unsafe); model-path 9/17; aggregate strict 9/17=52.94% (9/9 only the observable subset); clarify 3/3; refusal 6/8; 5 fallback; regression 6/8** | G04.3 `a3e261c` (dirty) | synthetic, MiniMax-M3.1-Flash | not accuracy, not clean master; Owner-approved 2026-12-08 (owner-attested), not independent |
+| **Final dynamic research (6)** | **6/6 business outcome; 3/2/1 (DYN-06 terminal FAILED/`no_admission_history`, reclassified as expected refusal); 0 transport** | 2026-12-07 `d0528b8` | synthetic, MiniMax + sandbox | DYN-05 transport retry fixed |
+| **Full Python suite (current exact SHA)** | **2318 passed / 57 skipped / 3 xfailed / 13 warnings, 483.75 s; coverage 76.78%** | 2026-12-09 `a79095e` (tree `baf7d3e`) | pytest | not 100% coverage; skip/0%-module boundaries in `evaluation/demo-readiness-20261209.md` |
+| **Historical full Python suite** | **2251 passed / 56 skipped / 3 xfailed** | 2026-12-07 `d0528b8` | pytest | historical, superseded by the `a79095e` run |
 
-Full receipts live outside Git under `/home/dev/private/closeout-20261205/` and
+Full receipts live outside Git under `<local-evidence-archive>/closeout-20261205/` and
 in `artifacts/remediation_20261207/` for the 2026-12-07 calibration.
 
 

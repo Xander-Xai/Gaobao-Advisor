@@ -66,7 +66,7 @@ on synthetic/demo data.
   MySQL backup/restore, monitoring and OpenAPI contract; readiness-probe blocking and
   recovery fix; Java publish idempotency and terminal batch rejection; Evidence Gate /
   scorer false-kill fix; hard-case diagnostics and evidence governance; Java↔Python
-  cross-language read verification; public docs and interview-evidence convergence.
+  cross-language read verification; public docs and evidence convergence.
 - **Release hygiene.** Version bumped to `3.4.0`. Release workflow fixed to use a
   lowercase GHCR path, scan the exact locally-built image, publish that same image
   (no post-scan rebuild), attach a CycloneDX SBOM, and sign with Cosign. No SLSA
@@ -142,7 +142,7 @@ only, production remains **HOLD**.
   negation lexicon missing `不意味着`. Corrected: 0 wrong conclusions, 1/17
   correct false-kill, wrong-pass N/A. That run belongs to historical dirty-tree
   base `9941b73` (tree `8c406c6`, `git_dirty=true`), not clean `d0528b8`.
-- **Resume candidate metrics (whole-group, same frozen 22-case set):**
+- **Evaluation candidate metrics (whole-group, same frozen 22-case set):**
   hard-set strict pass **12/22 = 54.5% → 22/22 = 100%**; model calls
   **90 → 30 (-66.7%)**; whole-group eval wall **298.9 s → 93.9 s (-68.6%)**.
   Limits: synthetic data, frozen regression set (`independence=false`), single

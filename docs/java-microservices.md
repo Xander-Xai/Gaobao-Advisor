@@ -57,7 +57,7 @@ docker compose --env-file .env.full -f docker-compose.yml -f docker-compose.full
 mvn -f java-services/pom.xml -B -ntp verify
 ~~~
 
-CI 门禁：`.github/workflows/java-services.yml`（`java-unit-tests` + `java-mysql-integration` + `java-compose-smoke`）在 Java/overlay/benchmark 相关文件变更时运行；`java-mysql-integration` 以真实 MySQL 8.4 跑 18 项 `AdmissionImportMySqlIT`（DB 缺失时 fail-closed）。`java-compose-smoke` 在真实 Compose 上执行 SSE/HMAC 透传、Java/Python 目录契约、MySQL SELECT-only、Nginx 双副本故障切换、Redis/MySQL 故障注入与恢复，并额外走完 **Java 写入链** create/validate/approve/publish，再用 Python 读取同一 MySQL 行做跨语言断言（`verify_java_compose_ci.sh`），上传 `java-python-load-evidence` artifact。CodeQL 覆盖 `java-kotlin`。
+CI 门禁：`.github/workflows/java-services.yml`（`java-unit-tests` + `java-mysql-integration` + `java-compose-smoke`）在 Java/overlay/benchmark 相关文件变更时运行；`java-mysql-integration` 以真实 MySQL 8.4 跑 `AdmissionImportMySqlIT`（精确 SHA `a79095e` 为 24 项；历史 `a3e261c` 为 18 项；DB 缺失时 fail-closed）。`java-compose-smoke` 在真实 Compose 上执行 SSE/HMAC 透传、Java/Python 目录契约、MySQL SELECT-only、Nginx 双副本故障切换、Redis/MySQL 故障注入与恢复，并额外走完 **Java 写入链** create/validate/approve/publish，再用 Python 读取同一 MySQL 行做跨语言断言（`verify_java_compose_ci.sh`），上传 `java-python-load-evidence` artifact。CodeQL 覆盖 `java-kotlin`。
 
 JUnit/H2（MySQL 模式）测试覆盖参数化 SQL、分页、cursor、来源标记；`AdmissionImport*Test` 覆盖状态机、校验引擎、写配置 fail-closed、幂等与 wire contract；网关测试验证限流 Key 不受 X-Forwarded-For 欺骗。上述单测不能替代 MySQL/Redis/Docker 的真实联调；跨语言读写一致性、Chat SSE 事件、鉴权透传、两个网关副本的共享限流、数据库和 Redis 故障与健康检查由 CI 的 `java-compose-smoke` 阶段自动覆盖。
 
@@ -83,7 +83,7 @@ GET /api/v1/catalog/meta
 
 验证（2026-12-02，本地）：
 
-- `mvn -f java-services/pom.xml verify`：Catalog 24 项（含真实 Spring 应用 HTTP snake_case wire contract）与 Gateway 8 项测试通过（2026-12-03 复跑为 BUILD SUCCESS）。这是 2026-12-02 只读路径的历史快照；写入域合并后的当前总数为 80 单元 + 18 IT，见下文章节与 [`docs/evaluation/INDEX.md`](evaluation/INDEX.md)。
+- `mvn -f java-services/pom.xml verify`：Catalog 24 项（含真实 Spring 应用 HTTP snake_case wire contract）与 Gateway 8 项测试通过（2026-12-03 复跑为 BUILD SUCCESS）。这是 2026-12-02 只读路径的历史快照；写入域在精确 SHA `a79095e` 为 Catalog 85 + Gateway 8 单元、24 项 MySQL IT（历史 `a3e261c` 为 80 单元 + 18 IT），见下文章节与 [`docs/evaluation/INDEX.md`](evaluation/INDEX.md)。
 - 真实 MySQL 8.4 + Redis 7 + Gateway：Catalog 与 Gateway readiness 均为 `UP`；经 Gateway 查询返回强类型录取记录、`total=1200`、`next_cursor` 与 `has_more`；`SCOPE_REQUIRED`、`INVALID_LIMIT`、404 均按统一信封返回。
 - `EXPLAIN`：计数查询使用覆盖索引 `ix_adm_history_scope_rank`；院校历史使用 `ix_adm_lookup`；游标分页按主键范围扫描。
 - 前端 `vitest` 130 项、`vue-tsc` 与 `vite build` 通过。
@@ -212,15 +212,17 @@ GET /api/v1/catalog/screen
 写入路径与只读 Catalog 在**同一服务**内，但使用独立的 `writeDataSource` / `writeJdbcTemplate` / `writeTransactionManager`，业务细节以 [`business/admissions-import-governance.md`](business/admissions-import-governance.md) 为准。核心契约：
 
 - **状态机**：`DRAFT → VALIDATING → VALIDATED → APPROVED → PUBLISHED`；`DRAFT`/`VALIDATION_FAILED` 可 `/reject`，`VALIDATED` 可 `/reject`；`PUBLISHED`、`REJECTED` 为终态。客户端不能直接设置状态，只能选择一条合法边。
-- **权限**：`AdminAuthFilter` 按路由校验 `operator`（create/validate）、`reviewer`（approve/reject）、`publisher`（publish）；token 来自 `CATALOG_ADMIN_TOKENS`。
-- **发布事务**：`publish` 是单个 `@Transactional` 单元，先以 `(id, state, version)` 条件更新认领批次，再逐行 `INSERT ... ON DUPLICATE KEY UPDATE` 到 `admission_scores`，写 `admission_publish_log` 与 `operation_audit_logs`；任一步失败整体回滚，批次保持 `APPROVED`，不产生半可见行（all-or-nothing）。
+- **校验契约**：`min_score` 必填；`avg_score`/`max_score` 可选，但存在时必须非空并通过 `0..1000` 范围与顺序校验；显式 null 返回 `400 SCORE_EXPLICIT_NULL`，缺 `min_score` 的行无效（`SCORE_REQUIRED`），未知导入字段返回 `400 UNKNOWN_IMPORT_FIELD`（不静默丢弃）。
+- **权限**：`AdminAuthFilter` 按规范化路径校验 `operator`（create/validate）、`reviewer`（approve/reject）、`publisher`（publish）；路径经 `UrlPathHelper` 取应用内路径、百分号解码、去 matrix 参数（`;...`）后按最后一段判定，`publish;x` / `%70ublish` 不会降级成 operator；token 来自 `CATALOG_ADMIN_TOKENS`。HTTP IT 覆盖 operator publish `403` 与 publisher `200`。
+- **发布事务**：`publish` 是单个 `@Transactional` 单元，先以 `(id, state, version)` 条件更新认领批次，再在首次写入前重跑同一校验契约（不信任暂存状态标志），然后逐行 `INSERT ... ON DUPLICATE KEY UPDATE` 到 `admission_scores`（可选列用 `COALESCE`，缺失值不覆盖历史值），最后写 `admission_publish_log` 与 `operation_audit_logs`。任一失败整体回滚：IT `publishFailureRollsBackEveryRowAndKeepsBatchApproved` 用 `BEFORE INSERT` 触发器在两次 upsert 之后制造失败，`MockitoSpyBean` 确认两次 upsert 已发生，批次仍为 `APPROVED`、version 不变，且无 publish log/audit/score 行残留。
 - **幂等重放**：同一 `X-Request-Id` 重试已发布批次时，只读取已提交的 `admission_publish_log` 计数并返回同一结果，不重复 upsert、不再写审计；缺失或不同的 request id 返回 `409 PUBLISH_ALREADY_COMMITTED`。
 - **发布前不可见**：暂存行只存在于 `admission_import_records`，`GET /api/v1/catalog/admissions` 在发布前观察不到，发布后才由 Java 读路径与 Python `/api/v1/data/*` 同时可见。
 
-**验证（当前分支 HEAD `0450a56` 的 reviewed 基线，`a3e261c` 上实测）**：
+**验证（精确 SHA `a79095e`，tree `baf7d3e`，2026-12-09）**：
 
-- JVM 单元（无数据库）：**80** 项 = Catalog **72** + Gateway **8**；历史 `v3.3.0`（`7f0c0a2`）为 77 项（Catalog 69 + Gateway 8）。
-- 真实 MySQL 8.4 集成：`AdmissionImportMySqlIT` **18** 项（Alembic head `20261206_0013`），CI job `java-mysql-integration`；历史 `v3.3.0` 为 16 项。
+- JVM 单元（无数据库）：Catalog **85** + Gateway **8**，0 failures/errors/skips。历史 reviewed 基线 `a3e261c` 为 80 项（Catalog 72 + Gateway 8）；`v3.3.0`（`7f0c0a2`）为 77 项（Catalog 69 + Gateway 8）。
+- 真实 MySQL 8.4 集成：`AdmissionImportMySqlIT` **24** 项，0 failed/skipped，MySQL **8.4.13**（`127.0.0.1:13306`，db `gaobao`，Alembic head `20261206_0013`），CI job `java-mysql-integration`。历史 `a3e261c` 为 18 项、`v3.3.0` 为 16 项。
+- 精确 SHA 回执：[`docs/evaluation/java-exact-sha-20261209.md`](evaluation/java-exact-sha-20261209.md)。
 - **跨语言断言**：`java-compose-smoke` 中 `scripts/verify_java_compose_ci.sh` 通过 Nginx -> Gateway -> Catalog 走完整 create/validate/approve/publish，再经 Python `GET /api/v1/data/scores` 读取同一 MySQL 行，断言 `min/avg/max_score` 与 `min_rank` 一致（`Java publish -> MySQL -> Python catalog: PASS`）。
 - 以上均为合成种子与单主机 Compose 证据，不代表真实数据、生产 SLO 或公网可用性。
 

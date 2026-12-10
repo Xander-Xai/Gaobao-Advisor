@@ -60,11 +60,22 @@ remain terminal; no client payload can choose a target state.
 ## Validation
 
 `AdmissionValidationEngine` is pure (reference ids are supplied by the caller),
-so it is unit-testable without a database. Per-row issues include:
+so it is unit-testable without a database. The score contract is strict:
+
+* `min_score` is required and non-null; a missing value leaves the row invalid
+  with `SCORE_REQUIRED`;
+* `avg_score` / `max_score` are optional, but when present they must be non-null
+  and pass the range/order checks (`0..1000`; `min <= avg`, `avg <= max` and
+  `min <= max` when both operands are present);
+* an explicitly `null` score field is rejected at payload parsing with
+  `400 SCORE_EXPLICIT_NULL` (it is not treated as "absent");
+* unknown import fields are rejected with `400 UNKNOWN_IMPORT_FIELD`; they are
+  never silently dropped.
+
+Per-row issues also include:
 
 * required `school_id`, `province`, `year`, `batch`, `subject_type`;
 * plausible `year` (2000–2100);
-* `min/avg/max_score` in `0..750` or null, with `min_score <= max_score`;
 * `min_rank`, `plan_count >= 0`;
 * duplicate business key inside the batch;
 * school/major existence against `schools` / `majors`.
@@ -79,15 +90,21 @@ becomes `VALIDATION_FAILED` with `issues_json` per row.
 
 1. load batch and require `APPROVED`;
 2. claim it with the conditional state/version update;
-3. upsert every `VALID` staged row into `admission_scores`
-   (`INSERT ... ON DUPLICATE KEY UPDATE`, MySQL row-alias form);
-4. insert `admission_publish_log` and `operation_audit_logs`;
-5. commit.
+3. re-run the validation contract on the staged rows (staging flags are not
+   trusted once rows are approved) and refuse on any error;
+4. upsert every `VALID` staged row into `admission_scores`
+   (`INSERT ... ON DUPLICATE KEY UPDATE`, MySQL row-alias form); optional
+   columns use `COALESCE(new.x, admission_scores.x)` so a missing value never
+   overwrites a historical value with `NULL`;
+5. insert `admission_publish_log` and `operation_audit_logs`;
+6. commit.
 
-Any failure (including a forced foreign-key violation) rolls back the claim,
-the upserts, the log and the audit: no partial row ever becomes visible. The
-integration test `publishFailureRollsBackEveryRowAndKeepsBatchApproved` proves
-this against MySQL 8.4.
+Post-write rollback is proven, not inferred: the integration test
+`publishFailureRollsBackEveryRowAndKeepsBatchApproved` installs a
+`BEFORE INSERT` trigger on `admission_publish_log` that fails after both staged
+rows have been upserted. `MockitoSpyBean` verifies the two upsert calls
+happened; the batch remains `APPROVED` with its version unchanged; and no
+publish log, audit or score row persists.
 
 ## Idempotency and concurrency
 
@@ -117,6 +134,11 @@ this against MySQL 8.4.
   `403 FORBIDDEN`.
 * Role map: operator `create/validate`, reviewer `approve/reject`, publisher
   `publish`, admin all, viewer read-only. Any authenticated role may read.
+* Role decisions use the same **normalized** path Spring MVC routes on:
+  `UrlPathHelper` within-application path, percent-decoded, semicolon/matrix
+  parameters stripped, and the action read from the last segment. So
+  `publish;x` or `%70ublish` cannot fall through to the `operator` default. The
+  HTTP IT covers operator `403` on publish plus publisher `200`.
 
 ## Endpoints
 
@@ -219,16 +241,16 @@ change.
 
 ## Verification
 
-* Unit: `mvn -q -pl catalog -am test` — **80** JVM tests = Catalog **72** +
-  Gateway **8**, no database, at current reviewed baseline `a3e261c`. Historical
-  `v3.3.0` (`7f0c0a2`) was 77 (69 + 8).
-* MySQL 8.4 integration:
-  `docker run --rm --network host ... mvn -q -pl catalog -Dtest=AdmissionImportMySqlIT test`
-  — **18** tests covering the required legal/invalid/idempotency/auth/
-  concurrency/rollback/visibility/audit/restart cases, including
-  `publishFailureRollsBackEveryRowAndKeepsBatchApproved` and read-only publish
-  replay. Historical `v3.3.0` was 16. The CI job is `java-mysql-integration`
-  (Alembic head `20261206_0013`) and fails closed if the database is absent.
+* Unit: at the remediation SHA `a79095e` (tree `baf7d3e`), **Catalog 85 +
+  Gateway 8** JVM tests, 0 failures/errors/skips, no database. The earlier
+  reviewed baseline `a3e261c` was 80 (72 + 8); historical `v3.3.0` (`7f0c0a2`)
+  was 77 (69 + 8) — both superseded.
+* MySQL 8.4 integration: at `a79095e`, `AdmissionImportMySqlIT` **24** tests,
+  0 failed/skipped, against MySQL **8.4.13** at `127.0.0.1:13306`, database
+  `gaobao`, Alembic head `20261206_0013`. The earlier `a3e261c` baseline was 18;
+  historical `v3.3.0` was 16. The CI job is `java-mysql-integration` and fails
+  closed if the database is absent. Exact-SHA receipt:
+  [`docs/evaluation/java-exact-sha-20261209.md`](../evaluation/java-exact-sha-20261209.md).
 * Cross-language closure: `java-compose-smoke`
   (`scripts/verify_java_compose_ci.sh`) publishes through Nginx → Gateway →
   Catalog and then reads the same row through the Python `GET /api/v1/data/scores`

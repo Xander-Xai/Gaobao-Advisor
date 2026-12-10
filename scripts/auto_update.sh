@@ -3,7 +3,8 @@
 # 用法: crontab -e → 0 2 * * 1 /path/to/auto_update.sh
 # 功能: 每周一凌晨 2:00 自动增量同步最新数据（含2025年）
 
-PROJECT_DIR="/home/dev/projects/gaobao/gaobao-advisor"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 LOG_DIR="$PROJECT_DIR/logs"
 LOG_FILE="$LOG_DIR/auto_update_$(date +%Y%m%d).log"
 CHECKPOINT="$PROJECT_DIR/data/import_checkpoint.json"

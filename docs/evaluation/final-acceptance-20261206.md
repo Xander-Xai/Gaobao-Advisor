@@ -34,7 +34,7 @@ reports remain historical snapshots.
 | R12 | `FIXED_AND_VERIFIED` | `setup_full_env.py` writes PBKDF2 hash (FP) and generated local service secrets (TP by rule). Hardened atomic 0600 / symlink-safe writes. Post-merge CodeQL on master re-scanned the changed flow and marked alert #33 `state=fixed`; open code-scanning alerts = 0. Assessment retained in `docs/security/codeql-33-assessment.md`. |
 | R13 | `RESOLVED_BY_DESIGN_CHANGE` | Formal research chain (`research_supervisor`→`admissions_research_taskrun`→`admissions_deepagents`) imports no synthetic/readonly/decision-card assets; boundary test extended. Synthetic TaskRun plumbing remains a lab (shared data-shape only), documented in `formal-vs-labs.md`; no second formal engine. |
 | R14 | `FIXED_AND_VERIFIED` | MySQL IT count 16; PR-open wording; gold attestation status; research default-on-when-configured; deterministic SQL vs ordinary LangGraph naming; current test/CI totals bound to SHA. |
-| R15 | `FIXED_AND_VERIFIED` | `INTERVIEW-EVIDENCE-PACK.md` rewritten with final metrics, boundaries and bad cases. |
+| R15 | `FIXED_AND_VERIFIED` | Final metrics, boundaries and bad cases are documented in the engineering docs. |
 | R16 | `FIXED_AND_VERIFIED` | PR #255 merged (`7f0c0a2`); tag/Release `v3.3.0` on that commit; master CI green; project frozen. |
 
 ## 2. Chat evaluation (synthetic, real MiniMax-M3.1-Flash)
@@ -156,5 +156,30 @@ research, not structured fact retrieval.
 - `artifacts/research_eval_20261206/research_eval_20261206T010547Z_reclassified.json`
 - `artifacts/research_eval_20261206/research_workflow_vs_deepagents_20261206T010559Z.json`
 - Private full responses/traces: `artifacts/**/private/` (gitignored).
-- Research work dir: `/home/dev/projects/gaobao/private-validation/research-eval-20261206/`
+- Research work dir: `<local-evidence-archive>/research-eval-20261206/`
   (private, not committed).
+
+## 8. Errata (2026-12-09, documentation-only)
+
+This dated receipt is preserved as written; the run and its raw receipts are not
+changed. The following metric-boundary clarifications supersede earlier wording:
+
+- **R03 / §2:** the 32/32 figure is **system delivery**, not model accuracy. The
+  `11/12` figure is **non-degraded LLM-path delivery**, not strict first-pass;
+  the legacy v2 receipt has no `rewrite_attempts`, so strict first-pass is
+  **0/0/unobservable**. The delivery split is 9 deterministic SQL + 11
+  non-degraded LLM-path delivered + 1 deterministic fallback + 7 clarify + 4
+  refusal, 0 partial; clarify 7/7 and refusal 4/4 use `expected_behavior`
+  denominators.
+- **R04 / §3:** the one expected refusal is a task whose **terminal status is
+  `FAILED` with `failure=no_admission_history`**. The business-outcome
+  reclassification counts it as an expected refusal and reports `failed=0`; the
+  underlying FAILED status must be disclosed. 0 transport; 11 sandbox.
+- **R08 / R09 / §5:** the 77 unit / 16 IT figures belong to historical
+  `v3.3.0`; the later `a3e261c` baseline was 80 unit / 18 IT. The current
+  exact-SHA run is `a79095e`: Catalog 85 + Gateway 8 unit and 24 MySQL IT
+  (MySQL 8.4.13), 0 failures/errors/skips. See
+  `docs/evaluation/java-exact-sha-20261209.md`.
+- **30-case holdout (reported elsewhere):** formal aggregate strict first-pass
+  is 9/17 = 52.94%; 9/9 is only the successful-and-observable subset, not the
+  aggregate rate.

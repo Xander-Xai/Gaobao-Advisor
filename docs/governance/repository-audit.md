@@ -36,7 +36,7 @@
 | Open issues | none |
 | Closed issues | #10, #22, #24, #36, #37, #38, #39, #40 |
 | Remote branches | 1 (`master`) + archive tag |
-| Worktrees | only `/home/dev/projects/gaobao/gaobao-advisor` |
+| Worktrees | only `<repo-root>` |
 | Branch protection | **ENABLED** on `master` (required checks, no force/delete, admins enforced) |
 | Required checks | 10: Lint, Test 3.10/3.11, MySQL+Redis+Admin Smoke, Security, Secret, Frontend, Container, Redistribution, Full Compose E2E |
 | Baseline master CI | **10/10 SUCCESS** (`52b96a5`, [run 41183132938](https://github.com/Xander-Xai/gaobao-advisor/actions/runs/41183132938)) |

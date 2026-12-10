@@ -11,7 +11,7 @@
 - **防泄露控制合并后 master**：`0c7ff795c362d0ef648e622350e05ce14ac3a6ba`
 - **远端重写授权**：**NO**
 - **远端历史已重写**：**NO**
-- **私有隔离区**：`/home/dev/gaobao-security-quarantine`（mode 700；未上传 GitHub）
+- **私有隔离区**：`<local-quarantine>`（mode 700；未上传 GitHub）
 
 ---
 
@@ -150,7 +150,7 @@
 
 | 项 | 值 |
 |---|---|
-| 隔离区 | `/home/dev/gaobao-security-quarantine`（700） |
+| 隔离区 | `<local-quarantine>`（700） |
 | Git 副本 | `original-backup/repo.git`（86 MiB，含本地 branch/tag/unreachable objects） |
 | 便携 bundle | `original-backup/gaobao-all-refs-plus-5278.bundle`（75 MiB） |
 | bundle SHA-256 | `4c36ec0007f5e418f352f77699497a48ad47ac33941fea9c2b59df18b5d920c2` |
