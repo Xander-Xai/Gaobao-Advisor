@@ -157,9 +157,7 @@ async def test_sql_fact_with_rows_and_slots_stays_deterministic(monkeypatch):
         "knowledge_query": False,
         "rag_evidence": False,
         "slots": {"province": "示例省·甲", "score": 590, "subject": "物理类"},
-        "data_query_results": {
-            "match_schools": [{"school_name": "示例大学（合成）", "min_score": 600, "year": 2024}]
-        },
+        "data_query_results": {"match_schools": [{"school_name": "示例大学（合成）", "min_score": 600, "year": 2024}]},
     }
     _, delivered, done, calls = await _run_turn(monkeypatch, _FACT_MESSAGE, graph_result)
     assert calls == []

@@ -238,8 +238,7 @@ def execute_admissions_analysis(
                     if isinstance(stderr, bytes):
                         stderr = stderr.decode("utf-8", errors="replace")
                     logger.warning(
-                        "Admissions analysis sandbox exited non-zero "
-                        "(rc=%s, stderr_len=%s, stderr_sha256=%s)",
+                        "Admissions analysis sandbox exited non-zero (rc=%s, stderr_len=%s, stderr_sha256=%s)",
                         result.returncode,
                         len(stderr),
                         _digest(stderr.encode("utf-8", errors="replace"))[:12],
