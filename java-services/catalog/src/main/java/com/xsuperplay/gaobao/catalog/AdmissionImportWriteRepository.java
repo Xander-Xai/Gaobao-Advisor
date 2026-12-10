@@ -326,8 +326,8 @@ public class AdmissionImportWriteRepository {
      * MySQL upsert used inside the publish transaction. The return value is the
      * JDBC affected-row count (1 = inserted, 2 = changed, 0 = unchanged).
      */
-    public int upsertAdmissionScore(StagedRow row) {
-        MapSqlParameterSource args = new MapSqlParameterSource()
+    private static MapSqlParameterSource scoreArgs(StagedRow row) {
+        return new MapSqlParameterSource()
                 .addValue("schoolId", row.schoolId())
                 .addValue("majorId", row.majorId())
                 .addValue("province", row.province())
@@ -340,6 +340,32 @@ public class AdmissionImportWriteRepository {
                 .addValue("maxScore", row.maxScore())
                 .addValue("minRank", row.minRank())
                 .addValue("planCount", row.planCount());
+    }
+
+    /**
+     * Whether the row's business key already exists before the upsert.
+     *
+     * MySQL's affected-row count for {@code INSERT ... ON DUPLICATE KEY UPDATE}
+     * is driver-flag dependent ({@code useAffectedRows}/CLIENT_FOUND_ROWS) and
+     * returns 0 for an unchanged row, 1 for insert/unchanged-found and 2 for a
+     * changed update. Counting insert-vs-update from that value alone can
+     * misclassify an unchanged republish as an insert. A pre-flight existence
+     * check within the same publish transaction keeps the counters stable
+     * regardless of the driver mode.
+     */
+    public boolean admissionScoreExists(StagedRow row) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM admission_scores"
+                        + " WHERE school_id = :schoolId AND province = :province AND year = :year"
+                        + " AND batch = :batch AND subject_type = :subjectType"
+                        + " AND COALESCE(major_id, 0) = COALESCE(:majorId, 0)",
+                scoreArgs(row),
+                Integer.class);
+        return count != null && count > 0;
+    }
+
+    public int upsertAdmissionScore(StagedRow row) {
+        MapSqlParameterSource args = scoreArgs(row);
         return jdbc.update(
                 "INSERT INTO admission_scores"
                         + " (school_id, major_id, province, year, batch, standardized_batch, subject_type,"

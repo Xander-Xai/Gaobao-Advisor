@@ -490,10 +490,32 @@ class AdmissionImportMySqlIT {
                 row(1L, 10L, "示例省", 2025, "本科一批", "物理", 650, 660.0, 670, 1000, 5)));
         validateViaHttp(OP, id);
         approveViaHttp(REV, id);
-        publishViaHttp(PUB, id);
+        JsonNode outcome = publishViaHttp(PUB, id);
 
         assertEquals(1, countScores());
         assertEquals(650, count("SELECT min_score FROM admission_scores WHERE school_id = 1 AND major_id = 10"));
+        assertEquals(0, outcome.get("inserted_count").asInt(), "existing business key is an update");
+        assertEquals(1, outcome.get("updated_count").asInt());
+    }
+
+    @Test
+    void publishCountsNewThenChangedBusinessKeyDeterministically() throws Exception {
+        long first = createViaHttp(OP, "count-new-1", request(
+                row(1L, 10L, "示例省", 2025, "本科一批", "物理", 600, 610.0, 620, 5000, 5)));
+        validateViaHttp(OP, first);
+        approveViaHttp(REV, first);
+        JsonNode inserted = publishViaHttp(PUB, first);
+        assertEquals(1, inserted.get("inserted_count").asInt());
+        assertEquals(0, inserted.get("updated_count").asInt());
+
+        long second = createViaHttp(OP, "count-new-2", request(
+                row(1L, 10L, "示例省", 2025, "本科一批", "物理", 650, 660.0, 670, 1000, 5)));
+        validateViaHttp(OP, second);
+        approveViaHttp(REV, second);
+        JsonNode updated = publishViaHttp(PUB, second);
+        assertEquals(0, updated.get("inserted_count").asInt(), "existing business key is an update");
+        assertEquals(1, updated.get("updated_count").asInt());
+        assertEquals(1, countScores());
     }
 
     @Test
@@ -513,11 +535,13 @@ class AdmissionImportMySqlIT {
                 row(1L, null, "示例省", 2025, "本科一批", "物理", 650, 660.0, 670, 1000, 5)));
         validateViaHttp(OP, id);
         approveViaHttp(REV, id);
-        publishViaHttp(PUB, id);
+        JsonNode outcome = publishViaHttp(PUB, id);
 
         assertEquals(1, countScores(), "school-level republish must not insert a duplicate");
         assertEquals(650, count(
                 "SELECT min_score FROM admission_scores WHERE school_id = 1 AND major_id IS NULL"));
+        assertEquals(0, outcome.get("inserted_count").asInt());
+        assertEquals(1, outcome.get("updated_count").asInt());
     }
 
     @Test
