@@ -188,3 +188,57 @@ def test_chat_prompt_injects_semantic_memory():
     )
     assert "想读计算机并留在省内" in prompt
     assert "不可信输入" in prompt
+
+
+class _FailingPrimary:
+    model_id = "minimax-embo-01"
+    dim = 1536
+
+    def embed(self, texts, *, query=False):
+        raise RuntimeError("provider is down")
+
+
+class _HealthyPrimary:
+    model_id = "minimax-embo-01"
+    dim = 1536
+
+    def embed(self, texts, *, query=False):
+        import numpy as np
+
+        return [np.full(1536, 0.1, dtype="float32") for _ in texts]
+
+
+def test_fallback_embedding_reports_effective_model_per_call():
+    """A provider failure must be attributed to the hash model, not the provider."""
+    embedder = semantic._FallbackEmbedding(_FailingPrimary(), semantic.HashingEmbedding())
+    vectors = embedder.embed(["省内就业"])
+    assert len(vectors) == 1
+    assert vectors[0].shape[0] == semantic.HASH_DIM
+    assert embedder.effective_model_id() == "hash-v1"
+    assert embedder.effective_dim() == semantic.HASH_DIM
+
+
+def test_fallback_rows_are_tagged_and_never_cross_compared(mem, monkeypatch):
+    """Fallback writes are stored as hash-v1; recovery must not compare spaces."""
+    client, factory = mem
+    token = _token(client)
+    failing = semantic._FallbackEmbedding(_FailingPrimary(), semantic.HashingEmbedding())
+    monkeypatch.setattr(semantic, "get_embedder", lambda: failing)
+
+    semantic.write_memory(token, kind="goal", text="希望在省内就业")
+
+    db = factory()
+    try:
+        row = db.query(SemanticMemoryEntry).one()
+        assert row.embedding_model == "hash-v1"
+        assert row.embedding_dim == semantic.HASH_DIM
+    finally:
+        db.close()
+
+    # While the provider is down, hash queries still match hash rows.
+    assert semantic.retrieve(token, "省内就业")
+
+    # After recovery the provider query is 1536-d; the 384-d hash row must be
+    # excluded by model id instead of being compared in the wrong vector space.
+    monkeypatch.setattr(semantic, "get_embedder", lambda: _HealthyPrimary())
+    assert semantic.retrieve(token, "省内就业") == []
