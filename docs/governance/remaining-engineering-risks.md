@@ -184,9 +184,18 @@ the mapping used here.
   existing `created_by`/`approved_by`/`published_by` columns but would break the
   single-token demo, so it is an explicit Owner decision rather than a silent
   default change.
-- **Status:** `BLOCKED_OWNER` / `DEFERRED` (2026-12-10) — requires a token-format
-  change with back-compat and an identity/approval policy decision; not safe to
-  land as a targeted security patch.
+- **Status:** `BLOCKED_OWNER` / `DEFERRED` for **per-token revocation** (2026-12-10).
+  **V5.1 (2026-12-11) partial remediation:** `server/auth.py` now issues
+  `v1.<expires_at_unix>.<hmac(secret, session_id + expires_at)>` tokens with an
+  explicit TTL (`GAOBAO_SESSION_TOKEN_TTL_SECONDS`, default 7 days), rejects
+  expired tokens, and denies the legacy deterministic token by default. A
+  bounded migration window accepts it only when explicitly enabled
+  (`GAOBAO_SESSION_TOKEN_ALLOW_LEGACY`) **and** a valid future cutoff epoch is
+  configured (`GAOBAO_SESSION_TOKEN_LEGACY_CUTOFF`); a missing, invalid or
+  expired cutoff fails closed. Global invalidation remains available by
+  rotating `SESSION_SECRET`. **Per-session revocation is not implemented** and
+  needs a session-store/schema decision; do not add a session table, full IAM, or
+  refactor auth without a separate Owner decision.
 - **Blocker / stop:** do not add a new session table, full IAM, or refactor auth
   in this round without a separate Owner decision.
 
@@ -295,7 +304,8 @@ the mapping used here.
 The T-13/T-14/T-17/T-20 subjects were recovered from the V1.0 panoramic audit
 §8 (GB-07, GB-13, GB-17 and GB-18/19/20/23) and are no longer unknown.
 
-1. Decide whether to pursue T-18 versioned session tokens (design change).
+1. Decide whether to implement per-session token **revocation** (T-18). Token
+   expiry already landed in V5.1; only revocation needs a session-store decision.
 2. Decide whether voice should be re-enabled for a demo now that the browser
    uses first-frame auth (`VOICE_ENABLED` still defaults off).
 3. Decide whether an operator prune schedule for T-19 is provisioned.

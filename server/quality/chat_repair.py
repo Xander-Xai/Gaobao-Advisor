@@ -17,6 +17,7 @@ from openai import AsyncOpenAI
 from config.loader import load_llm_config
 from server.agent.llm_reliability import build_llm_context
 from server.llm_usage import observe_llm_usage, provider_label
+from server.services.llm_call_guard import amodel_call
 
 logger = logging.getLogger(__name__)
 
@@ -56,21 +57,31 @@ async def generate_chat_rewrite(state: dict, rejected_draft: str, issues: list[s
         f"已检索上下文：\n{build_llm_context(state)[:10000]}"
     )
 
+    provider = provider_label(cfg.get("base_url"))
+    estimated_input_tokens = (len(system_prompt) + len(prompt)) // 4
     try:
         started = time.monotonic()
-        async with AsyncOpenAI(
-            api_key=key,
-            base_url=cfg.get("base_url"),
-            timeout=min(float(cfg.get("timeout") or 30), 30.0),
-            max_retries=0,
-        ) as client:
-            response = await client.chat.completions.create(
-                model=cfg["model"],
-                messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}],
-                temperature=0,
-                max_tokens=min(int(cfg.get("max_tokens") or 1500), 1500),
-                stream=False,
-            )
+        async with amodel_call(
+            provider,
+            cfg["model"],
+            operation="chat_repair",
+            estimated_input_tokens=estimated_input_tokens,
+            reserved_output_tokens=min(int(cfg.get("max_tokens") or 1500), 1500),
+        ) as call:
+            async with AsyncOpenAI(
+                api_key=key,
+                base_url=cfg.get("base_url"),
+                timeout=min(float(cfg.get("timeout") or 30), 30.0),
+                max_retries=0,
+            ) as client:
+                response = await client.chat.completions.create(
+                    model=cfg["model"],
+                    messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}],
+                    temperature=0,
+                    max_tokens=min(int(cfg.get("max_tokens") or 1500), 1500),
+                    stream=False,
+                )
+            call.settle(getattr(response, "usage", None))
         observe_llm_usage(
             model=cfg["model"],
             provider=provider_label(cfg.get("base_url")),

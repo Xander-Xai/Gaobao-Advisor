@@ -96,7 +96,9 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v7.0.2
         with:
           name: coverage-report
-          path: htmlcov/
+          path: |
+            htmlcov/
+            coverage.xml
           retention-days: 7
 
   integration:
@@ -134,7 +136,7 @@ jobs:
         run: |
           MYSQL_TEST_URL='mysql+pymysql://root:testroot@127.0.0.1:3307/gaobao_test?charset=utf8mb4' \
           REDIS_TEST_URL='redis://127.0.0.1:6380/0' \
-            python -m pytest tests/test_admin_mysql.py tests/test_mysql_migrations.py tests/test_admin_limits_redis.py tests/test_redis_worker.py tests/test_worker_integration.py tests/test_queue_recovery.py tests/test_llm_governor_redis.py \
+            python -m pytest tests/test_admin_mysql.py tests/test_mysql_migrations.py tests/test_admin_limits_redis.py tests/test_redis_worker.py tests/test_worker_integration.py tests/test_queue_recovery.py tests/test_llm_governor_redis.py tests/test_memory_mysql.py tests/test_mysql_null_major_unique.py tests/test_mysql_guard.py \
               -q --no-header --no-cov -rs
       - name: Admin login -> quality job -> review -> audit smoke
         run: python scripts/admin_smoke.py

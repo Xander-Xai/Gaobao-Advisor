@@ -137,8 +137,10 @@ class RagCache:
         # Create canonical string
         canonical = f"{normalized_msg}|{json.dumps(normalized_slots, sort_keys=True)}"
 
-        # Hash
-        return hashlib.md5(canonical.encode("utf-8")).hexdigest()
+        # Hash with SHA-256: the canonical string contains the raw user query,
+        # so a weak digest (MD5) is flagged by code scanning even though this is
+        # only a cache key. SHA-256 keeps keys opaque and collision-resistant.
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     def get(self, user_msg: str, slots: dict) -> Any | None:
         """Retrieve cached result for query.
@@ -157,7 +159,7 @@ class RagCache:
             try:
                 cached = self._redis.get(f"rag:{query_hash}")
                 if cached:
-                    logger.debug("Cache hit (Redis): %s", user_msg[:50])
+                    logger.debug("Cache hit (Redis): hash=%s len=%d", query_hash, len(user_msg))
                     return json.loads(cached)
             except Exception as e:
                 logger.warning("Redis get failed: %s", e)
@@ -166,7 +168,7 @@ class RagCache:
         if query_hash in self._memory_cache:
             result, expiry = self._memory_cache[query_hash]
             if time.time() < expiry:
-                logger.debug("Cache hit (memory): %s", user_msg[:50])
+                logger.debug("Cache hit (memory): hash=%s len=%d", query_hash, len(user_msg))
                 return result
             else:
                 # Expired, remove
@@ -198,7 +200,7 @@ class RagCache:
         if self._redis:
             try:
                 self._redis.setex(f"rag:{query_hash}", ttl, result_json)
-                logger.debug("Cached to Redis: %s (TTL=%ds)", user_msg[:50], ttl)
+                logger.debug("Cached to Redis: hash=%s len=%d (TTL=%ds)", query_hash, len(user_msg), ttl)
             except Exception as e:
                 logger.warning("Redis set failed: %s", e)
 

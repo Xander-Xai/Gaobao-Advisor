@@ -21,6 +21,9 @@ def config():
         "GAOBAO_CHAT_SNAPSHOT_ENABLED": "false",
         "GAOBAO_CHAT_COMPACTION_ENABLED": "false",
         "ADMISSIONS_RESEARCH_ENABLED": "false",
+        "GAOBAO_LLM_GOVERNOR_ENABLED": "true",
+        "GAOBAO_LLM_GOVERNOR_BACKEND": "redis",
+        "GAOBAO_LLM_GOVERNOR_FAILURE_MODE": "fail_closed",
         "DATABASE_URL": "mysql+pymysql://user@mysql/gaobao",
         "REDIS_URL": "redis://redis:6379/0",
         "TRUSTED_PROXIES": "172.28.0.0/24",
@@ -55,6 +58,9 @@ def test_explicit_config(config):
         ("ENABLE_SYNTHETIC_AGENT_EXPERIMENT", "true"),
         ("ADMISSIONS_RESEARCH_ENABLED", "true"),
         ("GAOBAO_CHAT_SNAPSHOT_ENABLED", "true"),
+        ("GAOBAO_LLM_GOVERNOR_ENABLED", "false"),
+        ("GAOBAO_LLM_GOVERNOR_BACKEND", "local"),
+        ("GAOBAO_LLM_GOVERNOR_FAILURE_MODE", "local_fallback"),
     ],
 )
 def test_industrial_rejects_unsafe_configuration(config, name, value):
@@ -116,3 +122,24 @@ def test_industrial_worker_checks_dependencies_before_consumption(monkeypatch, c
 
     monkeypatch.setattr(worker, "run_once", consume)
     assert worker.main(["--once"]) == 0
+
+
+def test_industrial_governor_must_use_redis_fail_closed(monkeypatch):
+    from server import industrial_runtime
+    from server.services import llm_governor
+
+    class _FakeGovernor:
+        def __init__(self, enabled, required_redis):
+            self.enabled = enabled
+            self.required_redis = required_redis
+
+    monkeypatch.setattr(llm_governor, "get_governor", lambda: _FakeGovernor(True, False))
+    with pytest.raises(RuntimeError):
+        industrial_runtime.validate_industrial_governor()
+
+    monkeypatch.setattr(llm_governor, "get_governor", lambda: _FakeGovernor(False, True))
+    with pytest.raises(RuntimeError):
+        industrial_runtime.validate_industrial_governor()
+
+    monkeypatch.setattr(llm_governor, "get_governor", lambda: _FakeGovernor(True, True))
+    industrial_runtime.validate_industrial_governor()

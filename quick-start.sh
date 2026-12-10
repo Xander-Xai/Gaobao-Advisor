@@ -1,5 +1,6 @@
 #!/bin/bash
-# Quick Start Script - One-click deployment for production
+# Quick Start Script - self-hosted deployment helper (candidate, not production acceptance)
+# Production acceptance remains HOLD; see docs/PROJECT_STATUS.md.
 # Usage: ./quick-start.sh <domain> <email>
 
 set -euo pipefail
@@ -14,7 +15,7 @@ if [[ -z "$DOMAIN" || -z "$EMAIL" ]]; then
 fi
 
 echo "=========================================="
-echo " Gaokao Advisor - Quick Start"
+echo " Gaokao Advisor - Self-hosted Deployment Helper (candidate)"
 echo "=========================================="
 echo ""
 echo "Domain: $DOMAIN"
@@ -90,7 +91,7 @@ echo ""
 
 # Display summary
 echo "=========================================="
-echo " Deployment Complete!"
+echo " Deployment steps finished (candidate; production acceptance still HOLD)"
 echo "=========================================="
 echo ""
 echo "Service URLs:"
@@ -106,8 +107,8 @@ echo "  3. Configure Slack webhook in .env.production"
 echo "  4. Test chat: curl -X POST https://$DOMAIN/api/v1/chat ..."
 echo ""
 echo "Documentation:"
-echo "  - P1 Issues Resolved: P1-ISSUES-RESOLVED-2026-06-16.md"
+echo "  - Project status: docs/PROJECT_STATUS.md"
 echo "  - Deploy Checklist: docs/deploy-checklist-updated.md"
-echo "  - Production Report: PRODUCTION-READY-REPORT-2026-06-16.md"
+echo "  - Industrial release contract: docs/architecture/industrial-release-contract.md"
 echo ""
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] Quick start completed!"

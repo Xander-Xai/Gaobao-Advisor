@@ -55,3 +55,28 @@ frozen v3.3.0 evidence chain for no engineering-relevant gain. Instead this roun
 
 A future move of the synthetic data models to a neutral module remains an
 explicitly deferred, non-blocking refactor.
+
+## Unused / test-only / legacy modules (V5.1 inventory; no deletion)
+
+The V5.0 panoramic audit flagged modules with no production caller. Per the V5.1
+non-goals they are **documented, not deleted** (a bulk delete/move would risk the
+frozen evidence chain for no runtime gain):
+
+| Module | Status | Why it stays |
+|---|---|---|
+| `server/services/vector_index.py` | no external importer | optional dense-index helper; keep as isolated experiment until a caller/tests are added |
+| `server/services/emotion.py` | tests only | chat event shape/emotion helpers are exercised by tests, not a live route |
+| `server/agent/admissions_research_dispatch.py` | operator/CLI + tests | bounded dispatch path documented for authorized research hosts |
+| `server/agent/native_taskrun_harness.py`, `readonly_*`, `synthetic_*` | lab/eval only | deterministic evaluation assets, not a second chat engine |
+
+**Legacy live in the default path (explicit):** `legacy/gaokao_data.py` is not
+dead. It is imported by `server/services/data_query.py` and used by the default
+consultation SQL path. `DATA_YEAR` likewise flows from it. The directory name is
+historical; the module carries live SQL data access. `legacy/agent.py`,
+`legacy/admin.py` and `legacy/h5/` remain deprecated/historical. Do not treat the
+`legacy/` prefix as evidence that a module is unused.
+
+**Research recovery boundary (F26):** the Deep Agents adapter uses an in-memory
+checkpoint saver; there is no cross-process distributed graph resume. The durable
+research journal persists task lifecycle/approval/receipts, not model graph state.
+This is an accepted limitation, not a hidden capability.

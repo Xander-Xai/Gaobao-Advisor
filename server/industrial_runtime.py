@@ -34,6 +34,16 @@ def validate_industrial_config(env: Mapping[str, str]) -> None:
     for name, value in required.items():
         if env.get(name, "").strip().lower() != value:
             raise RuntimeError(f"Industrial profile requires {name}={value}")
+    # The shared LLM governor is the only admission control for provider calls.
+    # The industrial profile must never run with it disabled, on the in-process
+    # local backend, or in a fail-open mode when Redis is unavailable.
+    if env.get("GAOBAO_LLM_GOVERNOR_ENABLED", "true").strip().lower() in {"0", "false", "no", "off"}:
+        raise RuntimeError("Industrial profile requires the LLM governor enabled")
+    governor_backend = env.get("GAOBAO_LLM_GOVERNOR_BACKEND", "auto").strip().lower()
+    if governor_backend not in {"auto", "redis"}:
+        raise RuntimeError("Industrial profile forbids the local LLM governor backend")
+    if env.get("GAOBAO_LLM_GOVERNOR_FAILURE_MODE", "").strip().lower() != "fail_closed":
+        raise RuntimeError("Industrial profile requires GAOBAO_LLM_GOVERNOR_FAILURE_MODE=fail_closed")
     admin_proxy_raw = env.get("ADMIN_TRUSTED_PROXIES", "").strip()
     trusted_proxy_raw = env.get("TRUSTED_PROXIES", "").strip()
     if admin_proxy_raw and trusted_proxy_raw:
@@ -79,6 +89,17 @@ def redis_ready() -> bool:
         return queue is not None and queue.ping()
     except Exception:
         return False
+
+
+def validate_industrial_governor() -> None:
+    """Fail startup unless the governor is enabled on a Redis/fail-closed path."""
+    from server.services.llm_governor import get_governor
+
+    governor = get_governor()
+    if not governor.enabled:
+        raise RuntimeError("Industrial LLM governor is disabled")
+    if not governor.required_redis:
+        raise RuntimeError("Industrial LLM governor must use a Redis/fail-closed backend")
 
 
 def validate_industrial_dependencies() -> None:

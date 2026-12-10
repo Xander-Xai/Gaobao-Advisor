@@ -95,6 +95,22 @@ The standard-local deployment candidate (`python scripts/compose_standard.py up 
 > HA, no capacity/SLA). See [Java microservices](../java-microservices.md) and
 > [admissions import governance](../business/admissions-import-governance.md).
 
+**Nginx routing by profile (source of truth).** Three reverse-proxy configs
+exist and differ on purpose:
+
+- `nginx.demo.conf` (default `docker-compose.yml`): `/api/` and `/ws/` both go
+  directly to Python FastAPI (HTTP-only demo; no Java gateway).
+- `deploy/java/nginx.conf` (`docker-compose.java.yml`, `docker-compose.industrial.yml`):
+  `/api/` goes to the Java Gateway; `/ws/` intentionally returns **404** because
+  voice WebSocket is default-off and not exposed in the Java profiles.
+- `nginx.conf` (`docker-compose.prod.yml`, TLS/Let's Encrypt candidate):
+  legacy production-style config that proxies directly to FastAPI and does not
+  front the Java Gateway.
+
+The `/ws` → Python statement above describes the demo/standard topology; it does
+not apply to the Java/industrial gateway profiles, which deliberately close it.
+
+
 ```mermaid
 flowchart LR
     Browser["Browser<br/>Vue 3 SPA"] -->|HTTP / SSE| Nginx["Nginx<br/>demo reverse proxy"]
@@ -507,4 +523,33 @@ documented outside the FastAPI OpenAPI schema.
 
 ## Industrial release contract
 
-The separate `docker-compose.industrial.yml` is the public SQL product release candidate, not the legacy credential smoke Compose. It requires externally managed MySQL and Redis, independently migrated schema, approved non-synthetic data, Java Gateway/Catalog, Python API and worker; it binds ingress to loopback behind external TLS. Startup rejects synthetic seeding, SQLite fallback, synthetic RAG, disabled required dependencies and unapproved experimental features. Redis failure makes readiness fail closed. Managed complex research is disabled in this profile: `validate_industrial_config` requires `ADMISSIONS_RESEARCH_ENABLED=false` and fails startup otherwise; the in-process supervisor stays inert. Operator-controlled CLI/dispatch remain separate approved services; no automatic paid dispatch is added to the public stack. See [release contract and acceptance matrix](industrial-release-contract.md). This design is not production verified.
+The separate `docker-compose.industrial.yml` is the public SQL product release candidate, not the legacy credential smoke Compose. It requires externally managed MySQL and Redis, independently migrated schema, approved non-synthetic data, Java Gateway/Catalog, Python API and worker; it binds ingress to loopback behind external TLS. Startup rejects synthetic seeding, SQLite fallback, synthetic RAG, disabled required dependencies and unapproved experimental features. Redis failure makes readiness fail closed. The V5.1 candidate also requires the
+shared LLM governor to be enabled on a Redis/fail-closed backend
+(`GAOBAO_LLM_GOVERNOR_ENABLED=true`, `GAOBAO_LLM_GOVERNOR_BACKEND=redis|auto`,
+`GAOBAO_LLM_GOVERNOR_FAILURE_MODE=fail_closed`) and validates it at startup.
+Managed complex research is disabled in this profile: `validate_industrial_config` requires `ADMISSIONS_RESEARCH_ENABLED=false` and fails startup otherwise; the in-process supervisor stays inert. Operator-controlled CLI/dispatch remain separate approved services; no automatic paid dispatch is added to the public stack. See [release contract and acceptance matrix](industrial-release-contract.md). This design is not production verified.
+
+## Core source-reading paths
+
+The four end-to-end paths a new contributor should read, in real call order
+(files exist in this repo; no unimplemented calls are implied):
+
+1. **Ordinary chat** — `server/routes/chat.py` (SSE entry) →
+   `server/agent/research_routing.py` (`classify_request`) →
+   `server/graph/graph.py` (`build_advisor_graph`) → `server/services/data_query.py`
+   + `server/services/rag.py` → `server/routes/answer_gate.py` (Evidence Gate).
+2. **Research** — `server/agent/research_capability.py` (`research_gate`) →
+   `server/agent/research_authorization.py` →
+   `server/agent/admissions_research_taskrun.py`
+   (`ResearchJournal` / `execute_approved`) →
+   `server/agent/research_supervisor.py` →
+   `server/agent/admissions_deepagents.py` → `server/agent/sandbox_runtime.py`
+   + `server/agent/admissions_analysis_sandbox.py` (host Oracle).
+3. **Java import** — `AdmissionImportController.java` →
+   `AdmissionValidationEngine.java` → `AdmissionImportState.java` /
+   `AdmissionImportService.java` (transactional publish, idempotent replay) →
+   `server/services/data_catalog.py` (Python read model).
+4. **Context → Governor** — `server/agent/chat_context.py` →
+   `server/semantic_memory.py` (default OFF) → `server/services/llm_governor.py`
+   + `server/services/llm_call_guard.py` → `server/middleware/security.py` +
+   `server/agent/task_budget.py`.

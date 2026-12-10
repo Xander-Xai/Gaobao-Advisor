@@ -373,19 +373,34 @@ class OpenAIEmbedding(EmbeddingProvider):
     def __init__(self, model: str = "text-embedding-3-small", api_key: str | None = None, base_url: str | None = None):
         from openai import OpenAI
 
+        from server.llm_usage import provider_label
+
         self._client = OpenAI(api_key=api_key, base_url=base_url)
         self._model = model
+        self._provider = provider_label(base_url)
 
     def embed(self, texts: list[str]) -> list[np.ndarray]:
         if not texts:
             return []
+        from server.services.llm_call_guard import model_call
+
         all_embeddings: list[np.ndarray] = []
         # Batch size 32: SiliconFlow (and most OpenAI-compatible APIs) cap
         # the input array length at 32 per request.
         batch_size = 32
+        provider = self._provider
         for i in range(0, len(texts), batch_size):
             batch = texts[i : i + batch_size]
-            resp = self._client.embeddings.create(model=self._model, input=batch)
+            estimated_input_tokens = sum(len(text) for text in batch) // 4
+            with model_call(
+                provider,
+                self._model,
+                operation="embedding",
+                estimated_input_tokens=estimated_input_tokens,
+                reserved_output_tokens=0,
+            ) as call:
+                resp = self._client.embeddings.create(model=self._model, input=batch)
+                call.settle(getattr(resp, "usage", None))
             all_embeddings.extend(np.array(item.embedding, dtype=np.float32) for item in resp.data)
         return all_embeddings
 

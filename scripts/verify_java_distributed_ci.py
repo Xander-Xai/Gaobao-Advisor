@@ -126,7 +126,11 @@ def verify_session_sse():
     assert len(done) == 1, events
     sid, token = done[0]["session_id"], done[0]["session_token"]
     assert sid != first["session_id"], "Client can mint session ids!"
-    assert len(token) == 64, done
+    # The server now issues versioned ``v1.<exp>.<hmac>`` tokens; the legacy
+    # 64-hex token is still accepted during the migration window. Require a
+    # non-empty token in either shape and rely on the behavioural checks below.
+    assert isinstance(token, str) and token, done
+    assert token.startswith("v1.") or len(token) == 64, done
     assert any(e.get("type") == "done" for e in events), events
 
     code, _, _ = http(base + "/api/v1/profile/" + sid)

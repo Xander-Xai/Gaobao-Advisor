@@ -342,3 +342,25 @@ class TestEdgeCases:
         cache = RagCache(redis_url=None)
         cache.clear()
         assert cache.get("a", {}) is None
+
+
+class TestPrivacyLogging:
+    """F23: raw user query text must never reach DEBUG logs."""
+
+    def test_debug_logs_do_not_contain_raw_query(self, caplog):
+        import logging
+
+        from server.services import rag_cache as rag_cache_module
+
+        secret_query = "我的身份证号是110101199001011234请帮我查政策"
+        cache = RagCache(redis_url=None)
+        with patch.object(rag_cache_module, "REDIS_AVAILABLE", False):
+            with caplog.at_level(logging.DEBUG, logger="server.services.rag_cache"):
+                cache.set(secret_query, {"province": "广东"}, {"msg": "ok"})
+                assert cache.get(secret_query, {"province": "广东"}) == {"msg": "ok"}
+
+        assert secret_query not in caplog.text
+        assert secret_query[:50] not in caplog.text
+        # Non-sensitive diagnostics remain available.
+        assert "hash=" in caplog.text
+        assert "len=" in caplog.text
