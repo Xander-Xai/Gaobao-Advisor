@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -19,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -426,6 +428,77 @@ class AdmissionImportMySqlIT {
         assertEquals("PUBLISHED", batchState(id));
     }
 
+    /**
+     * Two different approved batches publish the same *new* business key at the
+     * same time. The database unique key must arbitrate a single insert; the
+     * other publisher must be an update. The reported counters, the publish
+     * logs and the rows actually written must all agree.
+     *
+     * <p>To make the race deterministic rather than timing-dependent, both
+     * publisher threads are aligned on a barrier at the entry of the repository's
+     * upsert, so neither can insert until both have finished any pre-flight work
+     * and are ready to write the same new key at the same moment. With the old
+     * pre-flight {@code SELECT} both publishers would classify the row as "not
+     * present" and report two inserts for one row; with the atomic
+     * insert-then-update the loser is a genuine update.
+     */
+    @Test
+    void concurrentPublishOfSameNewBusinessKeyWritesOneRowWithHonestCounts() throws Exception {
+        // Identical business values: the losing publisher's row is an unchanged
+        // update, which is exactly the case Connector/J's found-rows mode reports
+        // as affected=1 and the old pre-flight code misclassified as an insert.
+        long batchA = createApprovedBatchWithKey("concurrent-new-key-a", 600);
+        long batchB = createApprovedBatchWithKey("concurrent-new-key-b", 600);
+
+        CyclicBarrier bothReadyToWrite = new CyclicBarrier(2);
+        doAnswer(invocation -> {
+            bothReadyToWrite.await(30, TimeUnit.SECONDS);
+            return invocation.callRealMethod();
+        }).when(writeRepository).upsertAdmissionScore(any());
+
+        int inserted;
+        int updated;
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Future<String> a = pool.submit(() -> runAfter(go, () -> importService.publish(batchA, publisher, null)));
+            Future<String> b = pool.submit(() -> runAfter(go, () -> importService.publish(batchB, publisher, null)));
+            go.countDown();
+            assertEquals("OK", a.get(30, TimeUnit.SECONDS), "publisher A must commit");
+            assertEquals("OK", b.get(30, TimeUnit.SECONDS), "publisher B must commit");
+        } finally {
+            pool.shutdownNow();
+            pool.awaitTermination(Duration.ofSeconds(5).toMillis(), TimeUnit.MILLISECONDS);
+        }
+
+        assertEquals(1, countScores(), "exactly one business row for the shared new key");
+        assertEquals(1, count("SELECT COUNT(*) FROM admission_scores"
+                + " WHERE school_id = 1 AND major_id = 10 AND province = '并发省'"));
+        List<Map<String, Object>> logs = writeJdbc.getJdbcTemplate().queryForList(
+                "SELECT batch_id, inserted_count, updated_count FROM admission_publish_log"
+                        + " WHERE batch_id IN (" + batchA + "," + batchB + ") ORDER BY batch_id");
+        assertEquals(2, logs.size(), "both batches write a publish log");
+        int sumInserted = 0;
+        int sumUpdated = 0;
+        for (Map<String, Object> log : logs) {
+            int rowInserted = ((Number) log.get("inserted_count")).intValue();
+            int rowUpdated = ((Number) log.get("updated_count")).intValue();
+            assertEquals(1, rowInserted + rowUpdated, "each publish log accounts for its single row");
+            sumInserted += rowInserted;
+            sumUpdated += rowUpdated;
+        }
+        inserted = sumInserted;
+        updated = sumUpdated;
+        assertEquals(1, inserted, "one publisher inserted the new business row");
+        assertEquals(1, updated, "the other publisher updated it");
+        assertEquals(countScores(), inserted, "reported inserts match rows newly written");
+        assertEquals("PUBLISHED", batchState(batchA));
+        assertEquals("PUBLISHED", batchState(batchB));
+        assertEquals(2, count("SELECT COUNT(*) FROM operation_audit_logs"
+                + " WHERE action = 'admission_import.publish'"
+                + " AND resource_id IN ('" + batchA + "','" + batchB + "')"));
+    }
+
     @Test
     void publishFailureRollsBackEveryRowAndKeepsBatchApproved() throws Exception {
         long id = insertApprovedBatchWithValidRows();
@@ -641,6 +714,14 @@ class AdmissionImportMySqlIT {
 
     private AdmissionQuery query() {
         return AdmissionQuery.of("示例省", 2025, "物理", null, null, null, null, null, null, null, 20, null);
+    }
+
+    private long createApprovedBatchWithKey(String idempotencyKey, int minScore) throws Exception {
+        long id = createViaHttp(OP, idempotencyKey, request(
+                row(1L, 10L, "并发省", 2025, "本科一批", "物理", minScore, minScore + 10.0, minScore + 20, 1000, 5)));
+        validateViaHttp(OP, id);
+        approveViaHttp(REV, id);
+        return id;
     }
 
     private long createViaHttp(String token, String key, CreateImportBatchRequest body) throws Exception {

@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -342,44 +343,67 @@ public class AdmissionImportWriteRepository {
                 .addValue("planCount", row.planCount());
     }
 
-    /**
-     * Whether the row's business key already exists before the upsert.
-     *
-     * MySQL's affected-row count for {@code INSERT ... ON DUPLICATE KEY UPDATE}
-     * is driver-flag dependent ({@code useAffectedRows}/CLIENT_FOUND_ROWS) and
-     * returns 0 for an unchanged row, 1 for insert/unchanged-found and 2 for a
-     * changed update. Counting insert-vs-update from that value alone can
-     * misclassify an unchanged republish as an insert. A pre-flight existence
-     * check within the same publish transaction keeps the counters stable
-     * regardless of the driver mode.
-     */
-    public boolean admissionScoreExists(StagedRow row) {
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM admission_scores"
-                        + " WHERE school_id = :schoolId AND province = :province AND year = :year"
-                        + " AND batch = :batch AND subject_type = :subjectType"
-                        + " AND COALESCE(major_id, 0) = COALESCE(:majorId, 0)",
-                scoreArgs(row),
-                Integer.class);
-        return count != null && count > 0;
-    }
+    /** {@link #upsertAdmissionScore} result: this transaction inserted the row. */
+    public static final int UPSERT_INSERTED = 1;
 
+    /** {@link #upsertAdmissionScore} result: the unique key already existed, so the row was updated. */
+    public static final int UPSERT_UPDATED = 2;
+
+    /**
+     * Publish one admission score, classifying insert-vs-update from the unique
+     * key itself instead of from a pre-flight existence {@code SELECT}.
+     *
+     * <p>The transaction first attempts a plain {@code INSERT}. The database
+     * unique key ({@code uq_admission_score_null_major} on
+     * {@code (school_id, province, year, batch, subject_type, COALESCE(major_id, 0))})
+     * is the only arbiter of "who inserted": the statement that succeeds inserts,
+     * and any concurrent statement for the same business key blocks on the
+     * uncommitted row and then fails with a duplicate-key error once the winner
+     * commits. The loser is then resolved with an {@code UPDATE} that keeps the
+     * legacy {@code COALESCE} semantics for optional columns.
+     *
+     * <p>This is race-safe: two approved batches publishing the same <em>new</em>
+     * business key concurrently produce exactly one insert and one update, so the
+     * returned counters match the rows actually written. The previous
+     * {@code SELECT COUNT(*)} pre-flight could report "absent" to both
+     * transactions and double-count a single inserted row.
+     *
+     * <p>The classification is also independent of the Connector/J
+     * {@code useAffectedRows}/CLIENT_FOUND_ROWS mode, because it never reads the
+     * ambiguous {@code INSERT ... ON DUPLICATE KEY UPDATE} affected-row count.
+     *
+     * @return {@link #UPSERT_INSERTED} if this call inserted the row, or
+     *     {@link #UPSERT_UPDATED} if the business key already existed.
+     */
     public int upsertAdmissionScore(StagedRow row) {
         MapSqlParameterSource args = scoreArgs(row);
-        return jdbc.update(
-                "INSERT INTO admission_scores"
-                        + " (school_id, major_id, province, year, batch, standardized_batch, subject_type,"
-                        + "  min_score, avg_score, max_score, min_rank, plan_count)"
-                        + " VALUES (:schoolId, :majorId, :province, :year, :batch, :standardizedBatch, :subjectType,"
-                        + "  :minScore, :avgScore, :maxScore, :minRank, :planCount) AS new"
-                        + " ON DUPLICATE KEY UPDATE"
-                        + "  standardized_batch = COALESCE(new.standardized_batch, admission_scores.standardized_batch),"
-                        + "  min_score = new.min_score,"
-                        + "  avg_score = COALESCE(new.avg_score, admission_scores.avg_score),"
-                        + "  max_score = COALESCE(new.max_score, admission_scores.max_score),"
-                        + "  min_rank = COALESCE(new.min_rank, admission_scores.min_rank),"
-                        + "  plan_count = COALESCE(new.plan_count, admission_scores.plan_count)",
-                args);
+        try {
+            jdbc.update(
+                    "INSERT INTO admission_scores"
+                            + " (school_id, major_id, province, year, batch, standardized_batch, subject_type,"
+                            + "  min_score, avg_score, max_score, min_rank, plan_count)"
+                            + " VALUES (:schoolId, :majorId, :province, :year, :batch, :standardizedBatch,"
+                            + "  :subjectType, :minScore, :avgScore, :maxScore, :minRank, :planCount)",
+                    args);
+            return UPSERT_INSERTED;
+        } catch (DuplicateKeyException duplicate) {
+            // Another transaction (or an earlier publish) holds this business key.
+            // MySQL rolls back only the failed statement, not the transaction, so
+            // the publish can continue on the same connection.
+            jdbc.update(
+                    "UPDATE admission_scores SET"
+                            + "  standardized_batch = COALESCE(:standardizedBatch, standardized_batch),"
+                            + "  min_score = :minScore,"
+                            + "  avg_score = COALESCE(:avgScore, avg_score),"
+                            + "  max_score = COALESCE(:maxScore, max_score),"
+                            + "  min_rank = COALESCE(:minRank, min_rank),"
+                            + "  plan_count = COALESCE(:planCount, plan_count)"
+                            + " WHERE school_id = :schoolId AND province = :province AND year = :year"
+                            + "  AND batch = :batch AND subject_type = :subjectType"
+                            + "  AND COALESCE(major_id, 0) = COALESCE(:majorId, 0)",
+                    args);
+            return UPSERT_UPDATED;
+        }
     }
 
     public Optional<PublishLogRow> findPublishLog(long batchId) {

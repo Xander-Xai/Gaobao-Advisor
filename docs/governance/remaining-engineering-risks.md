@@ -261,29 +261,34 @@ the mapping used here.
   `INSERT ... ON DUPLICATE KEY UPDATE` affected rows (`== 1`), but Connector/J
   `useAffectedRows` changes 0/1/2 semantics; an unchanged republish could be
   counted as an insert.
-- **Status:** `PARTIAL` (2026-12-10 V4). The reported *sequential* defect is
-  fixed: insert-vs-update is decided from a pre-upsert business-key existence
-  check inside the publish transaction, so an unchanged republish (affected rows
-  0 or 1 depending on `useAffectedRows`) is no longer mis-counted as an insert.
-  The affected-row value is only used to confirm a brand-new insert.
-- **Concurrency residual (not fixed, not claimed PASS):** `publish` runs at
-  `Isolation.READ_COMMITTED`. Under READ COMMITTED, InnoDB takes no gap locks for
-  a plain/locking read, so the existence pre-check is a statement-level read and
-  does **not** serialize two *simultaneous* publishes that each introduce the
-  same new business key. Both writers still converge on one row (the functional
-  unique index + upsert prevent duplication and data corruption), but the audit
-  counters can attribute the second writer as an insert when its upsert only
-  found an unchanged row. The pre-check therefore does not by itself prove
-  concurrent count correctness. A deterministic count would need an
-  insert-then-update split via duplicate-key fallback, or REPEATABLE READ gap
-  locking; that is deferred rather than changing publish isolation in a targeted
-  closeout.
-- **Tests:** `AdmissionImportServiceTest` (unchanged-row counts as updated;
-  race case) and `AdmissionImportMySqlIT` real-MySQL tests, including
-  `inserted_count=0/updated_count=1` for existing business keys. These cover the
-  sequential path; no concurrent-publish stress test is claimed.
-- **Limit / stop:** counts are a per-batch audit metric, not a concurrency-exact
-  or distributed exactly-once guarantee.
+- **Status:** `FIXED` (2026-12-10 V4.1). Insert-vs-update is now decided by the
+  database unique key itself, not by any pre-flight `SELECT` and not by the
+  ambiguous `INSERT ... ON DUPLICATE KEY UPDATE` affected-row count. The
+  repository attempts a plain `INSERT`; the statement that succeeds inserted the
+  row, and a concurrent writer for the same business key blocks on the
+  uncommitted row, then fails with a duplicate-key error once the winner
+  commits. The loser is resolved with an `UPDATE` that keeps the legacy
+  `COALESCE` semantics for optional columns, and is reported as an update.
+- **Why this closes the concurrency residual:** the previous existence
+  pre-check ran at `Isolation.READ_COMMITTED`; two simultaneous publishers could
+  both read the new key as "absent" and both count a single inserted row as an
+  insert (the loser's no-op upsert is reported as affected=1 under Connector/J
+  found-rows mode). The atomic unique-key arbitration removes the pre-check
+  entirely, so the counters match the rows actually written. No global
+  isolation change or distributed lock was introduced.
+- **Tests:** `AdmissionImportServiceTest` covers the sequential
+  insert/update classification. `AdmissionImportMySqlIT` adds
+  `concurrentPublishOfSameNewBusinessKeyWritesOneRowWithHonestCounts`: two
+  different approved batches race to publish the same brand-new business key,
+  aligned by a barrier at the upsert entry. It asserts exactly one row,
+  `sum(inserted)=1`, `sum(updated)=1`, and matching publish logs/audit rows. The
+  same test fails on the pre-V4.1 pre-flight code with `expected: 1 but was: 2`
+  (real MySQL 8.4 reproduction). An unchanged sequential republish and the
+  school-level (`major_id IS NULL`) unique key still count as updates.
+- **Limit / stop:** counts are a per-batch audit metric over one database, not a
+  distributed exactly-once guarantee. Multi-row publishes with overlapping keys
+  in different orders can still deadlock at the row level; that is the normal
+  transactional-retry boundary and is not claimed as retried automatically.
 
 ## Owner decisions still needed
 
