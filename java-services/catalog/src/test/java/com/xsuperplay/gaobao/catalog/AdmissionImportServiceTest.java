@@ -259,7 +259,8 @@ class AdmissionImportServiceTest {
         when(repository.existingSchoolIds(any())).thenReturn(Set.of(1L));
         when(repository.existingMajorIds(any())).thenReturn(Set.of(10L));
         when(repository.markPublished(32, "APPROVED", 3, "paul")).thenReturn(1);
-        when(repository.upsertAdmissionScore(any())).thenReturn(1);
+        when(repository.upsertAdmissionScore(any()))
+                .thenReturn(AdmissionImportWriteRepository.UPSERT_INSERTED);
 
         PublishOutcome outcome = service.publish(32, new AdminPrincipal("paul", "publisher"), "req-32");
 
@@ -275,38 +276,22 @@ class AdmissionImportServiceTest {
     }
 
     @Test
-    void publishCountsExistingUnchangedRowAsUpdatedNotInserted() {
+    void publishCountsExistingBusinessKeyAsUpdatedNotInserted() {
         when(repository.findBatch(33)).thenReturn(Optional.of(batch(33, "APPROVED", 3, 1, 1, 0)));
         when(repository.findRecords(33)).thenReturn(List.of(staged(1, 1L, 10L, "VALID")));
         when(repository.existingSchoolIds(any())).thenReturn(Set.of(1L));
         when(repository.existingMajorIds(any())).thenReturn(Set.of(10L));
         when(repository.markPublished(33, "APPROVED", 3, "paul")).thenReturn(1);
-        when(repository.admissionScoreExists(any())).thenReturn(true);
-        // useAffectedRows=false (Connector/J default) can report 1 for an
-        // unchanged ON DUPLICATE KEY UPDATE. It must still be an update.
-        when(repository.upsertAdmissionScore(any())).thenReturn(1);
+        // The repository reports UPDATED when the unique key already existed,
+        // independent of the Connector/J affected-row mode.
+        when(repository.upsertAdmissionScore(any()))
+                .thenReturn(AdmissionImportWriteRepository.UPSERT_UPDATED);
 
         PublishOutcome outcome = service.publish(33, new AdminPrincipal("paul", "publisher"), "req-33");
 
         assertEquals(0, outcome.insertedCount());
         assertEquals(1, outcome.updatedCount());
         verify(repository).insertPublishLog(eq(33L), eq("paul"), eq(1), eq(0), eq(1), anyString());
-    }
-
-    @Test
-    void publishCountsZeroAffectedNewKeyFromPreflightAsUpdateOnlyOnRace() {
-        when(repository.findBatch(34)).thenReturn(Optional.of(batch(34, "APPROVED", 3, 1, 1, 0)));
-        when(repository.findRecords(34)).thenReturn(List.of(staged(1, 1L, 10L, "VALID")));
-        when(repository.existingSchoolIds(any())).thenReturn(Set.of(1L));
-        when(repository.existingMajorIds(any())).thenReturn(Set.of(10L));
-        when(repository.markPublished(34, "APPROVED", 3, "paul")).thenReturn(1);
-        when(repository.admissionScoreExists(any())).thenReturn(false);
-        when(repository.upsertAdmissionScore(any())).thenReturn(2);
-
-        PublishOutcome outcome = service.publish(34, new AdminPrincipal("paul", "publisher"), "req-34");
-
-        assertEquals(0, outcome.insertedCount());
-        assertEquals(1, outcome.updatedCount());
     }
 
     @Test

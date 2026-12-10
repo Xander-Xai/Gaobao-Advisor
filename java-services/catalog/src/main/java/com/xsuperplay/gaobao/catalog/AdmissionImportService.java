@@ -227,12 +227,12 @@ public class AdmissionImportService {
         int inserted = 0;
         int updated = 0;
         for (AdmissionImportWriteRepository.StagedRow row : records) {
-            // Decide insert vs update from the pre-upsert business key, not from
-            // the driver-dependent affected-row count (0/1/2 semantics differ
-            // between useAffectedRows modes for unchanged rows).
-            boolean existed = repository.admissionScoreExists(row);
-            int affected = repository.upsertAdmissionScore(row);
-            if (!existed && affected == 1) {
+            // The repository arbitrates insert-vs-update through the database
+            // unique key (atomic INSERT, then duplicate-key UPDATE). This is
+            // race-safe and independent of the driver-dependent affected-row
+            // count, so two concurrent publishers of the same new business key
+            // report one honest insert and one honest update.
+            if (repository.upsertAdmissionScore(row) == AdmissionImportWriteRepository.UPSERT_INSERTED) {
                 inserted++;
             } else {
                 updated++;

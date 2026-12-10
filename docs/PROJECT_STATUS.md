@@ -5,14 +5,16 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 governance 2026-12-10)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10)
 
 - **Formal Release:** `v3.4.3` → commit `5828036` (annotated tag; GitHub
   Release published 2026-12-10 with SBOM and signed image).
-- **Current default branch:** `master` = `5828036`
-  (`release: v3.4.3 version metadata and closeout notes`, PR #274, merged
-  2026-12-10). The demo-remediation, release-readiness and #273 closeout work is
-  **merged**. The V4 local fixes are **not** released.
+- **Current default branch (verified baseline):** `master` = `b5e4519`
+  (`V4 closeout: SSE, embedding fallback, voice auth, Redis close, publish
+  counts, memory tests`, PR #275, merged 2026-12-10). The demo-remediation,
+  release-readiness, #273 closeout and V4 (#275) work is **merged**. The V4
+  fixes are **not** part of the `v3.4.3` release. Later documentation/closure
+  commits stack on top; consult GitHub for the live head rather than a copied SHA.
 - **Baseline:** the G04.6 freeze baseline is master `c3c0787` (the master head
   at freeze time). Post-freeze documentation maintenance continued on master
   (`5b139f9`), in the life-cycle convergence round and in the source-navigation
@@ -33,16 +35,20 @@ snapshots as current status.
   production accuracy or real admissions quality is claimed.
 - **External acceptance:** six production acceptance Issues remain **OPEN** —
   #104, #147, #204, #216, #219, #220.
-- **Release delta:** master `5828036` and tag `v3.4.3` point at the same commit
-  (**0 commits / 0 files** apart). `v3.4.3` publishes the previously merged
-  #273 closeout (T-12 vault cascade, T-15 authenticated cover, T-16 default-off
-  voice, R03 cross-refresh idempotency, public sanitization and tests). The old
-  `v3.4.2` delta (16 commits / 76 files) is closed by this release.
-- **Unreleased local work:** the V4 fixes in
-  `fix/v4-closeout-20261210` (SSE reliability, embedding fallback attribution,
-  voice first-frame auth, Redis close, Java publish counts, real-MySQL vault
-  test, operator tools, docs) are **not** on `master` and **not** in `v3.4.3`.
-  They require a separate reviewed PR and CI before any release.
+- **Release delta:** tag `v3.4.3` = `5828036`; verified baseline master
+  `b5e4519` is **10 commits / 27 files** ahead (1465 insertions / 134
+  deletions). Those 10 commits are the merged PR #275 V4 closeout (SSE,
+  embedding fallback, voice first-frame auth, Redis close, publish counts,
+  memory/vault tests, operator tools, docs). `v3.4.3` itself still publishes the
+  earlier merged #273 closeout (T-12 vault cascade, T-15 authenticated cover,
+  T-16 default-off voice, R03 cross-refresh idempotency, public sanitization
+  and tests). The old `v3.4.2` delta (16 commits / 76 files) is closed by the
+  `v3.4.3` release.
+- **Merged but unreleased work:** the V4 fixes (SSE reliability, embedding
+  fallback attribution, voice first-frame auth, Redis close, Java publish
+  counts, real-MySQL vault test, operator tools, docs) were **merged to
+  `master` via PR #275 at `b5e4519`**. They are **not** in the `v3.4.3` release;
+  publishing them would require a new Release, which has not been created.
 - **Current evaluation index:** [`docs/evaluation/INDEX.md`](evaluation/INDEX.md).
 
 ### Demo remediation verification (2026-12-09; merged via PR #273)
@@ -100,9 +106,9 @@ specified in
 Default-branch sanitization does not remove pre-existing historical exposure in
 older commits, tags or forks. Production remains **HOLD**.
 
-### V4 governance follow-up (2026-12-10, local branch `fix/v4-closeout-20261210`)
+### V4 governance follow-up (2026-12-10; merged via PR #275 as `b5e4519`)
 
-This follow-up starts from public master `4af4ad4` in an isolated worktree. It
+This follow-up was reviewed and merged to `master` as `b5e4519` via PR #275. It
 does not change the release, tag or production state.
 
 - **Spec closure:** restored the original T-13 (GB-07, SSE), T-14 (GB-13,
@@ -113,30 +119,32 @@ does not change the release, tag or production state.
 - **Engineering fixes:** SSE heartbeat + disconnect cleanup + per-process stream
   bound; embedding fallback records the real model/dimension and never compares
   vector spaces; Redis queue closes the pooled client on failure; Java publish
-  insert/update counts use a pre-upsert business-key check (sequential
-  determinism only — the concurrent-publish residual is tracked as `PARTIAL` in
-  the T-20-D register entry, not claimed PASS); voice uses first-frame auth
-  instead of a token in the URL (default-off retained).
-- **Local verification:** the V4 branch is now based on `5828036` (v3.4.3);
-  the measured working tree was `4af4ad4` + the same V4 diff (the subsequent
-  version bump changes metadata only, not logic). full Python suite **2342 passed / 58 skipped / 3 xfailed**, coverage
-  **76.97%** (70% floor met). Focused regression set — semantic memory, queue,
+  insert/update counts are decided from the business key (the concurrent-
+  publish residual is tracked under T-20-D and closed in the V4.1 closure);
+  voice uses first-frame auth instead of a token in the URL (default-off
+  retained).
+- **Verification:** merged as `b5e4519` (PR #275) with green exact-SHA remote
+  CI, CodeQL and Java Services. Pre-merge local measurement on the same diff
+  reported: full Python suite **2342 passed / 58 skipped / 3 xfailed**, coverage
+  **76.97%** (70% floor met); focused regression set — semantic memory, queue,
   SSE, voice, chat SSE, vault erasure, report auth, prune CLI, publication
   boundary and the real-MySQL T-12 cascade test — **163 passed** (MySQL 8.4,
-  disposable `gaobao_test`, `MYSQL_TEST_URL`). Frontend **160 passed** and
-  `vue-tsc` clean. Java `AdmissionImportServiceTest` **20 passed**;
+  disposable `gaobao_test`, `MYSQL_TEST_URL`); frontend **160 passed** and
+  `vue-tsc` clean; Java `AdmissionImportServiceTest` **20 passed** and
   `AdmissionImportMySqlIT` **25 passed** against MySQL 8.4 at
-  `127.0.0.1:13306`. Two-instance Redis governor tests **3 passed** against a
-  disposable Redis and are now included in the CI Redis job (they read
-  `REDIS_TEST_URL`). Operator memory tools: prune CLI **3 passed** and
-  re-embed CLI **3 passed** (dry-run default, fail-closed, idempotent); a daily
-  prune example is in `scripts/crontab.example`. Ruff check/format and
-  `git diff --check` clean. The specific local counts above are the earlier
-  V4-author measurement on `4af4ad4` + the same diff; they are not the merged
-  commit's result and must not be quoted as such. The authoritative gate is the
-  required remote CI on the exact PR head (CI, CodeQL, Java Services, Release
-  verification), which must be green before merge. No new Release/Tag, no push,
-  no production action; production remains **HOLD**.
+  `127.0.0.1:13306`; two-instance Redis governor tests **3 passed** (they read
+  `REDIS_TEST_URL`); operator prune CLI **3 passed** and re-embed CLI **3
+  passed**; Ruff clean. Those local counts are the pre-merge author measurement,
+  not a re-measurement of the merged tree; the authoritative gate is the green
+  exact-SHA remote CI on the PR head (CI, CodeQL, Java Services, Release
+  verification).
+- **V4.1 closure (this change):** wires `tests/test_llm_governor_redis.py` into
+  the existing CI MySQL+Redis job (C01), replaces the racy pre-flight publish
+  existence check with an atomic insert-then-duplicate-key-update that returns a
+  true insert/update classification plus a deterministic real-MySQL concurrent
+  publish test (C02), and corrects the stale master/release-delta snapshot in
+  this ledger (C03). It does not create a Release, deploy or publish; production
+  remains **HOLD**.
 
 ## Status vocabulary
 
