@@ -10,6 +10,7 @@ import secrets
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from config.loader import load_llm_config
 from db.database import get_session
@@ -31,6 +32,103 @@ from slots.persistence import extract_query_state, flatten_slots
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["chat"])
+
+_SSE_DONE = object()
+# Per-process connection accounting. This bounds one worker's open SSE streams;
+# it is deliberately not presented as cluster-wide capacity governance.
+_sse_active = 0
+
+
+def _max_active_sse() -> int:
+    try:
+        return max(1, int(os.getenv("SSE_MAX_ACTIVE_CONNECTIONS", "64")))
+    except ValueError:
+        return 64
+
+
+def _sse_heartbeat_seconds() -> float:
+    try:
+        value = float(os.getenv("SSE_HEARTBEAT_SECONDS", "15"))
+    except ValueError:
+        return 15.0
+    return value if value > 0 else 15.0
+
+
+class _SseSlot:
+    """Idempotent per-stream slot so cancellation and background cleanup agree."""
+
+    __slots__ = ("_released",)
+
+    def __init__(self) -> None:
+        self._released = False
+
+    def release(self) -> None:
+        global _sse_active
+        if self._released:
+            return
+        self._released = True
+        _sse_active = max(0, _sse_active - 1)
+
+
+def _acquire_sse_slot() -> _SseSlot | None:
+    """Reserve a stream slot synchronously (no await, so no check/increment race)."""
+    global _sse_active
+    if _sse_active >= _max_active_sse():
+        return None
+    _sse_active += 1
+    return _SseSlot()
+
+
+def _active_sse_connections() -> int:
+    return _sse_active
+
+
+async def _sse_with_heartbeat(source, slot: _SseSlot, *, interval: float | None = None):
+    """Forward SSE frames while emitting keepalive comments during silence.
+
+    The producer runs as a separate task so a slow graph/model/DB step cannot
+    starve the heartbeat. When the client disconnects, Starlette cancels this
+    generator; the ``finally`` cancels the producer and releases the slot. A
+    cancellation stops further downstream work but cannot force-stop a Python
+    thread already executing inside ``asyncio.to_thread``.
+    """
+    timeout = interval if interval is not None else _sse_heartbeat_seconds()
+    queue: asyncio.Queue = asyncio.Queue()
+
+    async def pump() -> None:
+        try:
+            async for item in source:
+                await queue.put(item)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # pragma: no cover - defensive stream boundary
+            logger.warning("SSE producer failed upstream (%s)", type(exc).__name__)
+            await queue.put(
+                f"data: {json.dumps({'type': 'error', 'code': 'STREAM_FAILED', 'message': '服务暂时不可用，请稍后重试'})}\n\n"
+            )
+        finally:
+            await queue.put(_SSE_DONE)
+
+    producer = asyncio.create_task(pump())
+    try:
+        while True:
+            try:
+                item = await asyncio.wait_for(queue.get(), timeout=timeout)
+            except asyncio.TimeoutError:
+                yield ": keepalive\n\n"
+                continue
+            if item is _SSE_DONE:
+                break
+            yield item
+    finally:
+        producer.cancel()
+        try:
+            await producer
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            pass
+        slot.release()
 
 
 class ChatRequest(BaseModel):
@@ -775,20 +873,35 @@ async def chat(
         except Exception as exc:
             logger.warning("Semantic memory retrieval skipped (error type: %s)", type(exc).__name__)
 
-    return StreamingResponse(
-        _sse_generator(
-            session_id,
-            request.scene,
-            request.message,
-            request.slots,
-            memory_items,
-            semantic_items,
-            fresh=authorization is None,
-            turn_key=turn_key,
-        ),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-    )
+    slot = _acquire_sse_slot()
+    if slot is None:
+        logger.warning("Rejected chat stream: active SSE limit reached")
+        raise HTTPException(
+            status_code=503,
+            detail="Too many active chat streams on this worker; retry shortly",
+        )
+    try:
+        return StreamingResponse(
+            _sse_with_heartbeat(
+                _sse_generator(
+                    session_id,
+                    request.scene,
+                    request.message,
+                    request.slots,
+                    memory_items,
+                    semantic_items,
+                    fresh=authorization is None,
+                    turn_key=turn_key,
+                ),
+                slot,
+            ),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+            background=BackgroundTask(slot.release),
+        )
+    except Exception:
+        slot.release()
+        raise
 
 
 class FeedbackRequest(BaseModel):
