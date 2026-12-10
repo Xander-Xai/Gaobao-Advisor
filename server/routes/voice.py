@@ -21,6 +21,63 @@ def _voice_enabled() -> bool:
     return os.getenv("VOICE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _query_token_allowed() -> bool:
+    """Legacy ``?token=`` transport is off by default; prefer first-frame auth.
+
+    A session token in a URL can leak into proxy/access logs. The browser now
+    sends it in an explicit first WebSocket frame instead. Operators that still
+    have an old client may opt in explicitly.
+    """
+    return os.getenv("VOICE_ALLOW_QUERY_TOKEN", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+async def _reject_voice(websocket: WebSocket, reason: str) -> None:
+    try:
+        await websocket.send_json({"type": "error", "message": "Session token 无效或已过期"})
+    except Exception:
+        pass
+    try:
+        await websocket.close(code=4001, reason=reason)
+    except Exception:
+        pass
+
+
+async def _authenticate_first_frame(websocket: WebSocket, session_id: str) -> bool:
+    """Authenticate before any business frame; never trust an unauthenticated socket."""
+    try:
+        timeout = float(os.getenv("VOICE_AUTH_TIMEOUT_SECONDS", "5"))
+    except ValueError:
+        timeout = 5.0
+    try:
+        data = await asyncio.wait_for(websocket.receive(), timeout=max(0.05, timeout))
+    except asyncio.TimeoutError:
+        await _reject_voice(websocket, "auth_timeout")
+        return False
+    except Exception:
+        await _reject_voice(websocket, "auth_failed")
+        return False
+
+    if not isinstance(data, dict) or data.get("type") != "websocket.receive" or not isinstance(data.get("text"), str):
+        await _reject_voice(websocket, "invalid_token")
+        return False
+    try:
+        message = json.loads(data["text"])
+    except (TypeError, ValueError):
+        await _reject_voice(websocket, "invalid_token")
+        return False
+    if not isinstance(message, dict) or message.get("type") != "auth":
+        await _reject_voice(websocket, "invalid_token")
+        return False
+    claimed = message.get("session_id")
+    if claimed is not None and claimed != session_id:
+        await _reject_voice(websocket, "session_mismatch")
+        return False
+    if not verify_session_token(session_id, message.get("token")):
+        await _reject_voice(websocket, "invalid_token")
+        return False
+    return True
+
+
 @router.websocket("/ws/call")
 async def voice_call(
     websocket: WebSocket,
@@ -55,10 +112,10 @@ async def voice_call(
         await websocket.close(code=4000, reason="invalid_session_id")
         return
 
-    # Validate session token (from query param)
-    if not token or not verify_session_token(session_id, token):
-        await websocket.send_json({"type": "error", "message": "Session token 无效或已过期"})
-        await websocket.close(code=4001, reason="invalid_token")
+    # Authenticate before any business frame. A query-string token is only
+    # honoured when an operator explicitly opts into the deprecated transport.
+    authenticated = bool(token) and _query_token_allowed() and verify_session_token(session_id, token)
+    if not authenticated and not await _authenticate_first_frame(websocket, session_id):
         return
 
     voice_service = get_voice_service()
@@ -67,10 +124,22 @@ async def voice_call(
 
     try:
         while True:
-            data = await websocket.receive()
+            try:
+                data = await websocket.receive()
+            except WebSocketDisconnect:
+                break
 
-            if data["type"] == "websocket.receive" and isinstance(data.get("text"), str):
-                msg = json.loads(data["text"])
+            if data.get("type") == "websocket.disconnect":
+                break
+
+            if data.get("type") == "websocket.receive" and isinstance(data.get("text"), str):
+                try:
+                    msg = json.loads(data["text"])
+                except (TypeError, ValueError):
+                    await websocket.send_json({"type": "error", "message": "消息格式无效"})
+                    continue
+                if not isinstance(msg, dict):
+                    continue
 
                 if msg.get("type") == "asr_result" and msg.get("text"):
                     user_text = msg["text"]
