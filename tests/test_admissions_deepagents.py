@@ -1,6 +1,7 @@
 """Business research uses actual SQL and compiled subgraphs, no provider calls."""
 
 import json
+import logging
 
 import pytest
 from sqlalchemy import create_engine
@@ -357,6 +358,34 @@ def test_deepagents_business_task_requires_verified_sandbox(sessions, monkeypatc
     receipt["sandbox_analysis"]["input_sha256"] = "b" * 64
     with pytest.raises(ValueError, match="Sandbox evidence mismatch"):
         research.render_verified_research(receipt)
+
+
+def test_exception_message_is_not_logged(sessions, caplog):
+    sentinel = "PRIVATE_ROW_SECRET_EXCEPTION"
+
+    def factory(model_id, tools, subagents):
+        class Agent:
+            def invoke(self, state, **kwargs):
+                raise RuntimeError(sentinel)
+
+        return Agent()
+
+    caplog.set_level(logging.WARNING)
+    receipt = research.run_admissions_research(
+        SCOPE,
+        sessions,
+        "openai:test-model",
+        approval_ref="local-approval",
+        authorized=True,
+        model_authorized=True,
+        agent_factory=factory,
+    )
+    assert receipt["status"] == "BLOCKED"
+    assert receipt["error"] == "research_failed"
+    assert receipt["error_type"] == "RuntimeError"
+    assert "RuntimeError" in caplog.text
+    assert sentinel not in caplog.text
+    assert "evidence" not in receipt
 
 
 def test_private_report_requires_verified_evidence(sessions):

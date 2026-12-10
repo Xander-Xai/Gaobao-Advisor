@@ -585,9 +585,9 @@ def run_admissions_research(
     except Exception as exc:
         report["error"] = "research_failed"
         report["error_type"] = type(exc).__name__
-        # Keep a bounded operator diagnostic on the server log. The journal
-        # persists only the failure code, never model output or raw rows.
-        logger.warning("Admissions research failed (%s): %s", type(exc).__name__, str(exc)[:300])
+        # Keep only the exception type on the server log. The journal persists
+        # only the failure code, never model output, raw rows or exception text.
+        logger.warning("Admissions research failed (%s)", type(exc).__name__)
     finally:
         report["delegated_dimensions"] = sorted(snapshots)
         report["sandbox_attempts"] = analysis_attempt_log

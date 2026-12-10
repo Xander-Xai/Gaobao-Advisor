@@ -1,5 +1,6 @@
 """Container command contract; real Docker smoke lives in CI container job."""
 
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -86,6 +87,23 @@ def test_result_never_exports_raw_container_output(workspace):
         "exit_code": 0,
     }
     assert "secret" not in str(result)
+
+
+def test_docker_launch_diagnostic_never_echoes_untrusted_stderr(workspace, capsys):
+    sentinel = "PRIVATE_ROW_SECRET"
+    stderr = sentinel + ": cannot connect to Docker daemon at /host/private"
+
+    def fake_runner(args, **kwargs):
+        return subprocess.CompletedProcess(args, 125, "", stderr)
+
+    result = run_sandbox_probe(FAKE_IMAGE, workspace, runner=fake_runner)
+    captured = capsys.readouterr()
+    assert result["exit_code"] == 125
+    assert result["error"] == "docker_launch_failed"
+    assert sentinel not in captured.err
+    assert "rc=125" in captured.err
+    assert f"stderr_len={len(stderr)}" in captured.err
+    assert hashlib.sha256(stderr.encode()).hexdigest()[:12] in captured.err
 
 
 def test_sandbox_timeout_is_fail_closed(workspace):

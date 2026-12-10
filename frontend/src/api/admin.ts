@@ -57,6 +57,7 @@ interface RequestOptions {
   body?: unknown
   token?: string | null
   idempotencyKey?: string
+  requestId?: string
   timeoutMs?: number
   responseText?: boolean
 }
@@ -77,6 +78,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (options.token) headers.Authorization = `Bearer ${options.token}`
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
+  if (options.requestId) headers['X-Request-Id'] = options.requestId
 
   let response: Response
   try {
@@ -208,7 +210,7 @@ export const adminApi = {
     idempotencyKey: string,
   ): Promise<ImportBatchDetail> {
     return request<ImportBatchDetail>('/admin/admissions/import-batches', {
-      method: 'POST', body: payload, token: javaToken, idempotencyKey,
+      method: 'POST', body: payload, token: javaToken, idempotencyKey, requestId: idempotencyKey,
     })
   },
   listImportBatches(javaToken: string): Promise<ImportBatchView[]> {
@@ -227,9 +229,9 @@ export const adminApi = {
       method: 'POST', token: javaToken,
     })
   },
-  publishImportBatch(id: number, javaToken: string): Promise<PublishOutcome> {
+  publishImportBatch(id: number, javaToken: string, requestId: string): Promise<PublishOutcome> {
     return request<PublishOutcome>(`/admin/admissions/import-batches/${id}/publish`, {
-      method: 'POST', token: javaToken,
+      method: 'POST', token: javaToken, requestId,
     })
   },
   createSyntheticTaskRun(payload: SyntheticTaskRunCreate, token: string): Promise<SyntheticTaskRun> {

@@ -8,6 +8,7 @@ admissions data, app secrets, network, Docker socket or a user's home directory.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import secrets
@@ -181,11 +182,17 @@ def run_sandbox_probe(
                 }
                 if completed.returncode == 125:
                     # Debug output is not exported in JSON receipts. CI-only
-                    # diagnostic strips both host mount paths and the job name.
-                    message = completed.stderr[-500:].replace(str(workspace.resolve()), "<synthetic-scratch>")
-                    message = message.replace(str(oracle_dir), "<trusted-oracle>")
-                    message = message.replace(name, "<container>")
-                    print("sandbox Docker launch diagnostic: " + message, file=sys.stderr)
+                    # diagnostic keeps only controlled fields; untrusted stderr
+                    # text (it can echo mounts or host paths) is never printed.
+                    stderr = completed.stderr or ""
+                    if isinstance(stderr, bytes):
+                        stderr = stderr.decode("utf-8", errors="replace")
+                    stderr_sha256 = hashlib.sha256(stderr.encode("utf-8", errors="replace")).hexdigest()[:12]
+                    print(
+                        "sandbox Docker launch diagnostic: "
+                        f"rc={completed.returncode} stderr_len={len(stderr)} stderr_sha256={stderr_sha256}",
+                        file=sys.stderr,
+                    )
                     report["error"] = "docker_launch_failed"
             except subprocess.TimeoutExpired:
                 report = {"sandbox": "DOCKER_RESTRICTED_SYNTHETIC", "passed": False, "error": "sandbox_timeout"}

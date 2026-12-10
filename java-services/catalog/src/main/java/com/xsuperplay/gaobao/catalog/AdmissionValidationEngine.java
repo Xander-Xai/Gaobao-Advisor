@@ -122,6 +122,9 @@ public class AdmissionValidationEngine {
                     "STANDARDIZED_BATCH_TOO_LONG", "standardized_batch",
                     "standardized_batch exceeds 20 characters"));
         }
+        if (record.minScore() == null) {
+            sink.accept(ImportIssue.error("SCORE_REQUIRED", "min_score", "min_score is required"));
+        }
         checkScore(record.minScore(), "min_score", sink);
         checkScore(record.avgScore(), "avg_score", sink);
         checkScore(record.maxScore(), "max_score", sink);

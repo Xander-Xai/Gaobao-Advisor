@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -11,6 +15,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -25,9 +30,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -76,6 +83,7 @@ class AdmissionImportMySqlIT {
     @Autowired AdmissionsService admissionsService;
     @Autowired @Qualifier("writeJdbcTemplate") NamedParameterJdbcTemplate writeJdbc;
     @Autowired @Qualifier("dataSource") DataSource readDataSource;
+    @MockitoSpyBean AdmissionImportWriteRepository writeRepository;
 
     private final HttpClient http = HttpClient.newHttpClient();
     private final AdminPrincipal reviewer = new AdminPrincipal("rita", "reviewer");
@@ -84,6 +92,7 @@ class AdmissionImportMySqlIT {
     @BeforeEach
     void resetDatabase() {
         var jdbc = writeJdbc.getJdbcTemplate();
+        jdbc.execute("DROP TRIGGER IF EXISTS trg_test_fail_publish_log");
         jdbc.execute("DELETE FROM admission_publish_log");
         jdbc.execute("DELETE FROM admission_import_records");
         jdbc.execute("DELETE FROM admission_import_requests");
@@ -245,6 +254,149 @@ class AdmissionImportMySqlIT {
     }
 
     @Test
+    void roleFilterNormalizesMatrixParamsEncodedSuffixesAndTrailingPaths() throws Exception {
+        long id = createViaHttp(OP, "role-normalize", request(
+                row(1L, 10L, "示例省", 2025, "本科一批", "物理", 650, 660.0, 670, 1000, 5)));
+        validateViaHttp(OP, id);
+        approveViaHttp(REV, id);
+
+        assertEquals(403, request("POST", BASE + "/" + id + "/publish;x=y", OP, null, null).statusCode());
+        assertEquals(403, request("POST", BASE + "/" + id + "/%70ublish", OP, null, null).statusCode());
+        assertEquals(403, request("POST", BASE + "/" + id + "/publish", OP, null, null).statusCode());
+        assertEquals(403, request("POST", BASE + "/" + id + "/approve;x=y", OP, null, null).statusCode());
+        assertEquals(403, request("POST", BASE + "/" + id + "/reject;x=y", OP, null, "{}").statusCode());
+
+        HttpResponse<String> published =
+                request("POST", BASE + "/" + id + "/publish;ok=1", PUB, null, null);
+        assertEquals(200, published.statusCode(), published.body());
+        assertEquals(1, countScores());
+    }
+
+    @Test
+    void unknownFieldsAtImportBoundaryReturn400WithoutCreatingBatch() throws Exception {
+        Map<String, Object> valid = rawRow(1L, 10L, "示例省", 2025, "本科一批", "物理", 650);
+        valid.put("bogus", 1);
+        HttpResponse<String> bogus = request("POST", BASE, OP, "unknown-1", rawBody(List.of(valid)));
+        assertEquals(400, bogus.statusCode(), bogus.body());
+        assertEquals("UNKNOWN_IMPORT_FIELD",
+                objectMapper.readTree(bogus.body()).get("code").asString());
+
+        Map<String, Object> typo = new LinkedHashMap<>();
+        typo.put("schoolId", 1);
+        typo.put("major_id", 10);
+        typo.put("province", "示例省");
+        typo.put("year", 2025);
+        typo.put("batch", "本科一批");
+        typo.put("subject_type", "物理");
+        typo.put("min_score", 650);
+        HttpResponse<String> typoed = request("POST", BASE, OP, "unknown-2", rawBody(List.of(typo)));
+        assertEquals(400, typoed.statusCode(), typoed.body());
+        assertEquals("UNKNOWN_IMPORT_FIELD",
+                objectMapper.readTree(typoed.body()).get("code").asString());
+
+        assertEquals(0, count("SELECT COUNT(*) FROM admission_import_batches"));
+        assertEquals(0, count("SELECT COUNT(*) FROM admission_import_requests"));
+    }
+
+    @Test
+    void explicitNullScoresAtImportBoundaryReturn400WithDistinctCode() throws Exception {
+        Map<String, Object> nullMin = rawRow(1L, 10L, "示例省", 2025, "本科一批", "物理", 650);
+        nullMin.put("min_score", null);
+        HttpResponse<String> minResponse = request("POST", BASE, OP, "null-min", rawBody(List.of(nullMin)));
+        assertEquals(400, minResponse.statusCode(), minResponse.body());
+        assertEquals("SCORE_EXPLICIT_NULL",
+                objectMapper.readTree(minResponse.body()).get("code").asString());
+
+        Map<String, Object> nullAvg = rawRow(1L, 10L, "示例省", 2025, "本科一批", "物理", 650);
+        nullAvg.put("avg_score", null);
+        HttpResponse<String> avgResponse = request("POST", BASE, OP, "null-avg", rawBody(List.of(nullAvg)));
+        assertEquals(400, avgResponse.statusCode(), avgResponse.body());
+        assertEquals("SCORE_EXPLICIT_NULL",
+                objectMapper.readTree(avgResponse.body()).get("code").asString());
+
+        assertEquals(0, count("SELECT COUNT(*) FROM admission_import_batches"));
+    }
+
+    @Test
+    void missingMinScoreStagesButValidationFailsWithScoreRequired() throws Exception {
+        Map<String, Object> record = rawRow(1L, 10L, "示例省", 2025, "本科一批", "物理", 650);
+        record.remove("min_score");
+        long id = createRawViaHttp(OP, "missing-min", rawBody(List.of(record)));
+
+        JsonNode batch = validateViaHttp(OP, id).get("batch");
+        assertEquals("VALIDATION_FAILED", batch.get("state").asString());
+        JsonNode detail = objectMapper.readTree(request("GET", BASE + "/" + id, VIEW, null, null).body());
+        assertEquals("SCORE_REQUIRED",
+                detail.get("records").get(0).get("issues").get(0).get("code").asString());
+        assertEquals(409, request("POST", BASE + "/" + id + "/approve", REV, null, null).statusCode());
+        assertEquals(0, countScores());
+    }
+
+    @Test
+    void incompleteLegacyStagedRowCannotPublishOrOverwriteExistingValues() throws Exception {
+        writeJdbc.getJdbcTemplate().update("""
+                INSERT INTO admission_scores
+                  (school_id, major_id, province, year, batch, standardized_batch, subject_type,
+                   min_score, avg_score, max_score, min_rank, plan_count)
+                VALUES (1, 10, '示例省', 2025, '本科一批', 'legacy-batch', '物理', 500, 510.0, 520, 5000, 1)
+                """);
+        long id = insertApprovedBatchWithMissingMinScore();
+        int versionBefore = count("SELECT version FROM admission_import_batches WHERE id = " + id);
+
+        CatalogException failure = assertThrows(CatalogException.class,
+                () -> importService.publish(id, publisher, null));
+
+        assertEquals("SCORE_REQUIRED", failure.code());
+        assertEquals(409, failure.status().value());
+        verify(writeRepository, never()).upsertAdmissionScore(any());
+        assertEquals("APPROVED", batchState(id));
+        assertEquals(versionBefore, count("SELECT version FROM admission_import_batches WHERE id = " + id));
+        assertEquals(0, count("SELECT COUNT(*) FROM admission_publish_log WHERE batch_id = " + id));
+        assertEquals(1, countScores());
+        Map<String, Object> existing = writeJdbc.getJdbcTemplate().queryForMap(
+                "SELECT min_score, avg_score, max_score, min_rank, plan_count, standardized_batch"
+                        + " FROM admission_scores WHERE school_id = 1 AND major_id = 10");
+        assertEquals(500, ((Number) existing.get("min_score")).intValue());
+        assertEquals(510.0, ((Number) existing.get("avg_score")).doubleValue(), 0.001);
+        assertEquals(520, ((Number) existing.get("max_score")).intValue());
+        assertEquals(5000, ((Number) existing.get("min_rank")).intValue());
+        assertEquals(1, ((Number) existing.get("plan_count")).intValue());
+        assertEquals("legacy-batch", existing.get("standardized_batch"));
+    }
+
+    @Test
+    void publishKeepsExistingOptionalColumnsWhenStagedValuesAreAbsent() throws Exception {
+        writeJdbc.getJdbcTemplate().update("""
+                INSERT INTO admission_scores
+                  (school_id, major_id, province, year, batch, standardized_batch, subject_type,
+                   min_score, avg_score, max_score, min_rank, plan_count)
+                VALUES (1, 10, '示例省', 2025, '本科一批', 'legacy-batch', '物理', 500, 510.0, 520, 5000, 1)
+                """);
+
+        Map<String, Object> record = rawRow(1L, 10L, "示例省", 2025, "本科一批", "物理", 650);
+        record.remove("avg_score");
+        record.remove("max_score");
+        record.remove("min_rank");
+        record.remove("plan_count");
+        record.remove("standardized_batch");
+        long id = createRawViaHttp(OP, "null-safe-upsert", rawBody(List.of(record)));
+        validateViaHttp(OP, id);
+        approveViaHttp(REV, id);
+        publishViaHttp(PUB, id);
+
+        assertEquals(1, countScores());
+        Map<String, Object> existing = writeJdbc.getJdbcTemplate().queryForMap(
+                "SELECT min_score, avg_score, max_score, min_rank, plan_count, standardized_batch"
+                        + " FROM admission_scores WHERE school_id = 1 AND major_id = 10");
+        assertEquals(650, ((Number) existing.get("min_score")).intValue());
+        assertEquals(510.0, ((Number) existing.get("avg_score")).doubleValue(), 0.001);
+        assertEquals(520, ((Number) existing.get("max_score")).intValue());
+        assertEquals(5000, ((Number) existing.get("min_rank")).intValue());
+        assertEquals(1, ((Number) existing.get("plan_count")).intValue());
+        assertEquals("legacy-batch", existing.get("standardized_batch"));
+    }
+
+    @Test
     void concurrentApproveHasExactlyOneWinner() throws Exception {
         long id = createViaHttp(OP, "race-approve", request(
                 row(1L, 10L, "示例省", 2025, "本科一批", "物理", 650, 660.0, 670, 1000, 5)));
@@ -276,15 +428,32 @@ class AdmissionImportMySqlIT {
 
     @Test
     void publishFailureRollsBackEveryRowAndKeepsBatchApproved() throws Exception {
-        long id = insertApprovedBatchForcedFailure();
+        long id = insertApprovedBatchWithValidRows();
         int versionBefore = count("SELECT version FROM admission_import_batches WHERE id = " + id);
+        var jdbc = writeJdbc.getJdbcTemplate();
+        jdbc.execute("""
+                CREATE TRIGGER trg_test_fail_publish_log
+                BEFORE INSERT ON admission_publish_log
+                FOR EACH ROW SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'forced publish log failure'
+                """);
 
-        assertThrows(Exception.class, () -> importService.publish(id, publisher, null));
+        DataAccessException failure;
+        try {
+            failure = assertThrows(DataAccessException.class,
+                    () -> importService.publish(id, publisher, null));
+        } finally {
+            jdbc.execute("DROP TRIGGER IF EXISTS trg_test_fail_publish_log");
+        }
 
+        assertTrue(rootMessage(failure).contains("forced publish log failure"), rootMessage(failure));
+        verify(writeRepository, times(2)).upsertAdmissionScore(any());
         assertEquals("APPROVED", batchState(id), "forced failure must not commit the claim");
         assertEquals(versionBefore, count("SELECT version FROM admission_import_batches WHERE id = " + id));
         assertEquals(0, count("SELECT COUNT(*) FROM admission_publish_log WHERE batch_id = " + id));
-        assertEquals(0, countScores(), "valid row inserted before the failing row must be rolled back");
+        assertEquals(0, count("SELECT COUNT(*) FROM operation_audit_logs"
+                + " WHERE action = 'admission_import.publish' AND resource_id = '" + id + "'"));
+        assertEquals(0, countScores(), "every upsert must be rolled back with the failed transaction");
     }
 
     @Test
@@ -401,6 +570,51 @@ class AdmissionImportMySqlIT {
         return new CreateImportBatchRequest("IT batch", "integration", List.of(rows));
     }
 
+    private Map<String, Object> rawRow(
+            Long schoolId, Long majorId, String province, int year, String batch, String subject,
+            int minScore) {
+        Map<String, Object> record = new LinkedHashMap<>();
+        record.put("school_id", schoolId);
+        record.put("major_id", majorId);
+        record.put("province", province);
+        record.put("year", year);
+        record.put("batch", batch);
+        record.put("subject_type", subject);
+        record.put("min_score", minScore);
+        record.put("avg_score", minScore + 10.0);
+        record.put("max_score", minScore + 20);
+        record.put("min_rank", 1000);
+        record.put("plan_count", 5);
+        record.put("standardized_batch", "本科批");
+        return record;
+    }
+
+    private String rawBody(List<Map<String, Object>> records) throws Exception {
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("title", "IT raw batch");
+        root.put("source_note", "integration");
+        root.put("records", records);
+        return objectMapper.writeValueAsString(root);
+    }
+
+    private long createRawViaHttp(String token, String key, String json) throws Exception {
+        HttpResponse<String> response = request("POST", BASE, token, key, json);
+        assertEquals(201, response.statusCode(), response.body());
+        return objectMapper.readTree(response.body()).get("batch").get("id").asLong();
+    }
+
+    private static String rootMessage(Throwable failure) {
+        Throwable current = failure;
+        String message = String.valueOf(failure.getMessage());
+        while (current != null) {
+            if (current.getMessage() != null) {
+                message = current.getMessage();
+            }
+            current = current.getCause();
+        }
+        return message;
+    }
+
     private AdmissionQuery query() {
         return AdmissionQuery.of("示例省", 2025, "物理", null, null, null, null, null, null, null, 20, null);
     }
@@ -481,7 +695,7 @@ class AdmissionImportMySqlIT {
                 "SELECT state FROM admission_import_batches WHERE id = " + id, String.class);
     }
 
-    private long insertApprovedBatchForcedFailure() {
+    private long insertApprovedBatchWithValidRows() {
         var jdbc = writeJdbc.getJdbcTemplate();
         jdbc.update("""
                 INSERT INTO admission_import_batches
@@ -499,13 +713,33 @@ class AdmissionImportMySqlIT {
                    min_score, avg_score, max_score, min_rank, plan_count, validation_status, created_at)
                 VALUES (?, 1, 1, 10, '强制省', 2025, '本科一批', '物理', 640, 650.0, 660, 1200, 5, 'VALID', NOW())
                 """, batchId);
-        // Second row references a school that does not exist; the FK on
-        // admission_scores makes the upsert fail after the first row succeeded.
         jdbc.update("""
                 INSERT INTO admission_import_records
                   (batch_id, row_no, school_id, major_id, province, year, batch, subject_type,
                    min_score, avg_score, max_score, min_rank, plan_count, validation_status, created_at)
-                VALUES (?, 2, 999999, 10, '强制省', 2025, '本科二批', '物理', 630, 640.0, 650, 1500, 5, 'VALID', NOW())
+                VALUES (?, 2, 1, 10, '强制省', 2025, '本科二批', '物理', 630, 640.0, 650, 1500, 5, 'VALID', NOW())
+                """, batchId);
+        return batchId;
+    }
+
+    private long insertApprovedBatchWithMissingMinScore() {
+        var jdbc = writeJdbc.getJdbcTemplate();
+        jdbc.update("""
+                INSERT INTO admission_import_batches
+                  (title, source_note, state, version, record_count, valid_count, invalid_count,
+                   created_by, created_at, updated_at, validated_at, validated_by, approved_at, approved_by)
+                VALUES ('incomplete', 'legacy staged state', 'APPROVED', 3, 1, 1, 0,
+                        'olga', NOW(), NOW(), NOW(), 'olga', NOW(), 'rita')
+                """);
+        Long batchId = jdbc.queryForObject(
+                "SELECT MAX(id) FROM admission_import_batches", Long.class);
+        assertNotNull(batchId);
+        jdbc.update("""
+                INSERT INTO admission_import_records
+                  (batch_id, row_no, school_id, major_id, province, year, batch, subject_type,
+                   min_score, avg_score, max_score, min_rank, plan_count, validation_status, created_at)
+                VALUES (?, 1, 1, 10, '示例省', 2025, '本科一批', '物理', NULL, NULL, NULL, NULL, NULL,
+                        'VALID', NOW())
                 """, batchId);
         return batchId;
     }

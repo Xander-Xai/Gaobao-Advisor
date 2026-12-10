@@ -347,9 +347,12 @@ public class AdmissionImportWriteRepository {
                         + " VALUES (:schoolId, :majorId, :province, :year, :batch, :standardizedBatch, :subjectType,"
                         + "  :minScore, :avgScore, :maxScore, :minRank, :planCount) AS new"
                         + " ON DUPLICATE KEY UPDATE"
-                        + "  standardized_batch = new.standardized_batch,"
-                        + "  min_score = new.min_score, avg_score = new.avg_score, max_score = new.max_score,"
-                        + "  min_rank = new.min_rank, plan_count = new.plan_count",
+                        + "  standardized_batch = COALESCE(new.standardized_batch, admission_scores.standardized_batch),"
+                        + "  min_score = new.min_score,"
+                        + "  avg_score = COALESCE(new.avg_score, admission_scores.avg_score),"
+                        + "  max_score = COALESCE(new.max_score, admission_scores.max_score),"
+                        + "  min_rank = COALESCE(new.min_rank, admission_scores.min_rank),"
+                        + "  plan_count = COALESCE(new.plan_count, admission_scores.plan_count)",
                 args);
     }
 

@@ -21,8 +21,8 @@ import { useChatStore } from '../../stores/chat'
 import MessageBubble from './MessageBubble.vue'
 const chat = useChatStore()
 const container = ref(null)
-// Keep the ref, not the current array: creating a session replaces the array
-// (`messages.value = []`), so an aliased array would never see later messages.
+// Keep the store ref, not a snapshot: `messages` is a per-session getter, and
+// switching sessions swaps the underlying array for that session's own view.
 const { messages, isStreaming } = storeToRefs(chat)
 watch(() => messages.value.length, async () => {
   await nextTick()

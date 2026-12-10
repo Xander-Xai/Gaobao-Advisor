@@ -1,6 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { AdminApiError, adminApi } from '../api/admin'
+import { clearStoredPublishKeys } from '../utils/importRequestId'
 import type {
   AdminRole,
   AdminUser,
@@ -154,6 +155,9 @@ export const useAdminStore = defineStore('admin', () => {
     user.value = null
     persist()
     clearData()
+    // Drop any per-batch publish request ids so a later identity never reuses
+    // another admin's idempotency key within this tab.
+    clearStoredPublishKeys()
     if (warning) actionError.value = warning
   }
 
@@ -172,6 +176,8 @@ export const useAdminStore = defineStore('admin', () => {
     notice.value = ''
     try {
       const response = await adminApi.login(username.trim(), password)
+      // New identity: discard import request ids retained from a previous session.
+      clearStoredPublishKeys()
       token.value = response.access_token
       user.value = response.user
       persist()

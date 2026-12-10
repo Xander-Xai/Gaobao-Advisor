@@ -99,4 +99,43 @@ class AdminAuthFilterTest {
                 AdminAuthFilter.requiredRole("POST", "/api/v1/admin/admissions/import-batches/9/publish"));
         assertEquals(null, AdminAuthFilter.requiredRole("GET", "/api/v1/admin/admissions/import-batches"));
     }
+
+    @Test
+    void routeToRoleMappingNormalizesMatrixParamsEncodedSuffixesAndTrailingSlashes() {
+        String base = "/api/v1/admin/admissions/import-batches/9";
+        assertEquals("publisher", AdminAuthFilter.requiredRole("POST", base + "/publish;x=y"));
+        assertEquals("publisher", AdminAuthFilter.requiredRole("POST", base + "/%70ublish"));
+        assertEquals("publisher", AdminAuthFilter.requiredRole("POST", base + "/publish/"));
+        assertEquals("publisher", AdminAuthFilter.requiredRole("POST", base + "/publish;x=y/"));
+        assertEquals("reviewer", AdminAuthFilter.requiredRole("POST", base + "/approve;x=y"));
+        assertEquals("reviewer", AdminAuthFilter.requiredRole("POST", base + "/reject;x=y/"));
+        assertEquals("operator", AdminAuthFilter.requiredRole("POST", base + "/validate;x=y"));
+        assertEquals("operator", AdminAuthFilter.requiredRole("POST", base));
+    }
+
+    @Test
+    void operatorCannotPublishThroughMatrixParameterOrEncodedSuffix() throws Exception {
+        mvc.perform(post("/api/v1/admin/admissions/import-batches/9/publish;x=y")
+                        .header("Authorization", "Bearer op-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(post("/api/v1/admin/admissions/import-batches/9/%70ublish")
+                        .header("Authorization", "Bearer op-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(post("/api/v1/admin/admissions/import-batches/9/approve;a=b")
+                        .header("Authorization", "Bearer op-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void publisherCanPublishNormalAndMatrixParameterPaths() throws Exception {
+        mvc.perform(post("/api/v1/admin/admissions/import-batches/9/publish")
+                        .header("Authorization", "Bearer pub-token"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/admin/admissions/import-batches/9/publish;x=y")
+                        .header("Authorization", "Bearer pub-token"))
+                .andExpect(status().isOk());
+    }
 }
