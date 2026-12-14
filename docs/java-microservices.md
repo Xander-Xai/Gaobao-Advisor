@@ -10,7 +10,7 @@
 - Java Gateway -> /api/v1/catalog/** -> Java Catalog :8081（只读目录）
 - Java Gateway -> /api/v1/admin/admissions/import-batches/** -> Java Catalog :8081（管理写入）
 - Java Gateway -> /api/**（含 Chat SSE，排除上述两条 Java 路由）-> 原 Python FastAPI :8000
-- Nginx /ws/** -> Python FastAPI（语音 WebSocket 不通过 Java）
+- Nginx /ws/** -> 404（在 Java/标准 profile 中关闭；基础 demo profile `nginx.demo.conf` 仍直接到 Python FastAPI，语音 WebSocket 不通过 Java）
 - Java Gateway -> Redis 7（跨副本统一限流）
 - Java Catalog 读路径 -> 现有 MySQL 8.4（`gaobao_reader`，参数化 SELECT，Hikari readOnly）
 - Java Catalog 写路径 -> 同一 MySQL 8.4（独立 `gaobao_writer` 池，仅招生导入的 INSERT/UPDATE）

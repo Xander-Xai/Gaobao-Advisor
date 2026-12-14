@@ -96,7 +96,7 @@ See [`DATA_LICENSE.md`](DATA_LICENSE.md), [`PRIVACY.md`](PRIVACY.md) and
 
 ## Development and acceptance
 
-- Python support begins at 3.10; CI currently tests Python 3.10 and 3.11.
+- Python support begins at 3.11; CI tests Python 3.11.
 - Frontend development and CI use Node.js 20 and the committed `npm` lockfile.
 - Standard full-stack synthetic Compose uses Java Gateway/Catalog, MySQL,
   Redis, FastAPI and Worker. SQLite is limited to lightweight development,

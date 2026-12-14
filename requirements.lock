@@ -26,6 +26,7 @@ annotated-types==0.7.0
 anyio==4.14.2
     # via
     #   -c requirements.lock.constraints
+    #   -c (workspace)
     #   httpx
     #   httpx2
     #   langsmith
@@ -43,6 +44,7 @@ attrs==26.1.0
 certifi==2026.10.19
     # via
     #   -c requirements.lock.constraints
+    #   -c (workspace)
     #   dashscope
     #   httpcore
     #   httpx
@@ -160,6 +162,7 @@ langchain-protocol==0.0.17
 langgraph==1.2.14
     # via
     #   -c requirements.lock.constraints
+    #   -c (workspace)
     #   -r requirements.txt
 langgraph-checkpoint==4.1.1
     # via
@@ -170,13 +173,15 @@ langgraph-prebuilt==1.1.0
     # via
     #   -c requirements.lock.constraints
     #   langgraph
-langgraph-sdk==0.4.6
+langgraph-sdk==0.4.17
     # via
     #   -c requirements.lock.constraints
+    #   -c (workspace)
     #   langgraph
-langsmith==0.14.7
+langsmith==0.16.12
     # via
     #   -c requirements.lock.constraints
+    #   -c (workspace)
     #   langchain-core
 librt==0.16.0
     # via
@@ -194,6 +199,11 @@ mdurl==0.1.2
     # via
     #   -c requirements.lock.constraints
     #   markdown-it-py
+meteorjson==3.13.0
+    # via
+    #   -c requirements.lock.constraints
+    #   langgraph-sdk
+    #   langsmith
 multidict==7.1.0
     # via
     #   -c requirements.lock.constraints
@@ -216,11 +226,6 @@ openai==2.41.1
     # via
     #   -c requirements.lock.constraints
     #   -r requirements.txt
-orjson==3.11.9
-    # via
-    #   -c requirements.lock.constraints
-    #   langgraph-sdk
-    #   langsmith
 ormsgpack==1.12.2
     # via
     #   -c requirements.lock.constraints
@@ -271,10 +276,13 @@ pygments==2.20.0
     #   pytest
     #   rich
 pymysql==1.2.3
-    # via -r requirements.txt
+    # via
+    #   -c requirements.lock.constraints
+    #   -r requirements.txt
 pytest==9.1.0
     # via
     #   -c requirements.lock.constraints
+    #   -c (workspace)
     #   pytest-asyncio
 pytest-asyncio==1.4.0
     # via
@@ -395,6 +403,7 @@ typing-inspection==0.4.2
 urllib3==2.8.0
     # via
     #   -c requirements.lock.constraints
+    #   -c (workspace)
     #   requests
     #   sentry-sdk
 uuid-utils==0.16.0

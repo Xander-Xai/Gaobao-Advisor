@@ -56,7 +56,7 @@ curl -N -X POST http://localhost:8000/api/v1/chat \
 > 首次请求会**忽略调用方传入的 `session_id`**，返回服务端生成的会话 ID；续聊需携带
 > `Authorization: Bearer <session_token>`。以上输出只演示软件行为，不是真实志愿建议。
 
-## 方式二：本地开发（Python 3.10/3.11 + Node.js）
+## 方式二：本地开发（Python 3.11+ + Node.js）
 
 ```bash
 git clone https://github.com/Xander-Xai/gaobao-advisor.git

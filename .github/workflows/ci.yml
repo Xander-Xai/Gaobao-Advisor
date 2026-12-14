@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11"]
+        python-version: ["3.11"]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v7.0.1
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v7.1.0
@@ -261,6 +261,14 @@ jobs:
         run: |
           pip install pip-audit
           pip-audit --requirement requirements.lock --progress-spinner off
+      - name: pip-audit (research worker dependency set)
+        # The isolated Deep Agents worker image (Dockerfile.research-worker)
+        # installs this hash-pinned lock at runtime, so it must stay at zero
+        # known vulnerabilities even though it is a separate dependency set.
+        # Any advisory in this set fails the build; no ignore list is used.
+        run: |
+          pip install pip-audit
+          pip-audit --requirement requirements-research-worker.lock --progress-spinner off
       - name: pip-audit (optional legacy admin dependency set)
         # The runtime lock above must stay at zero known vulnerabilities.
         # The legacy set is optional, never shipped and never installed by

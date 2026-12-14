@@ -18,7 +18,7 @@ reproducibility are welcome. Please read [`AGENTS.md`](AGENTS.md),
 
 ## Development setup
 
-Python 3.10 or 3.11 is tested in CI. The standard local full stack also requires
+Python 3.11 is the minimum supported version and is tested in CI. The standard local full stack also requires
 Docker Engine and Docker Compose v2.
 
 ```bash
@@ -66,7 +66,7 @@ Select additional verification based on risk:
 - Documentation-only changes: validate changed links and anchors, code
   snippets, local file references and Mermaid; run `git diff --check`.
 
-Repository CI adds Python 3.10/3.11, Ruff, MySQL/Redis integration, frontend
+Repository CI adds Python 3.11, Ruff, MySQL/Redis integration, frontend
 tests/build, no-key container and Compose checks, redistribution and secret
 scans, dependency audits, optional Deep Agents no-network smoke and CodeQL.
 Check the workflows and required branch checks for the latest exact PR head.
