@@ -27,7 +27,7 @@ LEGACY_LOCK = REPO_ROOT / "requirements-legacy-admin.lock"
 #:
 #: * `pillow` — every release before 13.0.0 is affected by
 #:   CVE-2026-112395/397/400/404/895/896/897/899, and 13.0.0 requires
-#:   Python >= 3.11, so it is not a drop-in for a Python 3.10 target.
+#:   Python >= 3.11, so it was not a drop-in for the prior Python 3.10 target.
 #: * `streamlit` — pins `pillow<13`; it is only needed by the optional legacy
 #:   operations dashboard.
 #: * `reportlab` — no module in this repository imports it.

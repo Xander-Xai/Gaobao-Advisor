@@ -29,8 +29,9 @@ use. The current architecture includes:
 - server-issued anonymous session IDs and HMAC bearer capabilities;
 - separate operator/admin authentication and role checks;
 - source and output validation on consultation responses;
-- session-owned, private research requests with immutable scopes, independent
-  operator approval and a single dedicated Worker path;
+- session-owned, private research requests with immutable scopes, deterministic
+  low-risk auto-authorization or independent operator approval for higher-risk
+  scopes, and a single governed Worker path;
 - allowlisted SQL tools and a restricted Docker analysis boundary for approved
   research; no arbitrary host shell or Docker socket is exposed to public Chat;
 - dependency, secret, redistribution, test and CodeQL gates in GitHub Actions.

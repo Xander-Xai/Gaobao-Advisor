@@ -103,7 +103,7 @@ keeps the lock installable on the whole supported Python range.
 | Resolution | `streamlit==1.66.1` permits `pillow<14`; the legacy lock now pins **`pillow==13.0.0`**. |
 | Advisories closed | `CVE-2026-112395`, `-112397`, `-112400`, `-112404`, `-112895`, `-112896`, `-112897`, `-112899`, plus the later Pillow 12.3.0 advisories reported by `pip-audit` (31 total, fix version 13.0.0). |
 | Enforcement | CI audits `requirements-legacy-admin.lock` with **no ignore list**. Any advisory fails the build. |
-| Python floor | Pillow 13 requires Python ≥ 3.11; the legacy operator set therefore needs Python 3.11+. The runtime/test matrix is unchanged. |
+| Python floor | Pillow 13 requires Python ≥ 3.11; the legacy operator set therefore needs Python 3.11+. The runtime/test matrix was subsequently raised to Python 3.11+ as well (see D-2 resolution). |
 | Owner | repository maintainer |
 
 The legacy set remains optional and is not installed by default or shipped in
@@ -112,9 +112,9 @@ are unchanged.
 
 ---
 
-## 4. Open decisions (not decided here)
+## 4. Owner decisions
 
-### D-1 — keep or delete the legacy Streamlit dashboard
+### D-1 — keep or delete the legacy Streamlit dashboard — **still open**
 
 `legacy/admin.py` (operations dashboard) and the Streamlit renderers in
 `legacy/onboarding.py` are the only remaining users of Streamlit. The
@@ -131,12 +131,35 @@ has no data source and shows an empty dashboard.
 Option B removes a local operator capability, so it is a product decision and is
 **not** taken by this change.
 
-### D-2 — Python 3.10 support
+### D-2 — Python 3.10 support — **RESOLVED 2026-12-14: minimum raised to Python 3.11**
 
-`pillow` 13.0.0 requires Python ≥ 3.11. The **legacy admin** set now requires
-Python 3.11+; the runtime and test matrix are unchanged. `pyproject.toml` still
-declares `requires-python = ">=3.10"`, and CI still tests 3.10 and 3.11 from
-`pyproject.toml`, not from the lock.
+`pillow` 13.0.0 and the `orjson`-free `langsmith`/`langgraph-sdk` releases
+from section 5 require Python ≥ 3.11. The Owner decided on 2026-12-14 to raise
+the minimum supported Python version to 3.11 rather than keep an unresolvable
+Python 3.10 install path.
 
-If the maintainer wants the legacy lock usable on Python 3.10, that is a
-separate decision with its own compatibility check.
+| Field | Value |
+|---|---|
+| Decision | Minimum supported Python raised from 3.10 to 3.11. |
+| Updated declarations | `pyproject.toml` (`requires-python = ">=3.11"` and classifier), CI test matrix, `uv.lock`, and current README/Quick Start, CONTRIBUTING, TUTORIAL, SPEC and CONVENTIONS version statements. Historical dated reports retain their original Python 3.10 test records. |
+| Lock outcome | `uv.lock` no longer carries the `python_full_version < '3.11'` fork (removes `orjson`, `backports-asyncio-runner`, `exceptiongroup`; unifies `numpy` and `pycparser`). `requirements.lock` and `requirements-research-worker.lock` remain `orjson`-free. |
+| Residual | Python 3.10 source installs are no longer supported; `pyproject.toml` now rejects them instead of silently resolving a vulnerable `orjson`. |
+| Owner | repository Owner |
+
+---
+
+## 5. 2026-12-14 — `orjson` removed from runtime and worker dependency sets
+
+`pip-audit` reported PYSEC-2026-4403/4404/4405/4406 for `orjson`, with no fixed
+release published. `orjson` was not imported by repository code; it entered as
+a transitive dependency of `langsmith` and `langgraph-sdk`.
+
+| Set | Before | After |
+|---|---|---|
+| Runtime (`requirements.lock`) | `langsmith==0.14.7`, `langgraph-sdk==0.4.6`, `orjson==3.11.9` | `langsmith==0.16.12`, `langgraph-sdk==0.4.17`, `meteorjson==3.13.0`, no `orjson` |
+| Research Worker (`requirements-research-worker.lock`) | `langsmith==0.16.6`, `langgraph-sdk==0.4.14`, `orjson==3.13.0` | `langsmith==0.16.12`, `langgraph-sdk==0.4.17`, `meteorjson==3.13.0`, no `orjson` |
+
+Both locks audit with no ignore list. The worker input floors
+`langsmith>=0.16.11` and `langgraph-sdk>=0.4.16`, and CI's `security-audit` job
+audits both locks. `meteorjson` is the Trail of Bits fork that patches the
+affected `orjson` code paths.

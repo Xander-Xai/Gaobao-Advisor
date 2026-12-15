@@ -24,6 +24,19 @@
 # To adopt a newer version of a package on purpose: change its pin here, then
 # regenerate the lock and re-run the audit and the test suite.
 #
+# `orjson` was removed from the runtime set on 2026-12-14 and replaced by
+# `meteorjson`. Every published `orjson` release is affected by PYSEC-2026-4403
+# (key-cache hash collision), PYSEC-2026-4405 (use-after-free on a released
+# memoryview) and PYSEC-2026-4406 (heap overflow when closing nested arrays);
+# the advisories list no fixed version, and 3.13.0 — the newest release —
+# still trips all three plus PYSEC-2026-4404. `orjson` was never imported by
+# this repository's own code: it entered the runtime set only as a transitive
+# dependency of `langsmith` and `langgraph-sdk`. Both upstream projects
+# replaced `orjson` with the Trail of Bits `meteorjson` fork in
+# `langsmith==0.16.11` and `langgraph-sdk==0.4.16`, and the fork patches the
+# three vulnerable code paths. Raising those two pins removes the vulnerable
+# package from the runtime set instead of suppressing its advisories.
+#
 # The packages removed by the 2026-10-21 dependency-security change
 # (streamlit, reportlab and their exclusive subtree, including pillow) are
 # intentionally absent: they are no longer part of the runtime dependency set.
@@ -63,8 +76,8 @@ langchain-protocol==0.0.17
 langgraph==1.2.14
 langgraph-checkpoint==4.1.1
 langgraph-prebuilt==1.1.0
-langgraph-sdk==0.4.6
-langsmith==0.14.7
+langgraph-sdk==0.4.17
+langsmith==0.16.12
 librt==0.16.0
 markdown-it-py==4.2.0
 mdurl==0.1.2
@@ -73,7 +86,7 @@ mypy==2.4.0
 mypy-extensions==1.1.0
 numpy==2.4.6
 openai==2.41.1
-orjson==3.11.9
+meteorjson==3.13.0
 ormsgpack==1.12.2
 packaging==26.2
 pathspec==1.1.1
@@ -84,6 +97,9 @@ pycparser==3.0
 pydantic==2.13.4
 pydantic-core==2.46.4
 pygments==2.20.0
+# Kept at the reviewed 1.2.3 pin; a plain re-resolve on 2026-12-14 would
+# float this unrelated patch to 1.2.4.
+pymysql==1.2.3
 pytest==9.1.0
 pytest-asyncio==1.4.0
 python-dotenv==1.2.2

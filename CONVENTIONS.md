@@ -9,7 +9,7 @@ commands live in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 | Area | Current implementation |
 |---|---|
 | Web frontend | Vue 3, Vite, Pinia, Vue Router; Node.js 20 in CI |
-| Python backend | Python 3.10+; CI tests 3.10 and 3.11; FastAPI, Pydantic, LangGraph |
+| Python backend | Python 3.11+; CI tests 3.11; FastAPI, Pydantic, LangGraph |
 | Standard full-stack profile | Java 21 Gateway/Catalog, FastAPI, MySQL 8.4, Redis, Worker and Nginx via Compose |
 | Lightweight development | SQLite for local smoke and isolated experiments; it is not the standard full-stack persistence layer |
 | Research runtime | One explicit operator-approved Deep Agents Worker and private TaskRun journal |

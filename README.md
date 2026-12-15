@@ -4,14 +4,15 @@ Evidence-Grounded AI Advisor & Governed Research Agent — 面向中国高考志
 
 [![CI](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/codeql.yml)
-[![Version](https://img.shields.io/badge/version-3.4.4%20candidate-blue.svg)](server/__init__.py)
+[![Version](https://img.shields.io/badge/version-3.4.4%20merged%20not%20released-blue.svg)](server/__init__.py)
 [![Release](https://img.shields.io/badge/release-v3.4.3-informational.svg)](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.3)
 [![License](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
-[![Python 3.10–3.11](https://img.shields.io/badge/Python-3.10%E2%80%933.11-blue.svg)](pyproject.toml)
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](pyproject.toml)
 
 > 仓库随附的招生数据与知识语料均为**合成演示内容**，**不能用于真实志愿决策**。
 > 真实数据授权、独立人工 Gold、生产 UAT 与 SLO 均未完成，生产状态为 **HOLD**；
-> 代码版本 `3.4.4` 是本轮**本地候选**，最新已发布 Release 为 `v3.4.3`。
+> 代码版本 `3.4.4` 已合入默认分支但尚未发布，最新已发布 Release 为 `v3.4.3`。
+> 默认分支的依赖安全告警已在修复分支整改（运行锁 `requirements.lock` 与 Worker 锁 `requirements-research-worker.lock` 中的 `orjson` 均已由 `meteorjson` 取代），尚未经默认分支 CI 复核；已按 Owner 决策将最低支持版本提高至 Python 3.11，源码安装不再引入受影响的 `orjson`，详见当前状态账本。
 > 当前状态以 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) 为准，评测口径以
 > [`docs/evaluation/INDEX.md`](docs/evaluation/INDEX.md) 为准。
 
@@ -42,10 +43,12 @@ Evidence-Grounded AI Advisor & Governed Research Agent — 面向中国高考志
 
 ```mermaid
 flowchart LR
-    User[用户] --> Vue[Vue 3 SPA] --> Nginx[Nginx]
-    Nginx -->|/api 普通 / SSE| API[FastAPI]
-    Nginx -->|/api/v1/catalog 只读| Catalog[Java Catalog]
-    Nginx -->|/ws demo 配置| API
+    User[用户] --> Nginx[Nginx]
+    Nginx -->|页面资源| Vue[Vue 3 SPA]
+    Nginx -->|/api| Gateway[Java Gateway]
+    Gateway -->|普通 API / SSE| API[FastAPI]
+    Gateway -->|Catalog 与导入治理| Catalog[Java Catalog]
+    Nginx -->|/ws| Closed[404]
     API --> Route{classify_request}
     Route -->|确定性六类| Graph[LangGraph 咨询准备图]
     Route -->|DYNAMIC_RESEARCH| Gate{research_gate}
@@ -96,7 +99,7 @@ RAG 无证据时走 `REFUSE`，不会升级为研究。Java/工业 profile 的 `
 
 ### 无模型密钥的全栈演示（推荐）
 
-需要 Python 3.10/3.11、Docker Engine 与 Docker Compose v2.24+。包含 Java Gateway/Catalog、FastAPI、Vue、MySQL、Redis 与质检 Worker；合成数据，无需 API Key。
+需要 Python 3.11+、Docker Engine 与 Docker Compose v2.24+。包含 Java Gateway/Catalog、FastAPI、Vue、MySQL、Redis 与质检 Worker；合成数据，无需 API Key。
 
 ```bash
 git clone https://github.com/Xander-Xai/Gaobao-Advisor.git

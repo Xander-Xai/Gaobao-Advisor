@@ -5,18 +5,84 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10; V5.1 closeout 2026-12-11)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10; V5.1 closeout 2026-12-11; default-branch check and dependency-security remediation 2026-12-14)
 
-- **V5.1 closeout (2026-12-11, local candidate):** version metadata bumped to
+- **Default-branch check (2026-12-14):** GitHub `master` was `b8a0792`
+  (PR #277 merged); version `3.4.4` is merged but **not released**. The latest
+  published release remains `v3.4.3`. At that exact master SHA, CI's Security
+  Audit failed: `pip-audit` reported `orjson==3.11.9` with PYSEC-2026-4405,
+  PYSEC-2026-4403 and PYSEC-2026-4406, without fix versions in the job output.
+  See [CI run 48661487990](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/48661487990).
+  Other checks on this SHA, including Python, frontend, CodeQL and the named
+  container/Compose jobs, reported success; individual job scope still applies.
+  **The default branch is not all-green.** Production remains **HOLD**.
+- **Dependency-security remediation (2026-12-14, branch, not yet on
+  `master`):** the three advisories above have **no upstream fix**. Every
+  published `orjson` release is affected, including the newest, `3.13.0`, which
+  additionally trips PYSEC-2026-4404. `orjson` was never imported by this
+  repository's own code; it entered the runtime set only as a transitive
+  dependency of `langsmith` and `langgraph-sdk`. Upstream replaced it with the
+  Trail of Bits `meteorjson` fork in `langsmith==0.16.11` and
+  `langgraph-sdk==0.4.16`, and that fork patches the three vulnerable code
+  paths. This branch therefore raises those two pins to `langsmith==0.16.12`
+  and `langgraph-sdk==0.4.17`, which removes `orjson` from `requirements.lock`
+  entirely rather than suppressing its advisories, and regenerates the lock with
+  the repository's own `make lock`. `pip-audit==2.10.1 --requirement
+  requirements.lock` then reports **"No known vulnerabilities found"** locally.
+  A fresh `make lock` on 2026-12-14 reproduced every pin except unconstrained
+  `pymysql` (1.2.3→1.2.4, an unrelated patch released after the checked-in lock);
+  the checked-in `pymysql==1.2.3` audits clean; `pymysql==1.2.3` is now pinned
+  in `requirements.lock.constraints` so the lock stays reproducible without
+  that unrelated float. Python 3.11 verification on the branch passed:
+  `pip-audit==2.10.1` reports **"No known vulnerabilities found"** for
+  `requirements.lock`, `requirements-research-worker.lock` and
+  `requirements-legacy-admin.lock`; isolated Python 3.11 source and lock
+  installs resolve `langsmith==0.16.12` / `langgraph-sdk==0.4.17` with
+  `meteorjson` and no `orjson`; a Python 3.10 install is rejected by
+  `requires-python`; the full test suite reports **2366 passed, 58 skipped,
+  3 xfailed** with 77.18% coverage; Ruff (0.16.10), frontend tests/build,
+  changed-doc links and Mermaid checks passed. This is **not** yet
+  default-branch CI evidence: the change is on a branch/PR and unmerged, and no
+  ignore list, scan exemption or gate relaxation was added. The Security Audit
+  job remains red on `master` until this is reviewed and merged. Production
+  remains **HOLD**.
+- **Research Worker dependency set (2026-12-14, branch, not yet on
+  `master`):** the separate `Dockerfile.research-worker` image (`python:3.11-slim`)
+  installs `requirements-research-worker.lock`, which still pinned
+  `orjson==3.13.0`; `pip-audit==2.10.1` reported PYSEC-2026-4403/4404/4405/4406
+  for that lock. The same upstream migration applies: the worker input now
+  floors `langsmith>=0.16.11` and `langgraph-sdk>=0.4.16`, and the regenerated
+  hash lock changes only four entries (`langsmith` 0.16.6→0.16.12,
+  `langgraph-sdk` 0.4.14→0.4.17, adds `meteorjson==3.13.0`, removes
+  `orjson==3.13.0`). The lock installs with `--require-hashes`, `pip check`
+  passes, the worker imports succeed, and `langgraph_sdk`/`langsmith` now import
+  `meteorjson` instead of `orjson`. The existing CI `security-audit` job now
+  also runs `pip-audit` on this worker lock; because the change is on an
+  unmerged branch, this is local evidence, not default-branch CI. Docker was
+  unavailable in this environment (no daemon socket), so the Worker image build
+  and the no-key full-stack demo were **not** rerun on this branch.
+- **Python support floor (Owner decision, 2026-12-14):** the minimum supported
+  Python version is now **3.11**. Before this decision, a Python 3.10 source
+  install (`pip install .` / `pip install -e ".[dev]"`) resolved
+  `langgraph-sdk==0.4.14` / `langsmith==0.14.17` and installed `orjson==3.13.0`;
+  no patched `orjson` release exists and the `orjson`-free upstream releases
+  require Python >= 3.11. `pyproject.toml`, CI's test matrix, `uv.lock` and
+  current README/CONTRIBUTING/TUTORIAL/SPEC/CONVENTIONS version statements were
+  updated accordingly. Historical dated Python 3.10 test records are unchanged.
+  The shipped runtime (`requirements.lock`, `python:3.11-slim` API image), the
+  Python 3.11 worker image, `uv.lock` and the Python 3.11 CI lane are now
+  `orjson`-free; Python 3.10 is no longer a supported install path.
+- **V5.1 closeout (candidate prepared 2026-12-11; subsequently merged):** version metadata bumped to
   `3.4.4`; F06 provider-governor coverage, F19 industrial fail-closed, F23
   privacy logging, F09 bounded token expiry, F07/F08 CI/coverage evidence and
-  documentation fixes are prepared on an isolated `v5.1-closeout` worktree. No
-  remote tag/Release/PR was created; production stays **HOLD**. See
-  [`governance/v51-release-candidate-20261211.md`](governance/v51-release-candidate-20261211.md).
+  documentation fixes were prepared on an isolated `v5.1-closeout` worktree and
+  merged by PR #277 as `b8a0792`. No `v3.4.4` tag or Release exists at the
+  time of the check. The [candidate record](governance/v51-release-candidate-20261211.md)
+  is a historical pre-merge snapshot.
 
 - **Formal Release:** `v3.4.3` → commit `5828036` (annotated tag; GitHub
   Release published 2026-12-10 with SBOM and signed image).
-- **Current default branch (verified baseline):** `master` = `d55f745`
+- **Earlier verified baseline:** `master` was `d55f745`
   (`fix(catalog): arbitrate publish counts atomically under concurrency`, PR
   #276 / V4.1). The demo-remediation, release-readiness, #273 closeout, V4
   (#275 `b5e4519`) and V4.1 (#276 `d55f745`) work is **merged**. The V4/V4.1
@@ -57,8 +123,8 @@ snapshots as current status.
   counts, real-MySQL vault test, operator tools, docs) were **merged to
   `master` via PR #275 at `b5e4519`**, and V4.1 (atomic publish-count
   arbitration) via PR #276 at `d55f745`. They are **not** in the `v3.4.3`
-  release; a v3.4.4 candidate (version metadata only, no remote tag) is
-  prepared in the V5.1 closeout worktree.
+  release; the V5.1 candidate was subsequently merged as `b8a0792`, without a
+  `v3.4.4` release tag.
 - **Current evaluation index:** [`docs/evaluation/INDEX.md`](evaluation/INDEX.md).
 
 ### Demo remediation verification (2026-12-09; merged via PR #273)

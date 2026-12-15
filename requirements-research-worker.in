@@ -7,6 +7,12 @@ pydantic>=2,<3
 openai>=2,<4
 langgraph>=1.2,<2
 langchain-core>=1.6,<2
+# Transitive LangChain upstreams of langgraph/deepagents. Floor them to the
+# releases that depend on the patched meteorjson fork instead of orjson;
+# orjson is affected by unfixed PYSEC-2026-4403/4404/4405/4406. The worker
+# base image is Python 3.11, which these releases require.
+langsmith>=0.16.11
+langgraph-sdk>=0.4.16
 langchain-openai>=1.8,<2
 deepagents>=0.7.44,<1
 langgraph-checkpoint-sqlite>=3.1,<4

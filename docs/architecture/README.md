@@ -77,11 +77,11 @@ Acceptance: exact-head CI, API and SSE contracts, deterministic negative cases a
 
 5. **Java Gateway and Catalog** — standard ingress routing, read-only catalog queries, and a separate admin admissions-import write path.
 
-The standard-local deployment candidate (`python scripts/compose_standard.py up --build -d`; merged to master, current reviewed baseline PR #262 / `0450a56`, application version `3.3.0`) requires MySQL 8.4, Redis 7, Java Gateway/Catalog and the worker, with no LLM key required. The SQLite base remains a lightweight smoke/development compatibility path; private research journals remain isolated SQLite. Session compaction and AES-GCM SQL snapshots default on in the standard local synthetic stack; the API fails startup without a valid configured key, the worker prunes expired snapshots, and explicit false rolls back. Production snapshots remain blocked pending privacy approval.
+The standard-local deployment (`python scripts/compose_standard.py up --build -d`) requires MySQL 8.4, Redis 7, Java Gateway/Catalog and the worker, with no LLM key required. See the status ledger for the current version and verification. The SQLite base remains a lightweight smoke/development compatibility path; private research journals remain isolated SQLite. Session compaction and AES-GCM SQL snapshots default on in the standard local synthetic stack; the API fails startup without a valid configured key, the worker prunes expired snapshots, and explicit false rolls back. Production snapshots remain blocked pending privacy approval.
 
 > **Standard Java gateway/catalog (original implementation merged in #89, squash `7c87686`):** PR [#89](https://github.com/Xander-Xai/gaobao-advisor/pull/89)
-> introduced Java 21 / Spring Boot 4.0.9 / Spring Cloud 2025.1.4 as a layer now required by the standard architecture: Nginx keeps `/ws/**` on Python and sends
-> `/api/v1/catalog/**` to a Java Gateway + read-only MySQL Catalog over a
+> introduced Java 21 / Spring Boot 4.0.9 / Spring Cloud 2025.1.4 as a layer now required by the standard architecture: Nginx closes `/ws/**` in this profile and sends
+> `/api/**` to a Java Gateway, which routes catalog reads to MySQL Catalog over a
 > `SELECT`-only reader pool (Redis Lua fail-closed global throttling, HTTP 429 on
 > exhaustion, 503 on Redis outage). Since v3.3.0 (hardened in G04.2) a separate
 > `/api/v1/admin/admissions/import-batches/**` route also reaches the Java
@@ -107,16 +107,16 @@ exist and differ on purpose:
   legacy production-style config that proxies directly to FastAPI and does not
   front the Java Gateway.
 
-The `/ws` → Python statement above describes the demo/standard topology; it does
-not apply to the Java/industrial gateway profiles, which deliberately close it.
+The `/ws` → Python statement applies to the base demo profile only. The standard
+deployment includes the Java overlay and, like the industrial profile, closes it.
 
 
 ```mermaid
 flowchart LR
-    Browser["Browser<br/>Vue 3 SPA"] -->|HTTP / SSE| Nginx["Nginx<br/>demo reverse proxy"]
+    Browser["Browser<br/>Vue 3 SPA"] -->|HTTP / SSE| Nginx["Nginx<br/>deploy/java/nginx.conf"]
     Nginx --> Frontend["Frontend container<br/>static SPA"]
     Nginx -->|/api| Gateway["Java Gateway"]
-    Nginx -->|/ws| API["FastAPI<br/>server.main:app"]
+    Nginx -->|/ws| Closed["404 (closed in Java profile;<br/>base demo routes /ws to FastAPI)"]
     Gateway -->|catalog| Catalog["Java Catalog"]
     Gateway -->|other API / SSE| API
 
@@ -190,7 +190,7 @@ sequenceDiagram
     API->>DB: Load persisted slots and query state
     API->>G: invoke(initial_state) in a worker thread
     G->>G: security_scan
-    Note over G,API: Blocked input ends immediately with a deterministic refusal; no model or memory write
+    Note over G,API: Blocked input ends immediately with a deterministic refusal, with no model or memory write
     G->>G: allowed: intent_detect (includes scene trace) -> slot_extract
     G->>G: profile_check
     alt Profile incomplete
@@ -401,7 +401,7 @@ sequenceDiagram
     Worker->>DB: collect deterministic issues, complete job
     Worker->>DB: audit event + issue rows
     Worker->>Redis: next job
-    Note over Worker,DB: Startup/periodic scan recovers stale RUNNING and orphaned DISPATCHED jobs. Delivery is at-least-once; the unique issue constraint and claim fencing absorb duplicates.
+    Note over Worker,DB: Startup/periodic scan recovers stale RUNNING and orphaned DISPATCHED jobs. Delivery is at-least-once, and the unique issue constraint and claim fencing absorb duplicates.
 ```
 
 `KEEP_LIST` is the documented delivery decision (ADR-009). The database, not
@@ -415,7 +415,7 @@ flowchart TB
     subgraph Standard["Standard local deployment"]
         N["nginx :80"] --> F["frontend :80"]
         N --> GW["java-gateway :8080"]
-        N -->|/ws| A["api :8000 (Python)"]
+        N -->|/ws| WS["404 (closed in Java profile)"]
         GW --> CAT["java-catalog :8081"]
         GW --> A
         A --> M[("MySQL 8.4 / session snapshots")]
@@ -427,6 +427,7 @@ flowchart TB
     end
     subgraph Smoke["Lightweight development / smoke only"]
         B["Python API"] --> S[("SQLite demo")]
+        B -->|/ws| B
     end
 ```
 
