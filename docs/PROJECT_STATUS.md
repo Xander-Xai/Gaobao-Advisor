@@ -5,19 +5,36 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10; V5.1 closeout 2026-12-11; default-branch check and dependency-security remediation 2026-12-14)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10; V5.1 closeout 2026-12-11; default-branch check and dependency-security remediation 2026-12-14; dependency-security remediation merged and default branch re-verified 2026-12-15)
 
-- **Default-branch check (2026-12-14):** GitHub `master` was `b8a0792`
+- **Default branch (2026-12-15, current):** GitHub `master` is `43ef12f`
+  (PR #278 merged by squash on 2026-12-15; PR head `bbfd19a`). Version `3.4.4`
+  is merged but **not released**; the latest published release remains
+  `v3.4.3`. At this exact master SHA, CI is **all green**, including the
+  Security Audit job that was red on the previous default-branch commit: see
+  [CI run 49528622456](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/49528622456)
+  (Security Audit, both lock audits, `Test (Python 3.11)`, the Python 3.10
+  floor guard, MySQL/Redis, no-key container, full Compose E2E, CodeQL,
+  secret scan, redistribution gate and frontend gate all successful); the
+  matching default-branch CodeQL run is
+  [49528622807](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/49528622807),
+  with no open code-scanning alert. Job
+  scope still applies: this is synthetic-data CI evidence, not production
+  acceptance. Production remains **HOLD**.
+- **Default-branch check (2026-12-14, historical red state):** GitHub `master`
+  was `b8a0792`
   (PR #277 merged); version `3.4.4` is merged but **not released**. The latest
   published release remains `v3.4.3`. At that exact master SHA, CI's Security
   Audit failed: `pip-audit` reported `orjson==3.11.9` with PYSEC-2026-4405,
   PYSEC-2026-4403 and PYSEC-2026-4406, without fix versions in the job output.
   See [CI run 48661487990](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/48661487990).
-  Other checks on this SHA, including Python, frontend, CodeQL and the named
+  Other checks on that SHA, including Python, frontend, CodeQL and the named
   container/Compose jobs, reported success; individual job scope still applies.
-  **The default branch is not all-green.** Production remains **HOLD**.
-- **Dependency-security remediation (2026-12-14, branch, not yet on
-  `master`):** the three advisories above have **no upstream fix**. Every
+  **That default branch was not all-green.** It was superseded by `43ef12f` on
+  2026-12-15; the failing run is kept as a dated record.
+- **Dependency-security remediation (2026-12-14; merged 2026-12-15 as
+  `43ef12f` via PR #278):** the three advisories above have **no upstream
+  fix**. Every
   published `orjson` release is affected, including the newest, `3.13.0`, which
   additionally trips PYSEC-2026-4404. `orjson` was never imported by this
   repository's own code; it entered the runtime set only as a transitive
@@ -35,19 +52,21 @@ snapshots as current status.
   in `requirements.lock.constraints` so the lock stays reproducible without
   that unrelated float. Python 3.11 verification on the branch passed:
   `pip-audit==2.10.1` reports **"No known vulnerabilities found"** for
-  `requirements.lock`, `requirements-research-worker.lock` and
+  `requirements.lock`,
+  `requirements-research-worker.lock` and
   `requirements-legacy-admin.lock`; isolated Python 3.11 source and lock
   installs resolve `langsmith==0.16.12` / `langgraph-sdk==0.4.17` with
   `meteorjson` and no `orjson`; a Python 3.10 install is rejected by
   `requires-python`; the full test suite reports **2366 passed, 58 skipped,
   3 xfailed** with 77.18% coverage; Ruff (0.16.10), frontend tests/build,
-  changed-doc links and Mermaid checks passed. This is **not** yet
-  default-branch CI evidence: the change is on a branch/PR and unmerged, and no
-  ignore list, scan exemption or gate relaxation was added. The Security Audit
-  job remains red on `master` until this is reviewed and merged. Production
-  remains **HOLD**.
-- **Research Worker dependency set (2026-12-14, branch, not yet on
-  `master`):** the separate `Dockerfile.research-worker` image (`python:3.11-slim`)
+  changed-doc links and Mermaid checks passed. No ignore list, scan exemption
+  or gate relaxation was added. The remediation is now **merged** and the
+  default-branch Security Audit on `43ef12f` is **green** (CI run
+  49528622456), so the previously red default-branch Security Audit is
+  resolved. Production remains **HOLD**.
+- **Research Worker dependency set (2026-12-14; merged 2026-12-15 as
+  `43ef12f`):** the separate `Dockerfile.research-worker` image
+  (`python:3.11-slim`)
   installs `requirements-research-worker.lock`, which still pinned
   `orjson==3.13.0`; `pip-audit==2.10.1` reported PYSEC-2026-4403/4404/4405/4406
   for that lock. The same upstream migration applies: the worker input now
@@ -56,11 +75,16 @@ snapshots as current status.
   `langgraph-sdk` 0.4.14→0.4.17, adds `meteorjson==3.13.0`, removes
   `orjson==3.13.0`). The lock installs with `--require-hashes`, `pip check`
   passes, the worker imports succeed, and `langgraph_sdk`/`langsmith` now import
-  `meteorjson` instead of `orjson`. The existing CI `security-audit` job now
-  also runs `pip-audit` on this worker lock; because the change is on an
-  unmerged branch, this is local evidence, not default-branch CI. Docker was
-  unavailable in this environment (no daemon socket), so the Worker image build
-  and the no-key full-stack demo were **not** rerun on this branch.
+  `meteorjson` instead of `orjson`. The CI `security-audit` job audits this
+  worker lock on `master` with no ignore list, and the new **Research Worker
+  Image Build (No Model Calls)** job builds `Dockerfile.research-worker` and
+  runs the worker entry point with `--network none`, so no provider call is
+  possible (CI run 49527423616 on PR head `bbfd19a`; CI run 49528622456 on
+  `master`). Local Docker remained unavailable in this environment (no daemon
+  socket, systemd Docker inactive, rootless start blocked by a missing
+  `newuidmap` and no passwordless sudo), so the Worker image build and the
+  no-key full-stack demo were verified **in CI only, not reproduced locally**.
+  CI evidence is not an independent local reproduction.
 - **Python support floor (Owner decision, 2026-12-14):** the minimum supported
   Python version is now **3.11**. Before this decision, a Python 3.10 source
   install (`pip install .` / `pip install -e ".[dev]"`) resolved
@@ -71,7 +95,29 @@ snapshots as current status.
   updated accordingly. Historical dated Python 3.10 test records are unchanged.
   The shipped runtime (`requirements.lock`, `python:3.11-slim` API image), the
   Python 3.11 worker image, `uv.lock` and the Python 3.11 CI lane are now
-  `orjson`-free; Python 3.10 is no longer a supported install path.
+  `orjson`-free; Python 3.10 is no longer a supported install path. The
+  protected `master` status-check context `Test (Python 3.10)` therefore has
+  no supported test lane to run. With Owner approval (2026-12-15) it is now
+  produced by the CI job `Test (Python 3.10)`, which asserts on a real Python
+  3.10 interpreter that the install is refused with `requires a different
+  Python ... >=3.11` and that `pyproject.toml` and `uv.lock` both declare
+  `requires-python = ">=3.11"`. The branch protection rules themselves were
+  **not** changed: the required-check list is identical to the one in force
+  before this remediation, and no supported-version test was skipped.
+- **Final acceptance and freeze (2026-12-15):** PR #278 (`fix/dependency-security-py311`)
+  was merged by squash into `master` as `43ef12f`; the reviewed PR head was
+  `bbfd19a`. All thirteen protected required status checks were successful on
+  that head, and the same set is green on the exact default-branch commit
+  `43ef12f` (CI run 49528622456, CodeQL run 49527423582 on the PR head).
+  The Research Worker image is built and smoke-tested in CI; local Docker was
+  unavailable, so no independent local reproduction exists. The latest
+  published release is still `v3.4.3`; version `3.4.4` is merged but
+  **not released** — no tag, release or deployment was created. Production
+  status stays **HOLD**: real data authorization, independent human Gold,
+  production UAT/SLO and the six external acceptance Issues remain open
+  (`#104`, `#147`, `#204`, `#216`, `#219`, `#220`). Synthetic CI evidence
+  proves implementation and CI behaviour only, not real model quality,
+  production use or privacy compliance.
 - **V5.1 closeout (candidate prepared 2026-12-11; subsequently merged):** version metadata bumped to
   `3.4.4`; F06 provider-governor coverage, F19 industrial fail-closed, F23
   privacy logging, F09 bounded token expiry, F07/F08 CI/coverage evidence and
@@ -1284,6 +1330,10 @@ close these gates.
 
 ## Open acceptance Issues
 
+Live state checked on 2026-12-15: all six external production acceptance
+Issues are **OPEN**, each labelled `external-validation` and
+`not-blocking-for-portfolio`.
+
 - [#104](https://github.com/Xander-Xai/Gaobao-Advisor/issues/104) owns E1 and
   E3: real-provider business evaluation and authorized admissions evidence.
 - [#147](https://github.com/Xander-Xai/Gaobao-Advisor/issues/147) owns E2 and
@@ -1291,8 +1341,16 @@ close these gates.
 - [#204](https://github.com/Xander-Xai/Gaobao-Advisor/issues/204) records the
   user-facing research integration; implementation is merged, while enabled
   environment acceptance remains pending and is not a real-model result.
+- [#216](https://github.com/Xander-Xai/Gaobao-Advisor/issues/216): real provider
+  quota, 429 and outage contract for the shared LLM resource governor.
+- [#219](https://github.com/Xander-Xai/Gaobao-Advisor/issues/219): real identity
+  binding, retention/erasure policy and a larger independent memory-effect
+  study.
+- [#220](https://github.com/Xander-Xai/Gaobao-Advisor/issues/220): distributed
+  rate-limit production acceptance (trusted-proxy CIDRs, managed-Redis
+  failover, SSE and sustained capacity/SLO evidence).
 
-Keep all three open until their explicitly scoped acceptance criteria are met;
+Keep all six open until their explicitly scoped acceptance criteria are met;
 do not count old Draft PR or historical SHA state as current evidence.
 
 ## Legacy extraction round, 2026-12-01 (branch `fix/legacy-extraction-20261201`)
