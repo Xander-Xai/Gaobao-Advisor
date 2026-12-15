@@ -477,3 +477,23 @@ jobs:
         # Coverage threshold belongs to the full suite; this gate runs one
         # focused file and must not be judged against the global floor.
         run: pytest tests/test_public_demo_acceptance.py -q --no-header --no-cov
+
+  research-worker-image:
+    name: Research Worker Image Build (No Model Calls)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v7.0.1
+      - name: Build isolated research worker image
+        # The Deep Agents worker image is a separate dependency set, so the
+        # runtime image build does not cover it. The build installs the
+        # hash-pinned worker lock and asserts its imports.
+        run: docker build -f Dockerfile.research-worker -t gb-advisor:research-worker-ci .
+      - name: Worker entry point starts without network or model access
+        # --network none guarantees the smoke cannot reach a provider, and the
+        # entry point only prints its usage before any model call is possible.
+        run: |
+          docker run --rm --network none gb-advisor:research-worker-ci \
+            -m server.agent.admissions_research_taskrun --help > /tmp/worker-help.txt
+          test -s /tmp/worker-help.txt
+          grep -q -- "--authorize-model-call" /tmp/worker-help.txt
