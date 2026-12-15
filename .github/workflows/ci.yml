@@ -101,6 +101,46 @@ jobs:
             coverage.xml
           retention-days: 7
 
+  python-floor:
+    name: Test (Python 3.10)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v7.0.1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v7.1.0
+        with:
+          python-version: "3.10"
+      - name: Python 3.10 stays outside the supported install path
+        # The supported Python floor is 3.11 (owner decision 2026-12-14), so
+        # there is no supported Python 3.10 lane left to run the suite on. The
+        # protected status check context is still named "Test (Python 3.10)",
+        # so this job keeps that context meaningful instead of empty: it proves
+        # a Python 3.10 interpreter cannot install the project, and that the
+        # floor is declared consistently in the package metadata and the lock.
+        run: |
+          set -euo pipefail
+          if python -m pip install --no-deps --dry-run . > /tmp/py310-install.log 2>&1; then
+            echo "Python 3.10 install unexpectedly succeeded" >&2
+            exit 1
+          fi
+          grep -q "requires a different Python" /tmp/py310-install.log
+          grep -q ">=3.11" /tmp/py310-install.log
+          python - <<'PY'
+          import pathlib
+          import re
+
+          def declared(path, pattern):
+              text = pathlib.Path(path).read_text()
+              match = re.search(pattern, text)
+              assert match, f"{path}: declaration not found"
+              return match.group(1)
+
+          floor = declared("pyproject.toml", r'requires-python\s*=\s*"([^"]+)"')
+          assert floor == ">=3.11", floor
+          lock_floor = declared("uv.lock", r'requires-python\s*=\s*"([^"]+)"')
+          assert lock_floor == ">=3.11", lock_floor
+          print("declared Python floor:", floor, "| uv.lock:", lock_floor)
+          PY
+
   integration:
     name: MySQL + Redis + Admin Smoke
     runs-on: ubuntu-latest
