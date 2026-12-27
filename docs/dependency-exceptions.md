@@ -94,21 +94,22 @@ keeps the lock installable on the whole supported Python range.
 
 ## 3. Exception register
 
-### E-001 — `pillow` in the optional legacy admin dependency set — **CLOSED 2026-10-31**
+### E-001 — `pillow` in the optional legacy admin dependency set — **CLOSED 2026-10-31 (SUPERSEDED 2026-12-27 by D-1 Option B removal)**
+
+> Historical record: the optional legacy dashboard and `requirements-legacy-admin.{txt,lock}` were subsequently deleted on 2026-12-27 (see D-1 Option B below), so this lockfile no longer exists and is no longer audited in CI.
 
 | Field | Value |
 |---|---|
-| Scope | `requirements-legacy-admin.lock` only. **Not** in `requirements.lock`, **not** in the image, **not** in CI's test job. |
+| Scope | Historical: `requirements-legacy-admin.lock` only (deleted 2026-12-27). **Not** in `requirements.lock`, **not** in the image, **not** in CI's test job. |
 | Before | `pillow` 12.3.0 (pulled in by `streamlit==1.66.0`, which pinned `pillow<13`) |
-| Resolution | `streamlit==1.66.1` permits `pillow<14`; the legacy lock now pins **`pillow==13.0.0`**. |
+| Resolution | `streamlit==1.66.1` permitted `pillow<14` and temporarily pinned **`pillow==13.0.0`**; superseded by full removal on 2026-12-27 (D-1 Option B). |
 | Advisories closed | `CVE-2026-112395`, `-112397`, `-112400`, `-112404`, `-112895`, `-112896`, `-112897`, `-112899`, plus the later Pillow 12.3.0 advisories reported by `pip-audit` (31 total, fix version 13.0.0). |
-| Enforcement | CI audits `requirements-legacy-admin.lock` with **no ignore list**. Any advisory fails the build. |
-| Python floor | Pillow 13 requires Python ≥ 3.11; the legacy operator set therefore needs Python 3.11+. The runtime/test matrix was subsequently raised to Python 3.11+ as well (see D-2 resolution). |
+| Enforcement | Historically audited `requirements-legacy-admin.lock` with **no ignore list** until its removal on 2026-12-27. |
+| Python floor | Pillow 13 requires Python ≥ 3.11; the runtime/test matrix was subsequently raised to Python 3.11+ as well (see D-2 resolution). |
 | Owner | repository maintainer |
 
-The legacy set remains optional and is not installed by default or shipped in
-the image. `streamlit==1.66.1` is the only lock change; all other legacy pins
-are unchanged.
+The legacy set was optional and never installed by default or shipped in the
+image; it was removed on 2026-12-27 under D-1 Option B.
 
 ---
 

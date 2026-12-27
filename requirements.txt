@@ -9,20 +9,19 @@
 # packages that are not imported by the shipped code. Two entries were removed
 # on 2026-10-21 — see `docs/dependency-exceptions.md` for the record:
 #
-#   * `streamlit` — only the legacy operations dashboard (`legacy/admin.py`)
-#     needs it. It is not part of the API, the container or CI. It moved to the
-#     optional `requirements-legacy-admin.txt`.
+#   * `streamlit` — originally moved to `requirements-legacy-admin.txt` for the
+#     legacy operations dashboard (`legacy/admin.py`); both the dashboard and
+#     that optional lockfile were removed on 2026-12-27 (D-1 Option B).
 #   * `reportlab` — no module in this repository imports it; the report export
 #     renders HTML + SVG, not PDF.
 #
-# Both removals matter for security, not only for size: `streamlit` pins
-# `pillow<13` and `reportlab` pulls `pillow` in, while pillow 13.0.0 is the
-# only release that fixes CVE-2026-112395/397/400/404/895/896/897/899.
-# Keeping them out of the runtime set is what lets the shipped runtime have
-# zero known-vulnerable packages.
+# Both removals matter for security, not only for size: `streamlit` pulls in
+# `pillow` (historically pinning `pillow<13`) and `reportlab` pulls `pillow` in.
+# Keeping them out of the repository lets the shipped runtime and worker locks
+# stay free of `pillow` with zero ignore lists.
 #
-# Optional tooling that is not part of the runtime goes in its own file and is
-# audited separately — do not add it back here.
+# Optional tooling that is not part of the runtime must be kept separate from
+# this file and audited independently — do not add it back here.
 
 openai>=1.0.0,<3.0.0
 sqlalchemy>=2.0.0,<3.0.0
