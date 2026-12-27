@@ -15,7 +15,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from legacy.agent import (
+from slots.extractor import (
     PROVINCES_33,
     SUBJECT_COMBOS_33,
     extract_slots_from_message,

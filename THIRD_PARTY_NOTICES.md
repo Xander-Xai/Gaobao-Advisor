@@ -40,6 +40,10 @@ project ([GitHub](https://github.com/ziqihe10-droid/xuefeng-agent)).
 - Subsequent LangGraph / FastAPI / Vue 3 / containerisation / session-security /
   test work in this repository is original to this project, not a copy of later
   upstream code.
+- `legacy/agent.py`, the sole remaining module with substantive line overlap
+  against the reviewed early MIT-era prototype commit (`0e081e8`), was removed
+  on 2026-12-28 (bounded line comparison, not a legal certification); `LICENSE`
+  is retained for legal compliance.
 
 ## Trademarks and persons
 
