@@ -5,7 +5,7 @@ Step 1: Province selection (grid of 30 provinces)
 Step 2: Score input (0-900)
 Step 3: Subject type + interest
 
-Pure Python core (OnboardingState) with a Streamlit render_onboarding() function.
+Pure Python core (OnboardingState); Streamlit renderer removed per D-1 Option B.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from legacy.constants import PROVINCES
+from legacy.constants import PROVINCES as PROVINCES
 
 # ── Province modes (UI display — extended with traditional mode) ──
 PROVINCE_MODES: dict[str, str] = {
@@ -176,142 +176,3 @@ class OnboardingState:
             slots["interest"]["value"] = self.interest
 
         return slots
-
-
-# ── Streamlit rendering ───────────────────────────────────
-
-
-def render_onboarding() -> OnboardingState | None:
-    """Render the 3-step onboarding cards in Streamlit.
-
-    Returns:
-        OnboardingState when all steps are complete (user clicked "开始咨询").
-        None while the user is still going through the steps.
-    """
-    import streamlit as st
-
-    state: OnboardingState = st.session_state.get("onboarding", OnboardingState())
-
-    if state.step == 1:
-        _render_step_province(state)
-        return None
-
-    if state.step == 2:
-        _render_step_score(state)
-        return None
-
-    if state.step == 3 and not state.is_complete():
-        _render_step_subject_interest(state)
-        return None
-
-    # All steps complete -- return state and persist to session
-    st.session_state["onboarding"] = state
-    return state
-
-
-def _render_step_province(state: OnboardingState) -> None:
-    """Step 1: Province selection grid."""
-    import streamlit as st
-
-    st.markdown(
-        '<div style="text-align:center;margin-bottom:0.5rem;">'
-        "<h3 style='margin-bottom:0.2rem;'>📍 第 1 步 / 共 3 步</h3>"
-        "<p style='color:#666;font-size:0.9rem;'>选择你所在的省份</p>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
-
-    cols_per_row = 4
-    provinces_sorted = sorted(PROVINCES)
-    for row_start in range(0, len(provinces_sorted), cols_per_row):
-        row = provinces_sorted[row_start : row_start + cols_per_row]
-        cols = st.columns(cols_per_row)
-        for i, prov in enumerate(row):
-            mode = PROVINCE_MODES.get(prov, "")
-            with cols[i]:
-                if st.button(
-                    f"{prov}\n{mode}",
-                    key=f"prov_{prov}",
-                    use_container_width=True,
-                ):
-                    state.set_province(prov)
-                    st.session_state["onboarding"] = state
-                    st.rerun()
-
-
-def _render_step_score(state: OnboardingState) -> None:
-    """Step 2: Score input."""
-    import streamlit as st
-
-    st.markdown(
-        '<div style="text-align:center;margin-bottom:0.5rem;">'
-        f"<h3 style='margin-bottom:0.2rem;'>📊 第 2 步 / 共 3 步</h3>"
-        f"<p style='color:#666;font-size:0.9rem;'>已选省份: <b>{state.province}</b></p>"
-        "<p style='color:#666;font-size:0.9rem;'>输入你的高考成绩（或预估分）</p>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
-
-    score = st.number_input(
-        "高考分数",
-        min_value=0,
-        max_value=900,
-        value=state.score if state.score is not None else 500,
-        step=10,
-        key="onboarding_score_input",
-    )
-
-    col1, col2, col3 = st.columns([1, 2, 1])
-    with col1:
-        if st.button("⬅ 上一步", key="score_prev", use_container_width=True):
-            state.step = 1
-            st.session_state["onboarding"] = state
-            st.rerun()
-    with col2:
-        if st.button("下一步 ➡", key="score_next", use_container_width=True):
-            state.set_score(int(score))
-            st.session_state["onboarding"] = state
-            st.rerun()
-
-
-def _render_step_subject_interest(state: OnboardingState) -> None:
-    """Step 3: Subject type + interest selection."""
-    import streamlit as st
-
-    st.markdown(
-        '<div style="text-align:center;margin-bottom:0.5rem;">'
-        f"<h3 style='margin-bottom:0.2rem;'>📚 第 3 步 / 共 3 步</h3>"
-        f"<p style='color:#666;font-size:0.9rem;'>"
-        f"{state.province} · {state.score}分</p>"
-        "<p style='color:#666;font-size:0.9rem;'>选择选科组合和兴趣方向</p>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
-
-    subject = st.radio(
-        "选科组合",
-        SUBJECT_TYPES,
-        index=0,
-        horizontal=False,
-        key="onboarding_subject_radio",
-    )
-
-    interest = st.selectbox(
-        "专业兴趣方向（可稍后调整）",
-        INTERESTS,
-        index=0,
-        key="onboarding_interest_select",
-    )
-
-    col1, col2, col3 = st.columns([1, 2, 1])
-    with col1:
-        if st.button("⬅ 上一步", key="subj_prev", use_container_width=True):
-            state.step = 2
-            st.session_state["onboarding"] = state
-            st.rerun()
-    with col2:
-        if st.button("🚀 开始咨询", key="subj_start", use_container_width=True):
-            state.set_subject(subject)
-            state.set_interest(interest)
-            st.session_state["onboarding"] = state
-            st.rerun()

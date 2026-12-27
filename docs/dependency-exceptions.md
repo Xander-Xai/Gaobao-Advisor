@@ -14,7 +14,7 @@ decided it, why, and what would close it.
 |---|---|---|---|
 | **Runtime** | `requirements.txt` → `requirements.lock` | what the Docker image installs and what the public demo runs | **zero known vulnerabilities** — `pip-audit` must report "No known vulnerabilities found" |
 | **Reviewed pins** | `requirements.lock.constraints` | the exact versions of the runtime set that were installed, tested and audited | changes only on purpose, never by a plain re-resolve |
-| **Optional / legacy** | `requirements-legacy-admin.txt` → `requirements-legacy-admin.lock` | the local operator dashboard (`legacy/admin.py`), which needs Streamlit | not shipped, not installed by `pip install -e .`; audited separately. E-001 is closed (pillow 13.0.0), so the audit has no ignore list. |
+| **Optional / legacy** | removed | the local operator dashboard (`legacy/admin.py`) and its dependency files were removed on 2026-12-27 (Option B), eliminating Streamlit and Pillow entirely | no optional legacy dependency set remains; no exception or ignore list is required. |
 
 Regenerate the runtime lock with:
 
@@ -114,22 +114,20 @@ are unchanged.
 
 ## 4. Owner decisions
 
-### D-1 — keep or delete the legacy Streamlit dashboard — **still open**
+### D-1 — keep or delete the legacy Streamlit dashboard — **RESOLVED 2026-12-27: Option B (deleted)**
 
 `legacy/admin.py` (operations dashboard) and the Streamlit renderers in
-`legacy/onboarding.py` are the only remaining users of Streamlit. The
-dashboard reads `data/analytics.db` and `data/gaokao.db`, neither of which the
+`legacy/onboarding.py` were the only remaining users of Streamlit. The
+dashboard read `data/analytics.db` and `data/gaokao.db`, neither of which the
 public demo creates — it generates `data/demo.db` — so in this repository it
-has no data source and shows an empty dashboard.
+had no data source and showed an empty dashboard.
 
-* **Option A — keep it** (what this change does): the capability stays, isolated
-  in `requirements-legacy-admin.txt`, with exception `E-001` recorded above.
-* **Option B — delete it**: remove `legacy/admin.py`, the Streamlit renderers in
-  `legacy/onboarding.py` and `.streamlit/`, and drop `requirements-legacy-admin.*`.
-  This closes `E-001` with no exception record at all.
-
-Option B removes a local operator capability, so it is a product decision and is
-**not** taken by this change.
+On 2026-12-27 the Owner chose **Option B** and deleted the legacy dashboard:
+`legacy/admin.py`, the Streamlit renderers in `legacy/onboarding.py`,
+`.streamlit/`, and `requirements-legacy-admin.txt` / `.lock` were removed.
+Deleting the legacy dashboard permanently removes `streamlit` and `pillow`
+(closing `CVE-2026-137940`) without adding any ignore list. The runtime and
+worker locks were already unaffected by that advisory chain.
 
 ### D-2 — Python 3.10 support — **RESOLVED 2026-12-14: minimum raised to Python 3.11**
 
