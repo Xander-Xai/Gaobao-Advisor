@@ -1,7 +1,7 @@
 PYTHON ?= $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else command -v python3 || command -v python; fi)
 
-.PHONY: install install-dev install-legacy-admin test test-cov test-admin test-integration benchmark-mysql benchmark-worker \
-        lint lint-fix format typecheck smoke-admin verify-prod-compose run run-api run-worker admin-env audit-deps lock clean help
+.PHONY: install install-dev test test-cov test-admin test-integration benchmark-mysql benchmark-worker \
+        lint lint-fix format typecheck smoke-admin verify-prod-compose run-api run-worker admin-env audit-deps lock clean help
 
 help:  ## 显示帮助信息
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -11,9 +11,6 @@ install:  ## 安装生产依赖
 
 install-dev:  ## 安装开发依赖（含 pytest, ruff）
 	pip install -e ".[dev]"
-
-install-legacy-admin:  ## 安装可选的 legacy Streamlit 运营看板依赖（非运行时依赖）
-	pip install -r requirements-legacy-admin.txt
 
 test:  ## 运行测试
 	$(PYTHON) -m pytest tests/
@@ -66,11 +63,6 @@ lint-fix:  ## 自动修复 lint 问题
 
 format:  ## 格式化代码
 	ruff format .
-
-run:  ## 启动 legacy Streamlit 运营看板（需先 make install-legacy-admin）
-	@command -v streamlit >/dev/null 2>&1 || { \
-		echo "streamlit 未安装。先运行: make install-legacy-admin"; exit 1; }
-	streamlit run legacy/admin.py
 
 run-api:  ## 启动 FastAPI 服务
 	uvicorn server.main:app --host 0.0.0.0 --port 8000 --reload

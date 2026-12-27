@@ -14,7 +14,7 @@ decided it, why, and what would close it.
 |---|---|---|---|
 | **Runtime** | `requirements.txt` → `requirements.lock` | what the Docker image installs and what the public demo runs | **zero known vulnerabilities** — `pip-audit` must report "No known vulnerabilities found" |
 | **Reviewed pins** | `requirements.lock.constraints` | the exact versions of the runtime set that were installed, tested and audited | changes only on purpose, never by a plain re-resolve |
-| **Optional / legacy** | `requirements-legacy-admin.txt` → `requirements-legacy-admin.lock` | the local operator dashboard (`legacy/admin.py`), which needs Streamlit | not shipped, not installed by `pip install -e .`; audited separately. E-001 is closed (pillow 13.0.0), so the audit has no ignore list. |
+| **Optional / legacy** | removed | the local operator dashboard (`legacy/admin.py`) and its dependency files were removed on 2026-12-27 (Option B), eliminating Streamlit and Pillow entirely | no optional legacy dependency set remains; no exception or ignore list is required. |
 
 Regenerate the runtime lock with:
 
@@ -94,42 +94,41 @@ keeps the lock installable on the whole supported Python range.
 
 ## 3. Exception register
 
-### E-001 — `pillow` in the optional legacy admin dependency set — **CLOSED 2026-10-31**
+### E-001 — `pillow` in the optional legacy admin dependency set — **CLOSED 2026-10-31 (SUPERSEDED 2026-12-27 by D-1 Option B removal)**
+
+> Historical record: the optional legacy dashboard and `requirements-legacy-admin.{txt,lock}` were subsequently deleted on 2026-12-27 (see D-1 Option B below), so this lockfile no longer exists and is no longer audited in CI.
 
 | Field | Value |
 |---|---|
-| Scope | `requirements-legacy-admin.lock` only. **Not** in `requirements.lock`, **not** in the image, **not** in CI's test job. |
+| Scope | Historical: `requirements-legacy-admin.lock` only (deleted 2026-12-27). **Not** in `requirements.lock`, **not** in the image, **not** in CI's test job. |
 | Before | `pillow` 12.3.0 (pulled in by `streamlit==1.66.0`, which pinned `pillow<13`) |
-| Resolution | `streamlit==1.66.1` permits `pillow<14`; the legacy lock now pins **`pillow==13.0.0`**. |
+| Resolution | `streamlit==1.66.1` permitted `pillow<14` and temporarily pinned **`pillow==13.0.0`**; superseded by full removal on 2026-12-27 (D-1 Option B). |
 | Advisories closed | `CVE-2026-112395`, `-112397`, `-112400`, `-112404`, `-112895`, `-112896`, `-112897`, `-112899`, plus the later Pillow 12.3.0 advisories reported by `pip-audit` (31 total, fix version 13.0.0). |
-| Enforcement | CI audits `requirements-legacy-admin.lock` with **no ignore list**. Any advisory fails the build. |
-| Python floor | Pillow 13 requires Python ≥ 3.11; the legacy operator set therefore needs Python 3.11+. The runtime/test matrix was subsequently raised to Python 3.11+ as well (see D-2 resolution). |
+| Enforcement | Historically audited `requirements-legacy-admin.lock` with **no ignore list** until its removal on 2026-12-27. |
+| Python floor | Pillow 13 requires Python ≥ 3.11; the runtime/test matrix was subsequently raised to Python 3.11+ as well (see D-2 resolution). |
 | Owner | repository maintainer |
 
-The legacy set remains optional and is not installed by default or shipped in
-the image. `streamlit==1.66.1` is the only lock change; all other legacy pins
-are unchanged.
+The legacy set was optional and never installed by default or shipped in the
+image; it was removed on 2026-12-27 under D-1 Option B.
 
 ---
 
 ## 4. Owner decisions
 
-### D-1 — keep or delete the legacy Streamlit dashboard — **still open**
+### D-1 — keep or delete the legacy Streamlit dashboard — **RESOLVED 2026-12-27: Option B (deleted)**
 
 `legacy/admin.py` (operations dashboard) and the Streamlit renderers in
-`legacy/onboarding.py` are the only remaining users of Streamlit. The
-dashboard reads `data/analytics.db` and `data/gaokao.db`, neither of which the
+`legacy/onboarding.py` were the only remaining users of Streamlit. The
+dashboard read `data/analytics.db` and `data/gaokao.db`, neither of which the
 public demo creates — it generates `data/demo.db` — so in this repository it
-has no data source and shows an empty dashboard.
+had no data source and showed an empty dashboard.
 
-* **Option A — keep it** (what this change does): the capability stays, isolated
-  in `requirements-legacy-admin.txt`, with exception `E-001` recorded above.
-* **Option B — delete it**: remove `legacy/admin.py`, the Streamlit renderers in
-  `legacy/onboarding.py` and `.streamlit/`, and drop `requirements-legacy-admin.*`.
-  This closes `E-001` with no exception record at all.
-
-Option B removes a local operator capability, so it is a product decision and is
-**not** taken by this change.
+On 2026-12-27 the Owner chose **Option B** and deleted the legacy dashboard:
+`legacy/admin.py`, the Streamlit renderers in `legacy/onboarding.py`,
+`.streamlit/`, and `requirements-legacy-admin.txt` / `.lock` were removed.
+Deleting the legacy dashboard permanently removes `streamlit` and `pillow`
+(closing `CVE-2026-137940`) without adding any ignore list. The runtime and
+worker locks were already unaffected by that advisory chain.
 
 ### D-2 — Python 3.10 support — **RESOLVED 2026-12-14: minimum raised to Python 3.11**
 

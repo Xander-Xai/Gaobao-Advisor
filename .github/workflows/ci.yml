@@ -309,15 +309,6 @@ jobs:
         run: |
           pip install pip-audit
           pip-audit --requirement requirements-research-worker.lock --progress-spinner off
-      - name: pip-audit (optional legacy admin dependency set)
-        # The runtime lock above must stay at zero known vulnerabilities.
-        # The legacy set is optional, never shipped and never installed by
-        # default. E-001 was closed by streamlit 1.66.1 + pillow 13.0.0, so
-        # this audit now has no ignore list. Any advisory in this set fails
-        # the build.
-        run: |
-          pip install pip-audit
-          pip-audit --requirement requirements-legacy-admin.lock --progress-spinner off
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v7.1.0
         with:
           node-version: "20"
