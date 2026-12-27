@@ -33,7 +33,7 @@ def test_sensitive_paths_are_blocked(path):
 
 @pytest.mark.parametrize(
     "path",
-    [".env.example", ".streamlit/secrets.toml.example", "server/main.py", "frontend/package-lock.json"],
+    [".env.example", "server/main.py", "frontend/package-lock.json"],
 )
 def test_public_examples_are_allowed(path):
     assert is_sensitive_path(path) is False

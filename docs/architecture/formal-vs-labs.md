@@ -72,8 +72,9 @@ frozen evidence chain for no runtime gain):
 **Legacy live in the default path (explicit):** `legacy/gaokao_data.py` is not
 dead. It is imported by `server/services/data_query.py` and used by the default
 consultation SQL path. `DATA_YEAR` likewise flows from it. The directory name is
-historical; the module carries live SQL data access. `legacy/agent.py`,
-`legacy/admin.py` and `legacy/h5/` remain deprecated/historical. Do not treat the
+historical; the module carries live SQL data access. `legacy/agent.py` and
+`legacy/h5/` remain deprecated/historical; `legacy/admin.py` was removed on
+2026-12-27 (D-1 Option B). Do not treat the
 `legacy/` prefix as evidence that a module is unused.
 
 **Research recovery boundary (F26):** the Deep Agents adapter uses an in-memory

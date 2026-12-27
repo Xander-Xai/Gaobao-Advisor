@@ -110,27 +110,25 @@ class TestRuntimeDependencySet:
         assert RUNTIME_CONSTRAINTS.exists()
 
 
-class TestOptionalLegacySetIsSeparate:
-    def test_legacy_requirements_exist(self) -> None:
-        assert LEGACY_REQUIREMENTS.exists()
-        assert LEGACY_LOCK.exists()
+class TestLegacyStreamlitRemoved:
+    """Owner decision D-1 Option B (2026-12-27): legacy Streamlit removed."""
+
+    def test_legacy_requirements_and_dashboard_removed(self) -> None:
+        assert not LEGACY_REQUIREMENTS.exists()
+        assert not LEGACY_LOCK.exists()
+        assert not (REPO_ROOT / "legacy" / "admin.py").exists()
+        assert not (REPO_ROOT / ".streamlit" / "secrets.toml.example").exists()
 
     def test_streamlit_is_not_a_runtime_dependency(self) -> None:
         runtime = _direct_requirements(RUNTIME_REQUIREMENTS)
-        assert "streamlit" not in runtime, "streamlit belongs to the optional legacy set, not to the runtime"
+        assert "streamlit" not in runtime
 
-    def test_legacy_set_declares_streamlit(self) -> None:
-        legacy = _direct_requirements(LEGACY_REQUIREMENTS)
-        assert "streamlit" in legacy, (
-            "the legacy operations dashboard keeps its entry point; it must be "
-            "installable from requirements-legacy-admin.txt"
-        )
+    def test_no_pillow_or_streamlit_in_runtime_or_worker_locks(self) -> None:
+        for lock_path in (RUNTIME_LOCK, REPO_ROOT / "requirements-research-worker.lock"):
+            lock_pins = _pins(lock_path)
+            for name in VULNERABLE_RUNTIME_CHAIN:
+                assert name not in lock_pins, f"{name} must not be in {lock_path.name}"
 
-    def test_legacy_set_is_not_referenced_by_the_runtime_lock(self) -> None:
-        lock_pins = _pins(RUNTIME_LOCK)
-        for name in ("streamlit", "pillow", "reportlab"):
-            assert name not in lock_pins, f"{name} must not be in the runtime lock"
-
-    def test_legacy_entry_point_still_exists(self) -> None:
-        """The dashboard is isolated, not deleted — deleting it is OWNER_DECISION D-1."""
-        assert (REPO_ROOT / "legacy" / "admin.py").exists()
+    def test_onboarding_module_has_no_streamlit_import(self) -> None:
+        text = (REPO_ROOT / "legacy" / "onboarding.py").read_text(encoding="utf-8")
+        assert "import streamlit" not in text

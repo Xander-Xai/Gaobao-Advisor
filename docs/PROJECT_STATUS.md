@@ -7,6 +7,14 @@ snapshots as current status.
 
 ## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10; V5.1 closeout 2026-12-11; default-branch check and dependency-security remediation 2026-12-14; dependency-security remediation merged and default branch re-verified 2026-12-15)
 
+- **Legacy Streamlit removal / `D-1` Option B (2026-12-27, branch `fix/remove-legacy-streamlit-pillow`):**
+  after `pip-audit` reported `pillow==13.0.0` / `CVE-2026-137940` in the
+  optional unshipped `requirements-legacy-admin.lock` (with no fixed release
+  published on PyPI yet, blocking dependabot PR #280), the Owner approved
+  **Option B**: delete `legacy/admin.py`, the Streamlit renderers in
+  `legacy/onboarding.py`, `.streamlit/`, and `requirements-legacy-admin.{txt,lock}`,
+  and drop the legacy CI audit step while keeping runtime and research-worker
+  lock audits unchanged with zero ignore lists. Production remains **HOLD**.
 - **Default branch (2026-12-15, current):** GitHub `master` is `43ef12f`
   (PR #278 merged by squash on 2026-12-15; PR head `bbfd19a`). Version `3.4.4`
   is merged but **not released**; the latest published release remains

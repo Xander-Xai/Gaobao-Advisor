@@ -20,7 +20,6 @@ MAX_TRACKED_BYTES = 10 * 1024 * 1024
 ALLOWED_EXAMPLES = {
     ".env.example",
     ".env.sample",
-    ".streamlit/secrets.toml.example",
 }
 
 SENSITIVE_BASENAME_PATTERNS = (
