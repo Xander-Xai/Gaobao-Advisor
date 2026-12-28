@@ -12,8 +12,7 @@ Evidence-Grounded AI Advisor & Governed Research Agent — 面向中国高考志
 > 仓库随附的招生数据与知识语料均为**合成演示内容**，**不能用于真实志愿决策**。
 > 真实数据授权、独立人工 Gold、生产 UAT 与 SLO 均未完成，生产状态为 **HOLD**；
 > 代码版本 `3.4.4` 已合入默认分支但尚未发布，最新已发布 Release 为 `v3.4.3`。
-> 默认分支的依赖安全告警已整改并合入（PR #278 → `master` `43ef12f`）：运行锁 `requirements.lock` 与 Worker 锁 `requirements-research-worker.lock` 中的 `orjson` 均已由 `meteorjson` 取代，默认分支 CI 已复核通过；已按 Owner 决策将最低支持版本提高至 Python 3.11，源码安装不再引入受影响的 `orjson`，详见当前状态账本。
-> 当前状态以 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) 为准，评测口径以
+> 默认分支当前基线为 `master` `5d52525`（PR `#278`–`#283` 已合入：依赖安全整改移除 `orjson` 并提高最低支持版本至 Python 3.11、移除未发货遗留 Streamlit 后台及 `legacy/agent.py`、前端依赖更新；CI `52149716659` 全部 12 项与 CodeQL `52149716665` 均为 `success`）。2026-12-28 十八维工程收尾整改位于独立分支 `closeout/engineering-delivery-20261228`（待合入 PR 与精确 SHA CI 复验）；当前状态以 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) 为准，评测口径以
 > [`docs/evaluation/INDEX.md`](docs/evaluation/INDEX.md) 为准。
 
 ## Product Demo

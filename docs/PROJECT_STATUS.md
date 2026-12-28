@@ -5,9 +5,73 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10; V5.1 closeout 2026-12-11; default-branch check and dependency-security remediation 2026-12-14; dependency-security remediation merged and default branch re-verified 2026-12-15)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10; V5.1 closeout 2026-12-11; dependency-security remediation merged 2026-12-15; legacy cleanup & frontend dep bumps merged through PR #283; 18-dimension engineering closeout branch prepared 2026-12-28)
 
-- **Legacy Streamlit removal / `D-1` Option B (2026-12-27, branch `fix/remove-legacy-streamlit-pillow`):**
+- **18-dimension engineering closeout (2026-12-28, branch `closeout/engineering-delivery-20261228`, NOT yet merged to `master`):**
+  baseline locked at `master` `5d525259722eeeca3eb56cd6bc8ebff438a54d8f`
+  (`v3.4.4` unreleased; 18 commits / 87 files ahead of published release
+  `v3.4.3`). Completed read-only 6-domain/18-dimension audit, independent
+  triage (P0/P1/P2), TDD-verified fixes (`01`–`07`, `09`–`12`, plus independent
+  dual-axis review fixes `a24e37f`), and doc sync:
+  - **P0 security (`#01`, `5f6982d` + `a24e37f`):** escaped untrusted student
+    fields in `server/report/cover.py`, added SVG/HTML restrictive CSP +
+    `nosniff` on `/api/v1/report/*`, blocked CSP nonce regex-stamping on
+    report/explicit-CSP responses, and preserved multi-value headers via
+    `raw_headers`.
+  - **Clients & Redis (`#02` `3d73a60`, `#04` `fb3459a`):** closed per-call
+    `AsyncOpenAI`/`OpenAI` clients (`memory_manager.py`, `voice.py`) and
+    unclosed `RedisQueue`/Redis clients (`industrial_runtime.py`,
+    `admin/service.py`, `admin/limits.py`, `llm_governor.py`, `rag_cache.py`,
+    `admin/worker.py`).
+  - **Architecture & SQL (`#03` `6eae1aa`, `#05` `2ef5144`):** inverted
+    `quality/judge/judge_router.py` → `server.*` via DI while keeping `F06`
+    judge governance intact; fixed SQL N+1 lazy loads (22→≤3), nested dual
+    sessions (2→1), and 4× rank recomputation in `data_catalog.py` and active
+    `legacy/gaokao_data.py`.
+  - **Frontend UX (`#06` `49ccf7e`, `#07` `066e683`):** wired active scene
+    forwarding, `<RouterLink>` navigation, profile/report entry, backend-matched
+    `model_id` regex, `VoiceModal` close/Escape/`wss:`/close-code errors,
+    responsive `ChatView` sidebars, `admin.ts` 401 expiry notice retention,
+    HTTP error `detail` propagation, and `degraded.message`/`RAG_DISABLED`/
+    `RAG_ERROR` badges (`typecheck` exit 0, **35/35 files, 184/184 tests**,
+    `vite build` 978ms).
+  - **CI/Supply chain, Observability & Deploy (`#09` `03ba262`, `#10` `5fc629f`,
+    `#11` `fc108ae`, `a24e37f`):** SHA-pinned all 11 `uses:` in `release.yml`
+    (8 distinct SHAs verified via `gh api`); added stdlib JSON logging
+    (`server/logging_config.py`) matching Promtail's 4-key contract and closing
+    replaced `FileHandler`s; hardened `quick-start.sh` and `deploy/jdcloud/`
+    (no `admin/admin`, no `CORS_ORIGINS=*`, no `version: "3.8"`, `docker compose`
+    v2, `npm ci`, fail-fast secret checks).
+  - **Docs (`#12` `0560d75`, `#08` this commit, `a24e37f`):** refreshed
+    `FAQ-TROUBLESHOOTING.md`, corrected `INDEX.md` attribution counts
+    (`30/30` and `36/36` against raw JSON receipts) with negative-result
+    cross-links, updated architecture ownership docs and `PRIVACY.md` caveat.
+  - **Verification on this branch (local):** Python 3.11 `.venv` OpenAPI parity
+    `live == openapi.json == openapi.yaml` (`3.4.4`, 78 paths);
+    `check_sensitive_files.py --tracked` clean (1049 files); full `pytest`
+    under local global Python 3.10.12 (`pydantic 2.9.0`; `.venv` lacks `pytest`):
+    **2330 passed, 57 skipped, 3 xfailed** (the only 2 failures were
+    `test_openapi_contract_sync.py` caused by Pydantic 2.9.0 vs 2.13.4 schema
+    serialization — passed on Python 3.11 `.venv`). Local Docker Compose,
+    MySQL/Redis live tests, Java/Maven build+IT, and paid model calls are
+    **`NOT_RUN`** locally (`DOCKER=DOWN`, JDK/Maven absent, no paid calls).
+  - **Status:** Feature **`FROZEN`**; Engineering/Demo **`PASS`** (pending
+    merge & exact-SHA CI on this branch); Version **`RELEASE READY`** (no tag
+    or release created without Owner approval); Production **`HOLD`** (6
+    external Issues `#104/#147/#204/#216/#219/#220` remain **OPEN**).
+- **Default branch (`master`, 2026-12-28):** GitHub `master` is `5d52525`
+  (`refactor(legacy): remove dead legacy/agent.py and migrate live slot tests (Option B) (#283)`).
+  Merged PRs after `43ef12f` (`#278`): `#279` (`23c2ab4`, status docs),
+  `#281` (`02a1699`, D-1 Option B removal of unused legacy Streamlit dashboard
+  and `pillow` lockfile), `#280` (`5b39d15`, frontend `vite` 8.3.6→8.4.4),
+  `#282` (`2ebb8d7`, frontend `semver` 7.8.4→7.8.6), and `#283` (`5d52525`,
+  removal of dead `legacy/agent.py` and migration of live slot tests). Exact-SHA
+  CI on `5d52525` is **all green** ([CI run 52149716659](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52149716659),
+  12/12 jobs; [CodeQL run 52149716665](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52149716665)).
+  `java-services.yml` had zero diff in `java-services/` since its last green
+  `master` run on `b8a0792`. Version `3.4.4` is merged but **not released**;
+  latest published release remains `v3.4.3`. Production remains **HOLD**.
+- **Legacy Streamlit removal / `D-1` Option B (2026-12-27; merged as `02a1699`, PR #281):**
   after `pip-audit` reported `pillow==13.0.0` / `CVE-2026-137940` in the
   optional unshipped `requirements-legacy-admin.lock` (with no fixed release
   published on PyPI yet, blocking dependabot PR #280), the Owner approved
@@ -15,7 +79,7 @@ snapshots as current status.
   `legacy/onboarding.py`, `.streamlit/`, and `requirements-legacy-admin.{txt,lock}`,
   and drop the legacy CI audit step while keeping runtime and research-worker
   lock audits unchanged with zero ignore lists. Production remains **HOLD**.
-- **Default branch (2026-12-15, current):** GitHub `master` is `43ef12f`
+- **Default branch (2026-12-15, historical prior baseline):** GitHub `master` was `43ef12f`
   (PR #278 merged by squash on 2026-12-15; PR head `bbfd19a`). Version `3.4.4`
   is merged but **not released**; the latest published release remains
   `v3.4.3`. At this exact master SHA, CI is **all green**, including the
