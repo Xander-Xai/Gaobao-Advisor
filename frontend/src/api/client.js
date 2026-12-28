@@ -95,7 +95,27 @@ export const chatAPI = {
       throw Object.assign(new Error('聊天连接失败', { cause: error }), { retryableTransport: true })
     }
     if (!response.ok || !response.body) {
-      throw new Error(`Chat failed: HTTP ${response.status}`)
+      let detail = ''
+      if (typeof response.text === 'function') {
+        try {
+          const raw = await response.text()
+          if (raw) {
+            try {
+              const parsed = JSON.parse(raw)
+              detail = typeof parsed?.detail === 'string'
+                ? parsed.detail
+                : typeof parsed?.message === 'string'
+                  ? parsed.message
+                  : ''
+            } catch {
+              detail = raw.trim().slice(0, 200)
+            }
+          }
+        } catch {
+          detail = ''
+        }
+      }
+      throw new Error(detail ? `Chat failed: HTTP ${response.status} (${detail})` : `Chat failed: HTTP ${response.status}`)
     }
     const reader = response.body.getReader()
     // Decode incrementally so a UTF-8 multibyte character split across two

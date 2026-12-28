@@ -138,7 +138,7 @@ export const useAdminStore = defineStore('admin', () => {
     notice.value = ''
   }
 
-  async function logout(): Promise<void> {
+  async function performLogout(preserveError: boolean): Promise<void> {
     const currentToken = token.value
     let warning = ''
     if (currentToken) {
@@ -158,13 +158,21 @@ export const useAdminStore = defineStore('admin', () => {
     // Drop any per-batch publish request ids so a later identity never reuses
     // another admin's idempotency key within this tab.
     clearStoredPublishKeys()
-    if (warning) actionError.value = warning
+    if (preserveError) {
+      actionError.value = '登录已过期，请重新登录'
+    } else if (warning) {
+      actionError.value = warning
+    }
+  }
+
+  async function logout(): Promise<void> {
+    await performLogout(false)
   }
 
   function handleAuthError(error: unknown): boolean {
     if (error instanceof AdminApiError && error.status === 401) {
-      logout()
       actionError.value = '登录已过期，请重新登录'
+      void performLogout(true)
       return true
     }
     return false

@@ -320,6 +320,19 @@ describe('onboardingAPI', () => {
   })
 })
 
+describe('chat HTTP error detail propagation', () => {
+  it('includes the server detail when chat HTTP fails', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      statusText: 'Service Unavailable',
+      text: () => Promise.resolve(JSON.stringify({ detail: '当前并发对话已达上限' })),
+    })
+
+    await expect(chatAPI.send('s1', '你好')).rejects.toThrow('当前并发对话已达上限')
+  })
+})
+
 describe('chat session ownership', () => {
   function mockSSE() {
     const line = new TextEncoder().encode(

@@ -6,14 +6,18 @@
       <StructuredCard v-if="message.structured" :card="message.structured" />
       <!-- stream metadata: errors, degradation, retrieval sources -->
       <div
-        v-if="message.error || message.incomplete || message.degraded || (message.sources && message.sources.length) || (message.ragStatus && message.ragStatus.state === 'NO_EVIDENCE')"
+        v-if="message.error || message.incomplete || message.degraded || (message.sources && message.sources.length) || (message.ragStatus && ['NO_EVIDENCE', 'RAG_DISABLED', 'RAG_ERROR'].includes(message.ragStatus.state))"
         class="mt-2 pt-2 border-t border-gray-100 text-xs flex flex-wrap items-center gap-2"
       >
         <span v-if="message.error || message.incomplete" class="text-red-500">
           ⚠ {{ message.incomplete ? '连接中断，回复可能不完整' : '生成失败' }}
         </span>
-        <span v-if="message.degraded" class="text-amber-600">已降级</span>
+        <span v-if="message.degraded" class="text-amber-600">
+          已降级<template v-if="message.degradedMessage">：{{ message.degradedMessage }}</template>
+        </span>
         <span v-if="message.ragStatus && message.ragStatus.state === 'NO_EVIDENCE'" class="text-gray-400">无匹配证据</span>
+        <span v-else-if="message.ragStatus && message.ragStatus.state === 'RAG_DISABLED'" class="text-amber-600">RAG_DISABLED：知识库未启用</span>
+        <span v-else-if="message.ragStatus && message.ragStatus.state === 'RAG_ERROR'" class="text-red-500">RAG_ERROR：知识库检索异常</span>
         <template v-if="message.sources && message.sources.length">
           <span class="text-gray-400">来源:</span>
           <span v-for="(s, i) in message.sources" :key="i" class="px-1.5 py-0.5 bg-gray-100 rounded text-gray-500">{{ s.source }}</span>

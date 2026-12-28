@@ -181,7 +181,10 @@ export const useChatStore = defineStore('chat', () => {
       if (pending.sources) msg.sources = pending.sources
       if (pending.ragStatus) msg.ragStatus = pending.ragStatus
       if (pending.structured) msg.structured = pending.structured
-      if (pending.degraded) msg.degraded = true
+      if (pending.degraded) {
+        msg.degraded = true
+        if (pending.degradedMessage) msg.degradedMessage = pending.degradedMessage
+      }
       if (pending.qualityGrade !== null) msg.qualityGrade = pending.qualityGrade
       if (pending.rewritten) msg.rewritten = true
       if (pending.researchIntent !== null) msg.researchIntent = pending.researchIntent
@@ -256,6 +259,7 @@ export const useChatStore = defineStore('chat', () => {
         applyPendingMeta(findAssistant())
       } else if (event.type === 'degraded') {
         pending.degraded = true
+        pending.degradedMessage = event.message || pending.degradedMessage || ''
         applyPendingMeta(findAssistant())
       } else if (event.type === 'research_intent') {
         pending.researchIntent = event.enabled === true
