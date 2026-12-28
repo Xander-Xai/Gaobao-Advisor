@@ -53,6 +53,7 @@ java-services/*/target/
 *.bak
 *.backup
 data/import_checkpoint.json
+data/checkpoint_*.json
 gaokao_cache.db
 
 # 开发备份

@@ -33,7 +33,7 @@ def worker_enabled() -> bool:
 
 
 def poll_once(*, execute=execute_approved) -> list[str]:
-    """Claim and execute at most one approved run per poll."""
+    """Claim and execute 1 to 3 approved runs per poll (ADMISSIONS_RESEARCH_WORKER_BATCH)."""
     if not worker_enabled():
         return []
     journal = open_configured_journal()
@@ -94,6 +94,10 @@ async def stop() -> None:
             await asyncio.wait_for(_task, timeout=10)
         except AsyncioTimeoutError:
             _task.cancel()
+            try:
+                await _task
+            except asyncio.CancelledError:
+                pass
         except asyncio.CancelledError:
             pass
     _task = None
