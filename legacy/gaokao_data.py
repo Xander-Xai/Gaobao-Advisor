@@ -10,7 +10,11 @@ import os
 import sys
 from datetime import datetime
 
+from sqlalchemy.orm import joinedload
+
 from legacy.utils import safe_int as _safe_int
+
+_UNSET = object()
 
 # ── Public demo: outbound third-party fetching is disabled ──────────────
 # The upstream project could fall back to scraping a third-party admissions
@@ -154,10 +158,19 @@ def query_enrollment_plan(school_name, province=None, year=None):
             school = _crud.get_school_by_name(db, school_name)
             if school:
                 plans = _crud.get_enrollment_plans(db, school_id=school.id, province=province, year=year)
-                for p in plans:
-                    from db.models import Major
+                from db.models import Major
 
-                    major = db.query(Major).filter_by(id=p.major_id).first()
+                major_ids = {p.major_id for p in plans if p.major_id is not None}
+                fetched_majors = []
+                majors_by_id = {}
+                if major_ids:
+                    fetched_majors = db.query(Major).filter(Major.id.in_(major_ids)).all()
+                    if isinstance(fetched_majors, list):
+                        majors_by_id = {major.id: major for major in fetched_majors}
+                for p in plans:
+                    major = majors_by_id.get(p.major_id)
+                    if major is None and not isinstance(fetched_majors, list):
+                        major = db.query(Major).filter_by(id=p.major_id).first()
                     results.append(
                         {
                             "school": school.name,
@@ -344,7 +357,7 @@ def query_admission(school, province, year=None, major=None):
     return results
 
 
-def query_yi_fen_yi_duan(province, score, subject_type="物理", year=None):
+def query_yi_fen_yi_duan(province, score, subject_type="物理", year=None, *, session=None):
     """
     查询一分一段表：分数 → 位次
     数据源优先级:
@@ -356,7 +369,8 @@ def query_yi_fen_yi_duan(province, score, subject_type="物理", year=None):
     """
     if year is None:
         year = DATA_YEAR
-    db = _get_session()
+    owns_session = session is None
+    db = _get_session() if owns_session else session
     if not db:
         return None
 
@@ -532,10 +546,11 @@ def query_yi_fen_yi_duan(province, score, subject_type="物理", year=None):
         log.warning("一分一段查询失败 [%s %s]: %s", province, score, e)
         return None
     finally:
-        db.close()
+        if owns_session:
+            db.close()
 
 
-def query_match_schools_v2(score, province, subject_type, strategy="稳", year=None):
+def query_match_schools_v2(score, province, subject_type, strategy="稳", year=None, *, _user_rank=_UNSET):
     """
     分数匹配院校推荐 v2（基于位次法）
     冲: 位次上浮 5-15%
@@ -552,8 +567,11 @@ def query_match_schools_v2(score, province, subject_type, strategy="稳", year=N
         return []
 
     # Step 1: 算出用户位次
-    rank_info = query_yi_fen_yi_duan(province, score, subject_type, year)
-    user_rank = rank_info.get("rank") if rank_info else None
+    if _user_rank is _UNSET:
+        rank_info = query_yi_fen_yi_duan(province, score, subject_type, year, session=db)
+        user_rank = rank_info.get("rank") if rank_info else None
+    else:
+        user_rank = _user_rank
     if not user_rank:
         # 降级用原始分数匹配
         try:
@@ -574,6 +592,7 @@ def query_match_schools_v2(score, province, subject_type, strategy="稳", year=N
 
         rows = (
             db.query(AdmissionScore)
+            .options(joinedload(AdmissionScore.school))
             .join(School)
             .filter(
                 AdmissionScore.province == province,
@@ -647,6 +666,7 @@ def query_eligible_schools(score, province, subject_type, year=None, max_gap=90)
         candidates = SUBJECT_ALIASES.get(subject_type, [subject_type])
         rows = (
             db.query(AdmissionScore)
+            .options(joinedload(AdmissionScore.school))
             .join(School)
             .filter(
                 AdmissionScore.province == province,
@@ -819,7 +839,7 @@ def query_schools_by_major(major_name, province, score, subject_type="物理", y
             log.info("enrollment_plans 无数据，尝试 admission_scores 直查: %s", major_name)
 
         # Step 3: 用位次法匹配
-        rank_info = query_yi_fen_yi_duan(province, score, subject_type, year)
+        rank_info = query_yi_fen_yi_duan(province, score, subject_type, year, session=db)
         user_rank = rank_info.get("rank") if rank_info else None
 
         results_by_strategy = {"冲": [], "稳": [], "保": []}
@@ -832,6 +852,7 @@ def query_schools_by_major(major_name, province, score, subject_type="物理", y
 
                 q = (
                     db.query(AdmissionScore)
+                    .options(joinedload(AdmissionScore.school))
                     .join(School)
                     .filter(
                         AdmissionScore.province == province,
@@ -887,6 +908,7 @@ def query_schools_by_major(major_name, province, score, subject_type="物理", y
             for strategy, (lo, hi) in strategy_ranges.items():
                 q = (
                     db.query(AdmissionScore)
+                    .options(joinedload(AdmissionScore.school))
                     .join(School)
                     .filter(
                         AdmissionScore.province == province,
@@ -1273,11 +1295,16 @@ def generate_volunteer_table(
             f"（置信度：{rank_info.get('confidence', '')}）" if rank_info else ""
         )
 
-        # 查冲/稳/保三个策略（query_match_schools_v2 内部会再调 query_yi_fen_yi_duan，
-        # 但因为数据库会缓存，开销可接受；如需优化可将 user_rank 传入）
-        chong_schools = query_match_schools_v2(score, province, subject_type, "冲", year)[:chong_count]
-        wen_schools = query_match_schools_v2(score, province, subject_type, "稳", year)[:wen_count]
-        bao_schools = query_match_schools_v2(score, province, subject_type, "保", year)[:bao_count]
+        # 复用已算出的 user_rank，避免每个策略重复查询一分一段表
+        chong_schools = query_match_schools_v2(
+            score, province, subject_type, "冲", year, _user_rank=user_rank
+        )[:chong_count]
+        wen_schools = query_match_schools_v2(
+            score, province, subject_type, "稳", year, _user_rank=user_rank
+        )[:wen_count]
+        bao_schools = query_match_schools_v2(
+            score, province, subject_type, "保", year, _user_rank=user_rank
+        )[:bao_count]
 
         # 标注 group
         for s in chong_schools:
