@@ -245,10 +245,6 @@ class TestSlotExtraction:
         extract_slots_from_message("我考了580", s)
         assert "580" in s["score_rank"]["value"]
 
-    def test_score_chinese_num(self):
-        """中文数字分数：五百八十分。"""
-        pytest.skip("_chinese_num_to_int removed from agent.py")
-
     def test_score_chinese_num_in_message(self):
         """消息中包含中文数字分数。"""
         s = _make_slots()
