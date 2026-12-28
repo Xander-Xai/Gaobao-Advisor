@@ -121,6 +121,78 @@ async def test_chat_rewrite_quota_rejection_skips_provider(monkeypatch):
     assert reject.attempts == 1
 
 
+# ── judge ──────────────────────────────────────────────────────────
+@pytest.mark.asyncio
+async def test_judge_calls_go_through_governor(monkeypatch):
+    from quality.judge import judge_router
+    from quality.judge.scorecard import DIMENSION_WEIGHTS
+    from server.graph.nodes import judge_node
+
+    spy = SpyGovernor()
+    monkeypatch.setattr(llm_call_guard, "get_governor", lambda: spy)
+    monkeypatch.setattr(
+        judge_router,
+        "load_llm_config",
+        lambda: {"api_key": "k", "base_url": "http://fake", "model": "m"},
+    )
+
+    class _FakeJudgeClient(_FakeAsyncClient):
+        def __init__(self, response):
+            super().__init__(response)
+            self.base_url = "http://fake"
+
+    monkeypatch.setattr(
+        judge_router,
+        "AsyncOpenAI",
+        lambda **kwargs: _FakeJudgeClient(_fake_response('{"score": 90, "reason": "ok"}')),
+    )
+
+    result = judge_node.quality_judge_node(
+        {"reply": "答案", "input_text": "问题", "defer_quality_persistence": True}
+    )
+
+    assert result["quality_scored"] is True
+    assert spy.acquires == [("fake", "judge")] * len(DIMENSION_WEIGHTS)
+    assert spy.settles == len(DIMENSION_WEIGHTS)
+
+
+@pytest.mark.asyncio
+async def test_judge_quota_rejection_skips_provider(monkeypatch):
+    from quality.judge import judge_router
+    from quality.judge.scorecard import DIMENSION_WEIGHTS
+    from server.graph.nodes import judge_node
+
+    reject = RejectGovernor()
+    monkeypatch.setattr(llm_call_guard, "get_governor", lambda: reject)
+    monkeypatch.setattr(
+        judge_router,
+        "load_llm_config",
+        lambda: {"api_key": "k", "base_url": "http://fake", "model": "m"},
+    )
+    create_calls: list[dict] = []
+
+    class _CountingChatCompletions:
+        async def create(self, **kwargs):
+            create_calls.append(kwargs)
+            return _fake_response('{"score": 90, "reason": "ok"}')
+
+    class _CountingJudgeClient:
+        base_url = "http://fake"
+
+        def __init__(self):
+            self.chat = types.SimpleNamespace(completions=_CountingChatCompletions())
+
+    monkeypatch.setattr(judge_router, "AsyncOpenAI", lambda **kwargs: _CountingJudgeClient())
+
+    result = judge_node.quality_judge_node(
+        {"reply": "答案", "input_text": "问题", "defer_quality_persistence": True}
+    )
+
+    assert result["quality_scored"] is False
+    assert reject.attempts == len(DIMENSION_WEIGHTS)
+    assert create_calls == []
+
+
 # ── memory summarizer ──────────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_memory_summarizer_goes_through_governor(monkeypatch):

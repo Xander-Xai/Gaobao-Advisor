@@ -11,17 +11,48 @@ import logging
 import math
 import os
 import time
+from collections.abc import Callable
+from contextlib import asynccontextmanager
 from typing import Any
+from urllib.parse import urlparse
 
 from openai import AsyncOpenAI
 
 from config.loader import load_llm_config
 from quality.judge.dimensions import build_dimension_messages
 from quality.judge.scorecard import DIMENSION_WEIGHTS, DimensionScore
-from server.llm_usage import observe_llm_usage, provider_label
-from server.services.llm_call_guard import amodel_call
 
 logger = logging.getLogger(__name__)
+
+
+class _NoopGovernedCall:
+    def settle(self, usage: Any = None) -> None:
+        return None
+
+    def fail(self) -> None:
+        return None
+
+
+@asynccontextmanager
+async def _noop_call_guard(
+    provider: str,
+    model: str = "",
+    *,
+    operation: str = "chat",
+    estimated_input_tokens: int = 0,
+    reserved_output_tokens: int | None = None,
+    task_budget: Any = None,
+):
+    yield _NoopGovernedCall()
+
+
+def _noop_observe_usage(**kwargs: Any) -> None:
+    return None
+
+
+def _default_provider_label(base_url: str | None) -> str:
+    host = urlparse(str(base_url or "")).netloc.strip()
+    return host[:120] if host else "unknown"
 
 
 def _judge_timeout_seconds() -> int:
@@ -123,14 +154,29 @@ def _parse_llm_json(text: str) -> dict[str, Any]:
 class JudgeRouter:
     """维度评分路由器 — 调用 LLM 对各维度进行评分。"""
 
-    def __init__(self, model_name: str | None = None) -> None:
+    def __init__(
+        self,
+        model_name: str | None = None,
+        *,
+        call_guard: Callable[..., Any] | None = None,
+        observe_usage: Callable[..., Any] | None = None,
+        provider_labeler: Callable[[str | None], str] | None = None,
+    ) -> None:
         """初始化路由器。
 
         Args:
             model_name: 使用的 LLM 模型名称。为 None 时从配置加载。
+            call_guard: Optional shared provider admission context manager,
+                injected by the server layer. Standalone quality usage falls
+                back to a no-op guard.
+            observe_usage: Optional usage observation callable.
+            provider_labeler: Optional provider-label resolver.
         """
         self._model_name = model_name
         self._client: AsyncOpenAI | None = None
+        self._call_guard = call_guard or _noop_call_guard
+        self._observe_usage = observe_usage or _noop_observe_usage
+        self._provider_labeler = provider_labeler or _default_provider_label
 
     @property
     def model_name(self) -> str:
@@ -170,10 +216,10 @@ class JudgeRouter:
         model = self.model_name
         extra_body = _judge_extra_body(model)
         started = time.monotonic()
-        provider = provider_label(str(getattr(client, "base_url", "")))
+        provider = self._provider_labeler(str(getattr(client, "base_url", "")))
 
         async def _create(**kwargs):
-            async with amodel_call(
+            async with self._call_guard(
                 provider,
                 model,
                 operation="judge",
@@ -206,7 +252,7 @@ class JudgeRouter:
             else:
                 raise
         latency = time.monotonic() - started
-        observe_llm_usage(
+        self._observe_usage(
             model=model,
             provider=provider,
             kind="judge",
