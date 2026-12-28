@@ -536,14 +536,7 @@ proxy_read_timeout 300s;  # 增加到 5 分钟
 docker compose restart nginx
 ```
 
-2. 前端重连逻辑：
-```javascript
-// frontend/src/utils/sse.js
-const eventSource = new EventSource(url);
-eventSource.onerror = () => {
-  setTimeout(() => reconnect(), 3000);  // 3 秒后重连
-};
-```
+2. 前端 SSE 流处理在 `frontend/src/api/client.js` 与 `frontend/src/stores/chat.js`；后端包含心跳、断线清理与单进程连接上限（见 `docs/governance/remaining-engineering-risks.md` T-13）。
 
 ---
 
@@ -653,13 +646,11 @@ docker compose down
 docker compose up -d
 ```
 
-2. 或使用 SQLite 在线备份：
+2. 或针对 SQLite 合成演示库（`data/demo.db`）执行在线备份 / 重新生成：
 ```bash
-docker exec -it gaokao-api-prod python -c "
-import shutil
-shutil.copy2('/app/data/gaokao.db', '/app/backups/gaokao_backup.db')
-"
+python -m scripts.seed_demo_data --db data/demo.db --reset
 ```
+MySQL 备份与恢复流程见 [`docs/mysql-backup-restore.md`](mysql-backup-restore.md)。
 
 ---
 
@@ -698,37 +689,30 @@ curl -fsS http://127.0.0.1:18080/api/v1/health/ready
 
 ### Q9.2: 数据库损坏且无备份
 
-**症状**：数据库文件损坏且备份也损坏
+**症状**：本地演示数据库损坏且无可用备份
 
-**应急方案**：
+**处理原则**：本仓默认数据为合成演示数据，不含真实抓取或第三方再分发源。不要运行未授权的第三方抓取脚本重建数据。
 
-1. 从知识库重建：
 ```bash
-docker exec -it gaokao-api-prod python scripts/import_baidu_gaokao.py --resume
+# 本地 SQLite 合成演示库重建
+python -m scripts.seed_demo_data --db data/demo.db --reset
 ```
 
-2. 从爬虫重新抓取：
-```bash
-docker exec -it gaokao-api-prod python scrapers/baidu_gaokao.py
-```
+生产/MySQL 备份与恢复见 [`docs/mysql-backup-restore.md`](mysql-backup-restore.md)；真实数据须由运维方按已授权来源重新导入并经 Java 审核发布流程写入。
 
 ---
 
-## 📞 联系支持
+## 📞 问题反馈
 
-如果以上方法都无法解决问题，请联系：
+请勿在公开 Issue 中提交漏洞细节、密钥或真实个人数据（安全漏洞请按 [`SECURITY.md`](../SECURITY.md) 私密上报）：
 
-- **技术支持邮箱**: support@gaokao-advisor.com
-- **Slack 频道**: #gaokao-support
-- **GitHub Issues**: https://github.com/your-org/gaobao-advisor/issues
+- **GitHub Issues**: <https://github.com/Xander-Xai/Gaobao-Advisor/issues>
 
-**提供以下信息**：
-1. 错误日志：`docker logs gaokao-api-prod --tail 100`
-2. 系统信息：`uname -a`
-3. Docker 版本：`docker --version`
-4. 复现步骤
+**提单时建议提供**：
+1. 脱敏后的错误日志（切勿粘贴 token / API key / 学生信息）
+2. 系统与运行版本（Python 3.11+、Node 20、Docker Compose v2）
+3. 最小复现步骤与对应 commit SHA
 
 ---
 
-**最后更新**: 2026-06-16  
-**维护者**: AI Assistant
+**最后更新**: 2026-12-28（`v3.4.4` 工程收尾同步；生产状态仍为 **HOLD**）

@@ -106,6 +106,9 @@ services:
     volumes:
       - ./monitoring/promtail-config.yml:/etc/promtail/config.yml:ro
       - /var/log:/var/log:ro
+      # Additive-only overlay: mount `./logs:/var/log/gaokao` and set
+      # `LOG_FILE=/var/log/gaokao/api.log` (or `worker.log`) on the api/worker
+      # services in the base Compose file to enable JSON file ingestion.
       - ./logs:/var/log/gaokao:ro
     command: -config.file=/etc/promtail/config.yml
     depends_on:

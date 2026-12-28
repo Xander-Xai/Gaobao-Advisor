@@ -122,12 +122,22 @@ class CSPMiddleware(BaseHTTPMiddleware):
             headers = {
                 key: value for key, value in response.headers.items() if key.lower() != "content-length"
             }
-            return StarletteResponse(
+            raw_headers = [
+                (name, value)
+                for name, value in getattr(response, "raw_headers", [])
+                if name.lower() not in {b"content-length", b"content-security-policy"}
+            ]
+            res = StarletteResponse(
                 content=encoded,
                 status_code=response.status_code,
-                headers=headers,
                 background=response.background,
             )
+            res.raw_headers = [
+                *raw_headers,
+                (b"content-security-policy", csp_header.encode("latin-1")),
+                (b"content-length", str(len(encoded)).encode("latin-1")),
+            ]
+            return res
 
         # Update response body
         response.body = encoded

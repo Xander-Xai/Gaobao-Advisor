@@ -80,8 +80,15 @@ def configure_logging(
         handlers.append(file_handler)
 
     root = logging.getLogger()
+    old_handlers = list(root.handlers)
     root.handlers = handlers
     root.setLevel(level)
+    for old in old_handlers:
+        if old not in handlers and isinstance(old, logging.FileHandler):
+            try:
+                old.close()
+            except Exception:
+                pass
 
     for name in UVICORN_LOGGERS:
         uv_logger = logging.getLogger(name)
