@@ -4,14 +4,17 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
-## v3.4.4 — unreleased closeout line (no remote tag; latest Release is v3.4.3)
+## v3.4.4 — released (2026-12-28, tag `v3.4.4` → `df87f31`, PR #284)
 
-Merged on `master` through `5d52525` (PRs `#275`–`#283`), plus 18-dimension
-engineering closeout remediation on `closeout/engineering-delivery-20261228`
-(pending PR merge and exact-SHA CI). **No `v3.4.4` tag, GitHub Release, image
-or production deployment was created.** Production remains **HOLD**.
+Published GitHub Release:
+[`v3.4.4`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.4)
+(`ghcr.io/xander-xai/gaobao-advisor@sha256:17a99d0d6d1f65706eb76b40cf02ff049281420ef8c3bf86f92add597ac2af7d`,
+Cosign keyless OIDC signature, CycloneDX SBOM asset
+`sbom-df87f31622364315ed85f5a00508a8ab4e4f7475.json`). Includes merged PRs
+`#275`–`#283` and the 18-dimension engineering closeout PR `#284`
+(`df87f31`). Production remains **HOLD** (`#104/#147/#204/#216/#219/#220` OPEN).
 
-### Engineering closeout (2026-12-28, branch `closeout/engineering-delivery-20261228`)
+### Engineering closeout (2026-12-28, merged via PR #284)
 
 - Security (P0): escaped untrusted student fields in `server/report/cover.py`,
   added restrictive CSP + `nosniff` on `/api/v1/report/*`, blocked CSP nonce
