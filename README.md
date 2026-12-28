@@ -4,7 +4,7 @@ Evidence-Grounded AI Advisor & Governed Research Agent — 面向中国高考志
 
 [![CI](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/codeql.yml)
-[![Version](https://img.shields.io/badge/version-3.4.4-blue.svg)](server/__init__.py)
+[![Version](https://img.shields.io/badge/version-3.4.5-blue.svg)](server/__init__.py)
 [![Release](https://img.shields.io/badge/release-v3.4.4-informational.svg)](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.4)
 [![License](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](pyproject.toml)

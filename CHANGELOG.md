@@ -4,6 +4,47 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
+## v3.4.5 — release candidate (2026-12-29, PR #286–#289)
+
+Maintenance and supply-chain hardening patch release on top of `v3.4.4`.
+Production remains **HOLD** (`#104/#147/#204/#216/#219/#220` OPEN).
+
+- **Hygiene & CI (`PR #286`, `10a694a`):** added `migrations/**` trigger paths
+  to `.github/workflows/java-services.yml`, added
+  `tests/test_research_reliability_20261206.py` to the `deepagents-sdk` CI job,
+  removed dead skip in `tests/test_agent_core.py`, fixed `ws` HIGH advisory in
+  `frontend/package-lock.json`, and documented Ruff `target-version = "py310"`
+  floor rationale in `pyproject.toml`.
+- **Dead-code & observability cleanup (`PR #287`, `6b464db`):** logged warnings
+  instead of silent `except Exception: pass` in
+  `server/graph/nodes/question.py` and `quality/knowledge_loader.py` (fallback
+  unchanged); aligned `research_supervisor.poll_once` docstring (`1..3` batch)
+  and cleanly awaited cancelled task on shutdown timeout; synced
+  `db/models.py` docstring (`13` → `25` ORM tables); removed zero-reference
+  `legacy/logger.py`, `skills/bootstrap.py`, `db/pagination.py`,
+  `data/api_coverage_test.json`, and stale `data/checkpoint_plans.json` (adding
+  `data/checkpoint_*.json` to `.gitignore`); removed stale `[mypy-reportlab.*]`
+  from `mypy.ini`; added `tests/test_p2_hygiene_regressions.py`.
+- **Scripts index & container supply chain (`PR #288`, `59c17f7`):** added
+  `scripts/README.md` indexing all 50 tracked scripts (18 Active / 11
+  Verification & benchmark / 21 Historical one-off, no bulk deletion);
+  regenerated `requirements.lock` with `--generate-hashes` (94/94 packages
+  unchanged, 2,820 SHA-256 hashes), updated `Makefile` `lock:` and `Dockerfile`
+  `--require-hashes`; pinned `python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d`
+  across `Dockerfile`, `Dockerfile.research-worker`, and `Dockerfile.sandbox`
+  (preserving `Dockerfile.sandbox` zero-`RUN` boundary, strengthened in
+  `tests/test_sandbox_image_boundary.py`); added `apt-get upgrade -y` to
+  `Dockerfile.research-worker`; updated `_PIN` in
+  `tests/test_dependency_policy.py` for hash-pinned continuation lines.
+- **Frontend dev audit (`PR #289`, `e0c643c`):** bumped `jsdom`
+  `25.0.1` → `29.1.1` (`parse5` `7.3.0` → `8.1.1`, fixes `GHSA-wp8c-jm64-5g84`),
+  bringing full `npm audit` to **0 vulnerabilities** (`35/35` Vitest files,
+  `184/184` tests green).
+- **Branch protection (`WP05-13`):** promoted `Analyze (java-kotlin)`,
+  `Deep Agents SDK Optional Integration (No Network Calls)`, and
+  `Research Worker Image Build (No Model Calls)` to `master` required status
+  checks (**13 → 16** required checks, `strict: true`).
+
 ## v3.4.4 — released (2026-12-28, tag `v3.4.4` → `df87f31`, PR #284)
 
 Published GitHub Release:

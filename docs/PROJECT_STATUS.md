@@ -5,9 +5,22 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4/V4.1 merged 2026-12-10; V5.1 closeout 2026-12-11; dependency-security remediation merged 2026-12-15; PR #279–#283 merged; 18-dimension engineering closeout merged via PR #284 and Release v3.4.4 published 2026-12-28)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4/V4.1 merged 2026-12-10; V5.1 closeout 2026-12-11; dependency-security remediation merged 2026-12-15; PR #279–#283 merged; 18-dimension closeout + Release v3.4.4 2026-12-28; P2 hygiene & supply-chain hardening PR #286–#289 merged, v3.4.5 release candidate 2026-12-29)
 
-- **Formal Release `v3.4.4` (2026-12-28, current):** PR `#284`
+- **Patch Release Candidate `v3.4.5` (2026-12-29):** includes merged PRs
+  `#286` (`10a694a`, CI paths / Ruff rationale / `ws` fix), `#287` (`6b464db`,
+  silent fallback warnings / supervisor cancel await / ORM docstring / dead-file
+  cleanup), `#288` (`59c17f7`, `scripts/README.md` 50-file index /
+  `requirements.lock` 2,820 SHA-256 hashes / digest-pinned Python base images /
+  `Dockerfile.research-worker` OS upgrade), `#289` (`e0c643c`, `jsdom`
+  `25.0.1` → `29.1.1`, full `npm audit` **0 vulnerabilities**), and `WP05-13`
+  branch-protection hardening (**13 → 16** required checks, `strict: true`).
+  Pre-release `master` `e0c643c` passed [CI `52345243419`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52345243419)
+  (12/12) and [CodeQL `52345243703`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52345243703).
+  **Governance:** `FROZEN`. **Engineering/Demo:** `PASS`. **Production:**
+  **`HOLD`** (6 external acceptance Issues `#104`, `#147`, `#204`, `#216`,
+  `#219`, `#220` remain **`OPEN`**).
+- **Formal Release `v3.4.4` (2026-12-28, prior published until `v3.4.5` tag/publish completes):** PR `#284`
   (`closeout/engineering-delivery-20261228`, exact PR head `4f7a48c`, **19/19**
   checks green) was squash-merged into `master` as **`df87f31622364315ed85f5a00508a8ab4e4f7475`**.
   All three default-branch workflows on `df87f31` passed:
