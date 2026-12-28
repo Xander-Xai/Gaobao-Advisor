@@ -1,4 +1,4 @@
-> **状态（2026-12-07 基线）：** Java 微服务（初版 PR [#89](https://github.com/Xander-Xai/gaobao-advisor/pull/89)，Squash `7c87686`）已合入 `master`，现为**标准架构的 Java Gateway/Catalog**。v3.3.0 在同一 Catalog 内引入招生导入写入域（读/写分池），G04.2 收口了非法批次拒绝与发布重放（详见下文章节与 [`business/admissions-import-governance.md`](business/admissions-import-governance.md)）。公网生产仍为 **NO-GO**；当前状态以 [`PROJECT_STATUS.md`](PROJECT_STATUS.md) 为准。
+> **状态（2026-12-07 基线）：** Java 微服务（初版 PR [#89](https://github.com/Xander-Xai/Gaobao-Advisor/pull/89)，Squash `7c87686`）已合入 `master`，现为**标准架构的 Java Gateway/Catalog**。v3.3.0 在同一 Catalog 内引入招生导入写入域（读/写分池），G04.2 收口了非法批次拒绝与发布重放（详见下文章节与 [`business/admissions-import-governance.md`](business/admissions-import-governance.md)）。公网生产仍为 **NO-GO**；当前状态以 [`PROJECT_STATUS.md`](PROJECT_STATUS.md) 为准。
 
 # Java 微服务增量扩展
 
@@ -245,7 +245,7 @@ Catalog 的**读路径**只执行 SELECT，Hikari 连接设为 readOnly；**写�
 - 2 个网关实例共享 Redis 限流，20 次突发请求仅 4 次放行，两个实例均返回 429。
 - Redis 断连时两个网关 readiness 和目录查询失败关闭，Redis 恢复后两个实例可再次查询。
 - MySQL 断连时目录服务 readiness/查询失败，恢复后 Java 和 Python API 恢复。
-- [完整故障测试与日志](https://github.com/Xander-Xai/gaobao-advisor/actions/runs/42167546309)、[原项目回归 CI](https://github.com/Xander-Xai/gaobao-advisor/actions/runs/42167551859)、[Java/Python/TS CodeQL](https://github.com/Xander-Xai/gaobao-advisor/actions/runs/42167551947)。
+- [完整故障测试与日志](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/42167546309)、[原项目回归 CI](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/42167551859)、[Java/Python/TS CodeQL](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/42167551947)。
 
 详细范围及尚未达到的生产门槛见 [2026-11-06 验收报告](audits/2026-11-06-java-distributed-acceptance.md)。
 

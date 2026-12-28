@@ -5,8 +5,24 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4/V4.1 merged 2026-12-10; V5.1 closeout 2026-12-11; dependency-security remediation merged 2026-12-15; PR #279–#283 merged; 18-dimension closeout + Release v3.4.4 2026-12-28; P2 hygiene & supply-chain hardening PR #286–#290 merged, Release v3.4.5 2026-12-29)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4/V4.1 merged 2026-12-10; V5.1 closeout 2026-12-11; dependency-security remediation merged 2026-12-15; PR #279–#283 merged; 18-dimension closeout + Release v3.4.4 2026-12-28; P2 hygiene & supply-chain hardening PR #286–#290 merged, Release v3.4.5 + post-release/governance PR #291–#292 merged 2026-12-29)
 
+- **Post-release sync & repository governance (2026-12-29, PR `#291`–`#292`):**
+  PR `#291` (`3638ca8ef5f2d7d4f9642ad9e2820b3eaa0b0471`, 16/16 checks green;
+  `master` [CI `52351706506`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52351706506)
+  and [CodeQL `52351706482`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52351706482)
+  green) synced `README.md`, `CHANGELOG.md`, `docs/PROJECT_STATUS.md`, and
+  `docs/FAQ-TROUBLESHOOTING.md` to published Release `v3.4.5`, and posted
+  matching baseline-sync comments on all 6 open external-validation Issues
+  (`#104/#147/#204/#216/#219/#220`, kept `OPEN`). PR `#292`
+  (`971739a975e7aeb83a5cf71c7bdf1ce8ce809065`, 16/16 checks green; `master`
+  [CodeQL `52362685679`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52362685679)
+  green) redesigned `README.md`, added `CODE_OF_CONDUCT.md` (Contributor
+  Covenant v2.1; GitHub Community Profile **85% → 100%**), aligned
+  `TUTORIAL.md` casing, and added navigation links in `docs/README.md`. Remote
+  merge policy is tightened to **squash-only** (`delete_branch_on_merge=true`;
+  16 required checks, `strict: true`, and `enforce_admins: true` unchanged).
+  Production remains **`HOLD`**.
 - **Formal Release `v3.4.5` (2026-12-29):** includes merged PRs
   `#286` (`10a694a`, CI paths / Ruff rationale / `ws` fix), `#287` (`6b464db`,
   silent fallback warnings / supervisor cancel await / ORM docstring / dead-file
