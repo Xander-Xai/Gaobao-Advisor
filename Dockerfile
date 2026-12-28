@@ -1,5 +1,5 @@
 # 基于 Python 3.11 slim
-FROM python:3.11-slim
+FROM python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d
 
 # 设置工作目录
 WORKDIR /app
@@ -19,7 +19,7 @@ COPY requirements.lock .
 # 且 pip 内置的 vendored setuptools 元数据会被镜像扫描误判为 HIGH 漏洞。
 # 这样以“删除不必要的攻击面”消除告警，而不是关闭扫描或抑制真实漏洞。
 RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel jaraco.context && \
-    pip install --no-cache-dir -r requirements.lock && \
+    pip install --no-cache-dir --require-hashes -r requirements.lock && \
     rm -rf /usr/local/lib/python3.11/site-packages/pip \
            /usr/local/lib/python3.11/site-packages/pip-*.dist-info \
            /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.11

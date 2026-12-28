@@ -33,7 +33,7 @@ LEGACY_LOCK = REPO_ROOT / "requirements-legacy-admin.lock"
 #: * `reportlab` — no module in this repository imports it.
 VULNERABLE_RUNTIME_CHAIN = ("pillow", "streamlit", "reportlab")
 
-_PIN = re.compile(r"^([A-Za-z0-9_.-]+)==(\S+)\s*$")
+_PIN = re.compile(r"^([A-Za-z0-9_.-]+)==([^\s\\]+)(?:\s*\\)?\s*$")
 
 
 def _pins(path: Path) -> dict[str, str]:

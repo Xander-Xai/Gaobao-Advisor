@@ -3,7 +3,7 @@
 # research engine needs Python >=3.11 and newer LangChain packages than the
 # long-lived API runtime. It reuses the same repository code, journal, worker
 # entrypoint, approval checks and Oracle; it is not a second runtime.
-FROM python:3.11-slim
+FROM python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d
 
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
@@ -13,6 +13,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements-research-worker.lock /app/requirements-research-worker.lock

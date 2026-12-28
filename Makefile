@@ -76,7 +76,7 @@ audit-deps:  ## 审计运行时依赖（必须零已知漏洞）
 
 lock:  ## 重新生成 requirements.lock（受 requirements.lock.constraints 约束）
 	uv pip compile requirements.txt -o requirements.lock \
-		--constraint requirements.lock.constraints
+		--constraint requirements.lock.constraints --generate-hashes
 
 clean:  ## 清理构建产物
 	rm -rf build/ dist/ *.egg-info htmlcov/ .pytest_cache/ __pycache__
