@@ -125,8 +125,17 @@ attribution. It is not reproducible from the retained artifacts, so it is
 boundary in a fresh per-run log and reports attributed vs unattributed calls
 explicitly; each row is attributed to exactly one task (overlapping windows are
 surfaced, not double-counted). A live 1-task run produced 7 calls, 7 attributed,
-0 unattributed; the 6-scope dynamic run produced 35/35 attributed, 0 unattributed,
-0 overlap ambiguity.
+0 unattributed; the 6-scope dynamic run `research_eval_20261206T150333Z.json`
+produced 30/30 attributed, 0 unattributed, 0 overlap ambiguity, and the clean
+2026-12-07 rerun `research_eval_20261206T185307Z.json` produced 36/36 attributed,
+0 unattributed.
+
+## Related validation snapshots (negative/inconclusive results preserved)
+
+- Context / Skills A/B acceptance (`Context -7.87%` NOT_ESTABLISHED, `Skills 4.8×`
+  token cost, `79.2%`): [`docs/validation/minimax-final-acceptance-20261203.md`](../validation/minimax-final-acceptance-20261203.md).
+- Semantic long-term memory A/B (default **OFF**, no stable gain, ~`+37%` input
+  tokens; external gate [#219](https://github.com/Xander-Xai/Gaobao-Advisor/issues/219)).
 
 ## Gold status
 

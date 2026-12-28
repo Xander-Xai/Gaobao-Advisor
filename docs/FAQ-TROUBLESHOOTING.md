@@ -1,10 +1,10 @@
 # 故障排查手册 (FAQ)
 
-> **版本**: 3.0.0
-> **最后更新**: 2026-10-31
-> **适用场景**: 自托管（Docker）部署的故障排查与应急响应；配合仓库内实际存在的
-> `scripts/setup_ssl.sh` / `scripts/backup_db.sh` / `docker-compose.prod.yml`。
-> 默认演示不需要 LLM Key；`LLM_API_KEY` 只在启用模型生成时需要。
+> **版本**: 3.4.4（已合入默认分支，尚未发布；最新 Release 为 `v3.4.3`）
+> **最后更新**: 2026-12-28
+> **适用场景**: 本地合成演示与自托管部署的故障排查。标准本地演示需要 Python 3.11+、Docker Engine 与 Docker Compose v2.24+；先运行 `python scripts/setup_full_env.py` 生成本地 `.env.full`，再用 `python scripts/compose_standard.py --project-name gaobao-demo up --build -d` 启动（MySQL / Redis / Java Gateway / Catalog / FastAPI / Vue / 质检 Worker），**无需 LLM Key**。无密钥时普通咨询使用确定性模板并显式降级。轻量 SQLite 开发演示使用 `data/demo.db`。
+> `LLM_API_KEY` / `RESEARCH_LLM_API_KEY` 仅在显式启用可选模型或受控研究时配置；默认合成演示不需要。
+> `docker-compose.prod.yml`、`scripts/setup_ssl.sh`、`scripts/backup_db.sh` 属于历史/兼容的 TLS 或 SQLite 辅助脚本，不是标准本地演示拓扑。
 > 本项目默认合成数据、RAG 默认启用（随仓原创合成语料），不构成生产 SLA 或真实志愿决策依据。
 
 ---
@@ -29,7 +29,7 @@
 
 **症状**：
 ```bash
-docker compose up -d
+python scripts/compose_standard.py --project-name gaobao-demo up -d
 # ERROR: for api: Container exited with code 1
 ```
 
@@ -37,21 +37,21 @@ docker compose up -d
 
 1. 查看日志：
 ```bash
-docker logs gaokao-api-prod --tail 50
+python scripts/compose_standard.py --project-name gaobao-demo logs api --tail 50
 ```
 
 2. 检查常见错误：
 
-**错误 A**: 缺少环境变量
+**错误 A**: 缺少本地标准环境文件
 ```
-ValueError: LLM_API_KEY is not set
+Run python scripts/setup_full_env.py first.
 ```
 **解决**：
 ```bash
-cp .env.example .env.production
-vim .env.production  # 填写 LLM_API_KEY
-docker compose restart
+GAOBAO_ADMIN_PASSWORD='choose-a-strong-password' python scripts/setup_full_env.py
+python scripts/compose_standard.py --project-name gaobao-demo up --build -d
 ```
+标准合成演示不需要 `LLM_API_KEY`。仅在按 README 显式启用可选真实模型开发模式时才配置模型密钥。
 
 **错误 B**: 端口被占用
 ```
@@ -60,21 +60,21 @@ OSError: [Errno 98] Address already in use
 **解决**：
 ```bash
 # 查找占用端口的进程
-sudo lsof -i :8000
+sudo lsof -i :80
 sudo kill <PID>
 
-# 或修改端口
-sed -i 's/8000:8000/8001:8000/' docker-compose.prod.yml
+# 或为标准 Compose 显式换 Nginx 端口
+GAOBAO_HTTP_PORT=18080 python scripts/compose_standard.py \
+  --project-name gaobao-demo up -d
 ```
 
-**错误 C**: 数据库文件权限问题
+**错误 C**: SQLite 轻量演示的数据文件权限问题
 ```
-PermissionError: [Errno 13] Permission denied: '/app/data/gaokao.db'
+PermissionError: [Errno 13] Permission denied: '/app/data/demo.db'
 ```
-**解决**：
+**解决**：标准 Compose 使用 MySQL 命名卷，不应出现该路径错误。若运行轻量 SQLite 演示，可修正 `data/` 权限或重建本地合成数据：
 ```bash
-sudo chown -R 1000:1000 data/
-docker compose restart
+python -m scripts.seed_demo_data --db data/demo.db --reset
 ```
 
 ---
@@ -83,19 +83,19 @@ docker compose restart
 
 **症状**：
 ```bash
-docker logs gaokao-nginx-prod
+python scripts/compose_standard.py --project-name gaobao-demo logs nginx
 # nginx: [emerg] bind() to 0.0.0.0:80 failed (98: Address already in use)
 ```
 
 **解决**：
 ```bash
-# 停止占用 80/443 端口的服务
+# 停止占用 80 端口的服务
 sudo systemctl stop apache2  # 如果有 Apache
 sudo fuser -k 80/tcp
-sudo fuser -k 443/tcp
 
-# 重启 Nginx
-docker compose restart nginx
+# 或显式换端口后再启动/重启标准 Compose
+GAOBAO_HTTP_PORT=18080 python scripts/compose_standard.py \
+  --project-name gaobao-demo up -d nginx
 ```
 
 ---
@@ -104,32 +104,28 @@ docker compose restart nginx
 
 **症状**：
 ```bash
-curl http://localhost:8000/api/v1/health
-# curl: (7) Failed to connect to localhost port 8000
+curl -fsS http://localhost/api/v1/health
+# curl: (7) Failed to connect to localhost port 80
 ```
 
 **诊断**：
 
-1. 检查容器状态：
+1. 检查容器状态（标准 Java overlay 只暴露 Nginx 的宿主机端口）：
 ```bash
-docker ps | grep gaokao
-# 如果状态是 "Restarting"，查看日志
-docker logs gaokao-api-prod --tail 100
+python scripts/compose_standard.py --project-name gaobao-demo ps
+# 如果状态异常，查看 API 日志
+python scripts/compose_standard.py --project-name gaobao-demo logs api --tail 100
 ```
 
 2. 检查依赖服务：
 ```bash
-# Redis（如果使用）
-docker exec -it gaokao-redis redis-cli ping
+# Redis
+python scripts/compose_standard.py --project-name gaobao-demo exec redis redis-cli ping
 
-# 数据库
-docker exec -it gaokao-api-prod python -c "
-from db.database import engine
-from sqlalchemy import text
-with engine.connect() as conn:
-    result = conn.execute(text('SELECT 1'))
-    print('DB OK:', result.scalar())
-"
+# 数据库 readiness 与 MySQL ping
+curl -fsS http://localhost/api/v1/health/ready
+python scripts/compose_standard.py --project-name gaobao-demo exec mysql \
+  sh -c 'mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent'
 ```
 
 ---
@@ -143,41 +139,29 @@ with engine.connect() as conn:
 sqlalchemy.exc.OperationalError: database is locked
 ```
 
-**原因**：SQLite WAL 模式未启用或并发过高。
+**原因**：标准本地演示使用 MySQL 8.4；出现 `database is locked` 通常说明你在使用轻量 SQLite 演示（`data/demo.db`），且 WAL 模式未启用或本地并发过高。标准演示的连接问题应检查 MySQL / Redis 容器健康状态与 `.env.full`。
 
 **解决**：
 
-1. 检查 WAL 模式：
+1. 标准演示确认数据库与 API readiness：
 ```bash
-docker exec -it gaokao-api-prod python -c "
-from db.database import engine
-from sqlalchemy import text
-with engine.connect() as conn:
-    result = conn.execute(text('PRAGMA journal_mode'))
-    print('Journal mode:', result.scalar())
-"
-# 预期输出: wal
+python scripts/compose_standard.py --project-name gaobao-demo ps
+curl -fsS http://localhost/api/v1/health/ready
 ```
 
-2. 如果不是 WAL，手动启用：
+2. 轻量 SQLite 演示检查并启用 WAL（本地运行 API 时）：
 ```bash
-docker exec -it gaokao-api-prod python -c "
+python -c "
 from db.database import engine
 from sqlalchemy import text
 with engine.connect() as conn:
+    print('Journal mode:', conn.execute(text('PRAGMA journal_mode')).scalar())
     conn.execute(text('PRAGMA journal_mode=WAL'))
     conn.commit()
 "
 ```
 
-3. 优化并发设置：
-```python
-# 在 db/database.py 中调整
-connect_args = {
-    'timeout': 30,  # 增加到 30 秒
-    'check_same_thread': False
-}
-```
+3. 降低本地 SQLite 演示并发，或按 README 切换到标准 MySQL 演示。
 
 ---
 
@@ -188,28 +172,18 @@ connect_args = {
 sqlite3.DatabaseError: database disk image is malformed
 ```
 
+该错误仅适用于轻量 SQLite 开发演示 `data/demo.db`；标准本地演示使用 MySQL 8.4 命名卷。
+
 **解决**：
 
-1. 从备份恢复：
+1. 停止使用该文件的服务，然后重新生成合成数据（会清空本地演示数据）：
 ```bash
-# 停止服务
-docker compose down
-
-# 找到最新备份
-ls -lt backups/ | head -5
-
-# 恢复备份
-gunzip backups/gaokao_db_YYYYMMDD_HHMMSS.sql.gz
-cp backups/gaokao_db_YYYYMMDD_HHMMSS.sql data/gaokao.db
-
-# 重启服务
-docker compose up -d
+python -m scripts.seed_demo_data --db data/demo.db --reset
 ```
 
-2. 验证数据完整性：
-```bash
-docker exec -it gaokao-api-prod python scripts/validate_data.py
-```
+2. 若确有本地备份，先停止服务再恢复对应文件；`scripts/backup_db.sh` 是历史 SQLite 辅助脚本，固定面向 `data/gaokao.db`，不适用于标准 MySQL 卷。
+
+3. 标准 MySQL 演示按 MySQL 备份/恢复流程处理命名卷，不要用 SQLite 文件覆盖 MySQL 卷。
 
 ---
 
@@ -219,36 +193,29 @@ docker exec -it gaokao-api-prod python scripts/validate_data.py
 
 **诊断**：
 
-1. 检查慢查询：
+1. 标准 MySQL 演示：检查 API / MySQL 日志，并对目标查询执行 `EXPLAIN`；不要对 MySQL 执行 SQLite `PRAGMA`。
 ```bash
-docker exec -it gaokao-api-prod python -c "
+python scripts/compose_standard.py --project-name gaobao-demo logs api --tail 100
+```
+
+2. 轻量 SQLite 演示（`data/demo.db`）可启用查询分析：
+```bash
+python -c "
 from db.database import engine
 from sqlalchemy import text
 with engine.connect() as conn:
-    # 启用查询分析
     conn.execute(text('PRAGMA analysis_limit=1000'))
     conn.execute(text('ANALYZE'))
 "
 ```
 
-2. 添加缺失索引：
-```bash
-docker exec -it gaokao-api-prod python -c "
-from db.database import engine
-from sqlalchemy import text
-with engine.connect() as conn:
-    # 检查索引
-    conn.execute(text('''
-        CREATE INDEX IF NOT EXISTS idx_scores_school_province 
-        ON scores(school_name, province);
-    '''))
-    conn.commit()
-"
-```
+3. Schema 与索引由 `db/models.py` 和 `migrations/versions/`（单一 Alembic owner）维护；不要在生产/共享库手工建索引。SQL 访问仍使用活动的 `legacy/gaokao_data.py` 适配层与 `db/crud.py`。
 
 ---
 
 ## 3. LLM API 问题
+
+> 默认合成演示无需 LLM Key，无密钥时普通咨询走确定性模板并显式降级。本章仅适用于按 README 显式启用可选真实模型 / 受控研究的部署。
 
 ### Q3.1: LLM API 调用失败
 
@@ -259,10 +226,10 @@ openai.APIError: Connection error
 
 **诊断**：
 
-1. 检查 API Key：
+1. 检查仅在可选模型模式中显式配置的 API Key：
 ```bash
-echo $LLM_API_KEY | wc -c
-# 应该 > 20 字符
+echo "$LLM_API_KEY" | wc -c
+# 应该 > 20 字符；默认合成演示为 0 是预期行为
 ```
 
 2. 测试连通性：
@@ -284,9 +251,10 @@ curl -X POST https://api.deepseek.com/v1/chat/completions \
 
 **解决**：
 
-- API Key 过期：重新生成并更新 `.env.production`
+- API Key 过期：重新生成并在可选模型模式的环境中更新（不要把 Key 写入仓库、日志、截图或 URL）
 - 配额耗尽：充值或切换到备用提供商
 - 网络问题：检查防火墙/代理设置
+- 若只是本地合成演示无法回答：这是无密钥时的预期确定性降级，不是启动故障
 
 ---
 
@@ -299,29 +267,23 @@ curl -X POST https://api.deepseek.com/v1/chat/completions \
 1. 启用 RAG 缓存：
 ```bash
 # 检查 Redis 是否运行
-docker exec -it gaokao-redis redis-cli ping
+python scripts/compose_standard.py --project-name gaobao-demo exec redis redis-cli ping
 
 # 查看缓存命中率
-docker exec -it gaokao-api-prod python -c "
+python scripts/compose_standard.py --project-name gaobao-demo exec api python -c "
 from server.services.rag_cache import get_rag_cache
 cache = get_rag_cache()
 print(cache.get_stats())
 "
 ```
 
-2. 调整模型参数：
+2. 调整可选模型参数（`config/llm_providers.yaml`）：
 ```yaml
-# config/llm_providers.yaml
 temperature: 0.7  # 降低到 0.5-0.7
 max_tokens: 512   # 减少到 256-512
 ```
 
-3. 使用更快的模型：
-```bash
-# 从 deepseek-chat 切换到 deepseek-coder（更快）
-sed -i 's/deepseek-chat/deepseek-coder/' .env.production
-docker compose restart
-```
+3. 显式切换到配置中的更快的模型或 provider，并重启对应服务；不要依赖未验证的模型名替换。
 
 ---
 
@@ -335,13 +297,13 @@ docker compose restart
 
 1. 检查内存泄漏：
 ```bash
-docker stats gaokao-api-prod
-# 观察 RES 内存是否持续增长
+python scripts/compose_standard.py --project-name gaobao-demo stats
+# 观察 api / worker 的 RES 内存是否持续增长
 ```
 
 2. 查看 Python 对象：
 ```bash
-docker exec -it gaokao-api-prod python -c "
+python scripts/compose_standard.py --project-name gaobao-demo exec api python -c "
 import tracemalloc
 tracemalloc.start()
 # ... 执行一些操作 ...
@@ -356,17 +318,10 @@ for stat in top_stats[:10]:
 
 1. 重启服务（临时）：
 ```bash
-docker compose restart api
+python scripts/compose_standard.py --project-name gaobao-demo restart api
 ```
 
-2. 限制内存：
-```yaml
-# docker-compose.prod.yml
-deploy:
-  resources:
-    limits:
-      memory: 1G  # 硬限制
-```
+2. 本地部署可设置容器内存限制；标准 Compose 不是生产容量/SLA 承诺。
 
 3. 优化向量索引加载：
 ```python

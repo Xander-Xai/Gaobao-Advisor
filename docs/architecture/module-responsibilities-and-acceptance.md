@@ -17,7 +17,7 @@
 | Context and memory | `server/agent/chat_context.py`, `session_compaction_store.py`, `context_policy.py`, `memory_manager.py`, `server/user_memory.py` | Bounded history, untrusted summaries, session snapshots, explicit owner-scoped preferences | Unit/integration and opt-in tests exist; provider savings and production privacy acceptance are not measured |
 | Skills | `skills/`, `skills/service.py`, `server/graph/nodes/quality_nodes.py` | Select and place methodology/safety content without changing fact authority or permissions | Context-construction tests cover current paths; Skills are not factual evidence or tool grants |
 | Evaluation and optimization | `benchmarks/`, `tests/test_authorized_research_eval.py`, `tests/test_harness_optimizer.py` | Independent task contracts, synthetic SQL oracle, trace checks, paired runs, review gate | CI evidence is synthetic or scripted; actual model/dataset/business evaluations are tracked separately by #104 and #147 |
-| Java services and data | `java-services/`, `docker-compose.java.yml`, `docker-compose.industrial.yml` | Java Gateway and read-only Catalog; MySQL/Redis are standard local stack dependencies | CI verifies synthetic/local integration; industrial TLS, real-data rights, external operational acceptance, and production SLO remain open |
+| Java services and data | `java-services/`, `docker-compose.java.yml`, `docker-compose.industrial.yml` | Java Gateway, read-only Catalog (`gaobao_reader` pool), and admin admissions-import governance write path (`gaobao_writer` pool); MySQL/Redis are standard local stack dependencies | CI verifies synthetic/local integration; industrial TLS, real-data rights, external operational acceptance, and production SLO remain open |
 | Vue research workbench | `frontend/src/views/ChatView.vue`, `frontend/src/components/chat/ChatResearchRequest.vue`, `frontend/src/components/admin/AdminAuthorizedResearchPanel.vue` | Explicit scope request, actual TaskRun status, approval and private result views | Frontend tests and CI pass; displayed lifecycle is not evidence that a real provider or approved dataset was used |
 
 ## Required invariants
@@ -72,7 +72,7 @@ The authoritative runtime owners are:
 | Server-side answer orchestration | `server/quality/` (depends on `quality/`) |
 | Complex admissions research | `server/agent/admissions_deepagents.py` and the managed TaskRun lifecycle |
 | Java ingress | `java-services/gateway/` |
-| Java deterministic read model | `java-services/catalog/` (admissions history, majors, provenance) |
+| Java deterministic read/write boundary | `java-services/catalog/` (read-only `gaobao_reader` pool for admissions history/majors/provenance + dedicated `gaobao_writer` pool for admin import-validate-review-publish) |
 | Schema and migrations | `db/models.py` + `migrations/versions/` (one Alembic owner; Java never writes DDL) |
 | Synthetic corpus | `knowledge/synthetic_demo/` |
 | Evaluation | `benchmarks/` |
@@ -80,8 +80,10 @@ The authoritative runtime owners are:
 
 Compatibility surfaces:
 
-- `legacy/` retains the historical Streamlit dashboard and legacy agent modules
-  imported by tests/offline scripts. It is not the public API/SSE path.
+- `legacy/gaokao_data.py` and `legacy/utils.py` remain **active** SQL/helper
+  adapters imported by `server/` and tests. The historical Streamlit dashboard
+  (`legacy/admin.py`, `.streamlit/`, `requirements-legacy-admin.*`) and dead
+  `legacy/agent.py` were removed in PRs `#281` and `#283`.
 - `legacy/h5/` is the archived static mobile demo with no runtime consumer.
 - Removed in this round: root `agent.py`, `gaokao_data.py`, `ratelimit.py` and
   `kb_retriever.py` re-export shims. Remaining scripts import
@@ -104,8 +106,9 @@ Deployment/ingress profiles:
 
 Dependency direction: `frontend` → Gateway → (Catalog or FastAPI); FastAPI →
 graph → services → db/quality/corpus; `quality/` is standalone and does not
-import `server/`; Java Catalog only reads MySQL and never migrates or calls a
-model.
+import `server/`; Java Catalog reads MySQL over a `SELECT`-only reader pool and
+only writes `admission_scores` through its dedicated least-privilege admin
+import publish pool (never runs DDL migrations or calls a model).
 
 ## External acceptance gates
 
