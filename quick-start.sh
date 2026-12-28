@@ -38,12 +38,29 @@ fi
 echo "✓ Docker and Docker Compose are available"
 echo ""
 
+get_env_file_value() {
+    local key="$1"
+    local line value
+    line="$(grep -E "^${key}=" .env.production | tail -n 1 || true)"
+    value="${line#*=}"
+    value="${value%$'\r'}"
+    if [[ ${#value} -ge 2 ]]; then
+        if [[ "${value:0:1}" == '"' && "${value: -1}" == '"' ]]; then
+            value="${value:1:${#value}-2}"
+        elif [[ "${value:0:1}" == "'" && "${value: -1}" == "'" ]]; then
+            value="${value:1:${#value}-2}"
+        fi
+    fi
+    printf '%s' "$value"
+}
+
 # Setup environment
 echo "[2/6] Setting up environment..."
 if [[ ! -f .env.production ]]; then
     cp .env.example .env.production
+    chmod 600 .env.production
     echo "✓ Created .env.production from template"
-    
+
     # Generate SESSION_SECRET
     SECRET=$(openssl rand -hex 32)
     sed -i "s/^SESSION_SECRET=.*/SESSION_SECRET=$SECRET/" .env.production
@@ -51,6 +68,37 @@ if [[ ! -f .env.production ]]; then
 else
     echo "✓ .env.production already exists"
 fi
+
+SESSION_SECRET_VALUE="$(get_env_file_value SESSION_SECRET)"
+if [[ -z "$SESSION_SECRET_VALUE" ]]; then
+    echo "ERROR: SESSION_SECRET must be set in .env.production" >&2
+    exit 1
+fi
+
+ADMIN_TOKEN_SECRET_VALUE="$(get_env_file_value ADMIN_TOKEN_SECRET)"
+if [[ ${#ADMIN_TOKEN_SECRET_VALUE} -lt 32 ]]; then
+    echo "ERROR: ADMIN_TOKEN_SECRET must be set in .env.production (>=32 characters)" >&2
+    exit 1
+fi
+
+ADMIN_USERS_JSON_VALUE="$(get_env_file_value ADMIN_USERS_JSON)"
+if [[ -z "$ADMIN_USERS_JSON_VALUE" ]]; then
+    echo "ERROR: ADMIN_USERS_JSON must be set in .env.production" >&2
+    exit 1
+fi
+
+CORS_ORIGINS_VALUE="$(get_env_file_value CORS_ORIGINS)"
+if [[ -z "$CORS_ORIGINS_VALUE" || "$CORS_ORIGINS_VALUE" == "*" ]]; then
+    echo "ERROR: CORS_ORIGINS must list explicit frontend origins in .env.production" >&2
+    exit 1
+fi
+
+GRAFANA_ADMIN_PASSWORD_VALUE="${GRAFANA_ADMIN_PASSWORD:-$(get_env_file_value GRAFANA_ADMIN_PASSWORD)}"
+if [[ -z "$GRAFANA_ADMIN_PASSWORD_VALUE" || "$GRAFANA_ADMIN_PASSWORD_VALUE" == "admin" ]]; then
+    echo "ERROR: GRAFANA_ADMIN_PASSWORD must be set to a non-default value in the environment or .env.production" >&2
+    exit 1
+fi
+export GRAFANA_ADMIN_PASSWORD="$GRAFANA_ADMIN_PASSWORD_VALUE"
 echo ""
 
 # Setup SSL
@@ -86,7 +134,7 @@ fi
 
 # Data validation
 echo "Validating data..."
-docker exec -it gaokao-api-prod python scripts/validate_data.py | head -20
+docker exec gaokao-api-prod python scripts/validate_data.py | sed -n '1,20p'
 echo ""
 
 # Display summary
@@ -96,7 +144,7 @@ echo "=========================================="
 echo ""
 echo "Service URLs:"
 echo "  API:          https://$DOMAIN/api/v1"
-echo "  Grafana:      http://localhost:3000 (admin/admin)"
+echo "  Grafana:      http://localhost:3000 (admin / see GRAFANA_ADMIN_PASSWORD)"
 echo "  Prometheus:   http://localhost:9090"
 echo "  Alertmanager: http://localhost:9093"
 echo ""
