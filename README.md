@@ -4,15 +4,14 @@ Evidence-Grounded AI Advisor & Governed Research Agent — 面向中国高考志
 
 [![CI](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/codeql.yml)
-[![Version](https://img.shields.io/badge/version-3.4.4%20merged%20not%20released-blue.svg)](server/__init__.py)
-[![Release](https://img.shields.io/badge/release-v3.4.3-informational.svg)](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.3)
+[![Version](https://img.shields.io/badge/version-3.4.4-blue.svg)](server/__init__.py)
+[![Release](https://img.shields.io/badge/release-v3.4.4-informational.svg)](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.4)
 [![License](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](pyproject.toml)
 
 > 仓库随附的招生数据与知识语料均为**合成演示内容**，**不能用于真实志愿决策**。
 > 真实数据授权、独立人工 Gold、生产 UAT 与 SLO 均未完成，生产状态为 **HOLD**；
-> 代码版本 `3.4.4` 已合入默认分支但尚未发布，最新已发布 Release 为 `v3.4.3`。
-> 默认分支当前基线为 `master` `5d52525`（PR `#278`–`#283` 已合入：依赖安全整改移除 `orjson` 并提高最低支持版本至 Python 3.11、移除未发货遗留 Streamlit 后台及 `legacy/agent.py`、前端依赖更新；CI `52149716659` 全部 12 项与 CodeQL `52149716665` 均为 `success`）。2026-12-28 十八维工程收尾整改位于独立分支 `closeout/engineering-delivery-20261228`（待合入 PR 与精确 SHA CI 复验）；当前状态以 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) 为准，评测口径以
+> 最新已发布 Release 为 [`v3.4.4`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.4)（tag 指向 `df87f31`，PR `#284` 十八维工程收尾已合入 `master`；`CI` `52298112309`、`CodeQL` `52298112366`、`Java Services` `52298112420` 与发布工作流 `52300173494` 均已通过，附签名镜像与 CycloneDX SBOM；6 个外部验收 Issue `#104/#147/#204/#216/#219/#220` 保持 OPEN）。当前状态以 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) 为准，评测口径以
 > [`docs/evaluation/INDEX.md`](docs/evaluation/INDEX.md) 为准。
 
 ## Product Demo

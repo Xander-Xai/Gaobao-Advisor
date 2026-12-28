@@ -5,14 +5,36 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4 merged 2026-12-10; V4.1 closure 2026-12-10; V5.1 closeout 2026-12-11; dependency-security remediation merged 2026-12-15; legacy cleanup & frontend dep bumps merged through PR #283; 18-dimension engineering closeout branch prepared 2026-12-28)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4/V4.1 merged 2026-12-10; V5.1 closeout 2026-12-11; dependency-security remediation merged 2026-12-15; PR #279–#283 merged; 18-dimension engineering closeout merged via PR #284 and Release v3.4.4 published 2026-12-28)
 
-- **18-dimension engineering closeout (2026-12-28, branch `closeout/engineering-delivery-20261228`, NOT yet merged to `master`):**
+- **Formal Release `v3.4.4` (2026-12-28, current):** PR `#284`
+  (`closeout/engineering-delivery-20261228`, exact PR head `4f7a48c`, **19/19**
+  checks green) was squash-merged into `master` as **`df87f31622364315ed85f5a00508a8ab4e4f7475`**.
+  All three default-branch workflows on `df87f31` passed:
+  [CI `52298112309`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52298112309),
+  [CodeQL `52298112366`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52298112366),
+  and [Java Services `52298112420`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52298112420)
+  (including `java-compose-smoke`). Annotated tag **`v3.4.4`** points to
+  `df87f31` (never moved); dry-run Release
+  [`52299661707`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52299661707)
+  and publish Release
+  [`52300173494`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52300173494)
+  both succeeded. Published GitHub Release:
+  [`v3.4.4`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.4)
+  (`2026-12-28T13:02:20Z`), signed image
+  `ghcr.io/xander-xai/gaobao-advisor@sha256:17a99d0d6d1f65706eb76b40cf02ff049281420ef8c3bf86f92add597ac2af7d`
+  (Cosign keyless OIDC; Trivy HIGH/CRITICAL gate passed), CycloneDX SBOM asset
+  `sbom-df87f31622364315ed85f5a00508a8ab4e4f7475.json` (`1,528,261` bytes,
+  `sha256:a4241dac72b1cec1d403dd850d5cacf25862713d5c1203ba684115ef7fe98932`).
+  **Governance:** `FROZEN`. **Engineering/Demo:** `PASS`. **Version:**
+  `RELEASED (v3.4.4)`. **Production:** **`HOLD`** (6 external acceptance
+  Issues `#104`, `#147`, `#204`, `#216`, `#219`, `#220` remain **`OPEN`**).
+- **18-dimension engineering closeout (2026-12-28, merged via PR #284 as `df87f31`):**
   baseline locked at `master` `5d525259722eeeca3eb56cd6bc8ebff438a54d8f`
-  (`v3.4.4` unreleased; 18 commits / 87 files ahead of published release
-  `v3.4.3`). Completed read-only 6-domain/18-dimension audit, independent
-  triage (P0/P1/P2), TDD-verified fixes (`01`–`07`, `09`–`12`, plus independent
-  dual-axis review fixes `a24e37f`), and doc sync:
+  (18 commits / 87 files ahead of prior release `v3.4.3`). Completed read-only
+  6-domain/18-dimension audit, independent triage (P0/P1/P2), TDD-verified
+  fixes (`01`–`07`, `09`–`12`, plus independent dual-axis review fixes
+  `a24e37f`), CI lint/format fixes (`b6c7492`, `4f7a48c`), and doc sync:
   - **P0 security (`#01`, `5f6982d` + `a24e37f`):** escaped untrusted student
     fields in `server/report/cover.py`, added SVG/HTML restrictive CSP +
     `nosniff` on `/api/v1/report/*`, blocked CSP nonce regex-stamping on
@@ -55,11 +77,11 @@ snapshots as current status.
     serialization — passed on Python 3.11 `.venv`). Local Docker Compose,
     MySQL/Redis live tests, Java/Maven build+IT, and paid model calls are
     **`NOT_RUN`** locally (`DOCKER=DOWN`, JDK/Maven absent, no paid calls).
-  - **Status:** Feature **`FROZEN`**; Engineering/Demo **`PASS`** (pending
-    merge & exact-SHA CI on this branch); Version **`RELEASE READY`** (no tag
-    or release created without Owner approval); Production **`HOLD`** (6
-    external Issues `#104/#147/#204/#216/#219/#220` remain **OPEN**).
-- **Default branch (`master`, 2026-12-28):** GitHub `master` is `5d52525`
+  - **Status:** Feature **`FROZEN`**; Engineering/Demo **`PASS`**;
+    Version **`RELEASED (v3.4.4)`** (tag `v3.4.4` → `df87f31`); Production
+    **`HOLD`** (6 external Issues `#104/#147/#204/#216/#219/#220` remain
+    **OPEN**).
+- **Prior pre-PR-#284 baseline (`master`, 2026-12-28, historical):** GitHub `master` was `5d52525`
   (`refactor(legacy): remove dead legacy/agent.py and migrate live slot tests (Option B) (#283)`).
   Merged PRs after `43ef12f` (`#278`): `#279` (`23c2ab4`, status docs),
   `#281` (`02a1699`, D-1 Option B removal of unused legacy Streamlit dashboard
@@ -198,7 +220,7 @@ snapshots as current status.
   time of the check. The [candidate record](governance/v51-release-candidate-20261211.md)
   is a historical pre-merge snapshot.
 
-- **Formal Release:** `v3.4.3` → commit `5828036` (annotated tag; GitHub
+- **Prior Formal Release (superseded by `v3.4.4`):** `v3.4.3` → commit `5828036` (annotated tag; GitHub
   Release published 2026-12-10 with SBOM and signed image).
 - **Earlier verified baseline:** `master` was `d55f745`
   (`fix(catalog): arbitrate publish counts atomically under concurrency`, PR
@@ -215,7 +237,7 @@ snapshots as current status.
   subtask granularity; one superseded pre-v3.3.0 governance report was removed
   from the tracked tree (its text remains in Git history and in the external
   ledger). No runtime, contract, evaluation or release artifact changed.
-- **Governance:** `FROZEN`. **Formal Release:** `v3.4.3` `PUBLISHED`.
+- **Governance (snapshot as of 2026-12-10):** `FROZEN`. **Formal Release (2026-12-10):** `v3.4.3` `PUBLISHED` (superseded by `v3.4.4` on 2026-12-28).
   **Production:** `HOLD` (`PRODUCTION_VALIDATED` is not claimed).
 - **Owner review:** Xander's Owner review is complete (owner-attested; recorded
   in the evaluation attestation).
