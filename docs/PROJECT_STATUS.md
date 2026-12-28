@@ -5,22 +5,42 @@ checked-in implementation and evidence boundaries, not a promise of production
 service. Verify live GitHub state at the time of use; do not copy old audit
 snapshots as current status.
 
-## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4/V4.1 merged 2026-12-10; V5.1 closeout 2026-12-11; dependency-security remediation merged 2026-12-15; PR #279–#283 merged; 18-dimension closeout + Release v3.4.4 2026-12-28; P2 hygiene & supply-chain hardening PR #286–#289 merged, v3.4.5 release candidate 2026-12-29)
+## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4/V4.1 merged 2026-12-10; V5.1 closeout 2026-12-11; dependency-security remediation merged 2026-12-15; PR #279–#283 merged; 18-dimension closeout + Release v3.4.4 2026-12-28; P2 hygiene & supply-chain hardening PR #286–#290 merged, Release v3.4.5 2026-12-29)
 
-- **Patch Release Candidate `v3.4.5` (2026-12-29):** includes merged PRs
+- **Formal Release `v3.4.5` (2026-12-29):** includes merged PRs
   `#286` (`10a694a`, CI paths / Ruff rationale / `ws` fix), `#287` (`6b464db`,
   silent fallback warnings / supervisor cancel await / ORM docstring / dead-file
   cleanup), `#288` (`59c17f7`, `scripts/README.md` 50-file index /
   `requirements.lock` 2,820 SHA-256 hashes / digest-pinned Python base images /
   `Dockerfile.research-worker` OS upgrade), `#289` (`e0c643c`, `jsdom`
-  `25.0.1` → `29.1.1`, full `npm audit` **0 vulnerabilities**), and `WP05-13`
+  `25.0.1` → `29.1.1`, full `npm audit` **0 vulnerabilities**), and release
+  PR `#290` (`8ed96f1e9207bb067ee0fd7e4ecd30c4a257e486`, `chore(release):
+  prepare v3.4.5 patch release (PR #286-#289)`), plus `WP05-13`
   branch-protection hardening (**13 → 16** required checks, `strict: true`).
-  Pre-release `master` `e0c643c` passed [CI `52345243419`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52345243419)
+  Exact-SHA workflows on `8ed96f1` passed:
+  [CI `52346990267`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52346990267)
+  (12/12), [CodeQL `52346990354`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52346990354)
+  (3/3), [Java Services `52347028597`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52347028597)
+  (3/3, including `java-compose-smoke`), dry-run Release
+  [`52347028502`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52347028502)
+  (`success`; publish job `skipped`), and publish Release
+  [`52347615149`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52347615149)
+  (3/3 `success`). Annotated tag **`v3.4.5`** points to `8ed96f1`.
+  Published GitHub Release:
+  [`v3.4.5`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.5)
+  (`2026-12-28T17:29:38Z`), signed image
+  `ghcr.io/xander-xai/gaobao-advisor@sha256:c9c2f05873a7e2b6a2a1993bcfdd366ea606141520311447ae92020e9de890e6`
+  (Cosign keyless OIDC; Trivy HIGH/CRITICAL gate passed; no SLSA provenance
+  attestation), CycloneDX SBOM asset
+  `sbom-8ed96f1e9207bb067ee0fd7e4ecd30c4a257e486.json` (`1,528,261` bytes,
+  `sha256:12a8c87303abbc47f3fcfea80b9ed4e4a4b5c36bdc113340d7f226f747bd51bf`).
+  Pre-release `master` `e0c643c` passed
+  [CI `52345243419`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52345243419)
   (12/12) and [CodeQL `52345243703`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52345243703).
-  **Governance:** `FROZEN`. **Engineering/Demo:** `PASS`. **Production:**
-  **`HOLD`** (6 external acceptance Issues `#104`, `#147`, `#204`, `#216`,
-  `#219`, `#220` remain **`OPEN`**).
-- **Formal Release `v3.4.4` (2026-12-28, prior published until `v3.4.5` tag/publish completes):** PR `#284`
+  **Governance:** `FROZEN`. **Engineering/Demo:** `PASS`. **Version:**
+  `RELEASED (v3.4.5)`. **Production:** **`HOLD`** (6 external acceptance
+  Issues `#104`, `#147`, `#204`, `#216`, `#219`, `#220` remain **`OPEN`**).
+- **Prior Formal Release `v3.4.4` (2026-12-28, superseded by `v3.4.5`):** PR `#284`
   (`closeout/engineering-delivery-20261228`, exact PR head `4f7a48c`, **19/19**
   checks green) was squash-merged into `master` as **`df87f31622364315ed85f5a00508a8ab4e4f7475`**.
   All three default-branch workflows on `df87f31` passed:

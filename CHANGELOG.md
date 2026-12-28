@@ -4,8 +4,14 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
-## v3.4.5 — release candidate (2026-12-29, PR #286–#289)
+## v3.4.5 — released (2026-12-29, tag `v3.4.5` → `8ed96f1`, PR #286–#290)
 
+Published GitHub Release:
+[`v3.4.5`](https://github.com/Xander-Xai/Gaobao-Advisor/releases/tag/v3.4.5)
+(`ghcr.io/xander-xai/gaobao-advisor@sha256:c9c2f05873a7e2b6a2a1993bcfdd366ea606141520311447ae92020e9de890e6`,
+Cosign keyless OIDC signature, CycloneDX SBOM asset
+`sbom-8ed96f1e9207bb067ee0fd7e4ecd30c4a257e486.json`
+`sha256:12a8c87303abbc47f3fcfea80b9ed4e4a4b5c36bdc113340d7f226f747bd51bf`).
 Maintenance and supply-chain hardening patch release on top of `v3.4.4`.
 Production remains **HOLD** (`#104/#147/#204/#216/#219/#220` OPEN).
 

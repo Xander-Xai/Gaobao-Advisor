@@ -1,7 +1,7 @@
 # 故障排查手册 (FAQ)
 
-> **版本**: 3.4.5（准备发布；上一正式 Release 为 `v3.4.4`）
-> **最后更新**: 2026-12-28
+> **版本**: 3.4.5（已发布 Release `v3.4.5`；上一正式 Release 为 `v3.4.4`）
+> **最后更新**: 2026-12-29
 > **适用场景**: 本地合成演示与自托管部署的故障排查。标准本地演示需要 Python 3.11+、Docker Engine 与 Docker Compose v2.24+；先运行 `python scripts/setup_full_env.py` 生成本地 `.env.full`，再用 `python scripts/compose_standard.py --project-name gaobao-demo up --build -d` 启动（MySQL / Redis / Java Gateway / Catalog / FastAPI / Vue / 质检 Worker），**无需 LLM Key**。无密钥时普通咨询使用确定性模板并显式降级。轻量 SQLite 开发演示使用 `data/demo.db`。
 > `LLM_API_KEY` / `RESEARCH_LLM_API_KEY` 仅在显式启用可选模型或受控研究时配置；默认合成演示不需要。
 > `docker-compose.prod.yml`、`scripts/setup_ssl.sh`、`scripts/backup_db.sh` 属于历史/兼容的 TLS 或 SQLite 辅助脚本，不是标准本地演示拓扑。
