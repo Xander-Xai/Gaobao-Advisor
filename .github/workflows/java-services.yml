@@ -13,6 +13,7 @@ on:
       - 'server/routes/health.py'
       - 'server/middleware/ratelimit.py'
       - 'db/database.py'
+      - 'migrations/**'
       - 'benchmarks/load/**'
       - '.github/workflows/java-services.yml'
   pull_request:
@@ -26,6 +27,7 @@ on:
       - 'server/routes/health.py'
       - 'server/middleware/ratelimit.py'
       - 'db/database.py'
+      - 'migrations/**'
       - 'benchmarks/load/**'
       - '.github/workflows/java-services.yml'
 

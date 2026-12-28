@@ -141,6 +141,8 @@ constraint-dependencies = [
 # still checked and formatted by `ruff check .` / `ruff format --check .`.
 extend-exclude = [".claude", "*.md"]
 line-length = 120
+# Kept at py310 to avoid repo-wide UP017 (timezone.utc -> datetime.UTC) churn;
+# the runtime support floor is enforced by requires-python = ">=3.11".
 target-version = "py310"
 
 [tool.ruff.lint]
