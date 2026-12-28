@@ -6,14 +6,21 @@
         {{ s.icon }} {{ s.label }}
       </button>
     </div>
-    <a
-      href="/data"
+    <RouterLink
+      v-if="chat.currentSessionId"
+      :to="{ name: 'profile', params: { sessionId: chat.currentSessionId } }"
       class="rounded-full border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-    >数据浏览</a>
+    >用户画像</RouterLink>
+    <RouterLink
+      to="/data"
+      class="rounded-full border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+    >数据浏览</RouterLink>
   </div>
 </template>
 
 <script setup>
 import { useSceneStore } from '../../stores/scene'
+import { useChatStore } from '../../stores/chat'
 const scene = useSceneStore()
+const chat = useChatStore()
 </script>

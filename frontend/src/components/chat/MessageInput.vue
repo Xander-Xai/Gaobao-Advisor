@@ -21,14 +21,16 @@
 <script setup>
 import { ref } from 'vue'
 import { useChatStore } from '../../stores/chat'
+import { useSceneStore } from '../../stores/scene'
 import { useVoiceStore } from '../../stores/voice'
 const chat = useChatStore()
+const scene = useSceneStore()
 const voiceStore = useVoiceStore()
 const input = ref('')
 async function send() {
   const text = input.value.trim()
   if (!text || chat.isStreaming) return
   input.value = ''
-  await chat.sendMessage(text)
+  await chat.sendMessage(text, scene.current)
 }
 </script>

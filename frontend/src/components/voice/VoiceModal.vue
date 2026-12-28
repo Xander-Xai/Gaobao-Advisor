@@ -57,6 +57,7 @@ import { computed, watch } from 'vue'
 import { useVoice } from '../../composables/useVoice'
 import { useVoiceStore } from '../../stores/voice'
 import { useChatStore } from '../../stores/chat'
+import { useSceneStore } from '../../stores/scene'
 import VoiceRipple from './VoiceRipple.vue'
 import LiveSubtitle from './LiveSubtitle.vue'
 
@@ -68,6 +69,7 @@ const props = defineProps({
 
 const voiceStore = useVoiceStore()
 const chatStore = useChatStore()
+const sceneStore = useSceneStore()
 const { isConnected, isMuted, phase, liveUserText, liveAssistantText, connect, disconnect } = useVoice()
 
 // Backend rejects ws connections with code 4001 when token is missing.
@@ -75,7 +77,7 @@ const { isConnected, isMuted, phase, liveUserText, liveAssistantText, connect, d
 // must send at least one text message before voice mode can authenticate.
 const canConnect = computed(() => Boolean(chatStore.sessionToken))
 const effectiveSessionId = computed(() => props.sessionId || chatStore.currentSessionId)
-const effectiveScene = computed(() => props.scene || 'gaokao')
+const effectiveScene = computed(() => props.scene || sceneStore.current || chatStore.currentScene || 'gaokao')
 
 const statusText = computed(() => {
   if (!canConnect.value) return '请先发送一条消息建立会话'

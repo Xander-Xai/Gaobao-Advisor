@@ -129,7 +129,7 @@ function createRun(): void {
   if (!ids.every(id => Number.isSafeInteger(id) && id > 0) || ids[0] === ids[1] ||
       !Number.isInteger(start) || !Number.isInteger(end) || start < 2000 || end > 2100 || end < start || end - start > 4 ||
       !province.value || !subject.value || !batch.value || !approvalRef.value ||
-      !/^openai:[A-Za-z0-9_.-]{2,100}$/.test(model.value) || !/^sha256:[0-9a-f]{64}$/.test(image.value)) {
+      !/^openai:[A-Za-z0-9][A-Za-z0-9_.-]{1,79}(?:\/[A-Za-z0-9][A-Za-z0-9_.-]{0,79})?$/.test(model.value) || !/^sha256:[0-9a-f]{64}$/.test(image.value)) {
     error.value = '请核对两个不同院校、专业、科类及不超过五年的范围，以及模型、镜像和授权编号。'
     return
   }
