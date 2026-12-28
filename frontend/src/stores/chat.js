@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 import { chatAPI } from '../api/client'
+import { useSceneStore } from './scene'
 
 // Bucket used before any session is selected (direct test/component use).
 const UNBOUND_VIEW = ''
@@ -115,11 +116,19 @@ export const useChatStore = defineStore('chat', () => {
     memoryEnabled.value = Boolean(token)
   }
 
-  function createSession(scene = 'gaokao') {
+  const currentScene = computed(() => {
+    const entry = sessions.value.find(s => s.id === currentSessionId.value)
+    return entry?.scene || useSceneStore().current || 'gaokao'
+  })
+
+  function createSession(scene = null) {
+    const sceneStore = useSceneStore()
+    const resolvedScene = scene || sceneStore.current || 'gaokao'
+    if (scene && sceneStore.current !== scene) sceneStore.switchScene(scene)
     const prefix = `session-${Date.now()}`
     let id = prefix
     for (let i = 1; sessions.value.some(s => s.id === id); i++) id = `${prefix}-${i}`
-    sessions.value.unshift({ id, scene, title: '新对话', createdAt: new Date() })
+    sessions.value.unshift({ id, scene: resolvedScene, title: '新对话', createdAt: new Date() })
     messagesView(id)
     slotsView(id)
     currentSessionId.value = id
@@ -127,10 +136,13 @@ export const useChatStore = defineStore('chat', () => {
     return id
   }
 
-  async function sendMessage(text) {
+  async function sendMessage(text, scene = null) {
     if (isStreaming.value) return // Only one in-flight stream owns this global message view.
-    if (!currentSessionId.value) createSession()
+    if (!currentSessionId.value) createSession(scene)
     const initiatingId = currentSessionId.value
+    const sessionEntry = sessions.value.find(s => s.id === initiatingId)
+    const activeScene = scene || useSceneStore().current || sessionEntry?.scene || 'gaokao'
+    if (sessionEntry && scene) sessionEntry.scene = scene
     // Bind this turn to the initiating session's own views. Guards below still
     // check `isCurrent()`, but every write targets this session explicitly so
     // a later selection change can never redirect it into another session.
@@ -169,7 +181,10 @@ export const useChatStore = defineStore('chat', () => {
       if (pending.sources) msg.sources = pending.sources
       if (pending.ragStatus) msg.ragStatus = pending.ragStatus
       if (pending.structured) msg.structured = pending.structured
-      if (pending.degraded) msg.degraded = true
+      if (pending.degraded) {
+        msg.degraded = true
+        if (pending.degradedMessage) msg.degradedMessage = pending.degradedMessage
+      }
       if (pending.qualityGrade !== null) msg.qualityGrade = pending.qualityGrade
       if (pending.rewritten) msg.rewritten = true
       if (pending.researchIntent !== null) msg.researchIntent = pending.researchIntent
@@ -244,6 +259,7 @@ export const useChatStore = defineStore('chat', () => {
         applyPendingMeta(findAssistant())
       } else if (event.type === 'degraded') {
         pending.degraded = true
+        pending.degradedMessage = event.message || pending.degradedMessage || ''
         applyPendingMeta(findAssistant())
       } else if (event.type === 'research_intent') {
         pending.researchIntent = event.enabled === true
@@ -287,7 +303,7 @@ export const useChatStore = defineStore('chat', () => {
       const options = { onEvent: applyEvent, ...(memory ? { memoryToken: memory } : {}), ...(key ? { idempotencyKey: key } : {}) }
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          await chatAPI.send(initiatingId, text, originalSlots, 'gaokao', credential, options)
+          await chatAPI.send(initiatingId, text, originalSlots, activeScene, credential, options)
         } catch (error) {
           if (doneReceived) break
           if (!(key && attempt === 0 && isCurrent() && !serverError && error.retryableTransport === true)) throw error
@@ -328,6 +344,7 @@ export const useChatStore = defineStore('chat', () => {
   return {
     sessions,
     currentSessionId,
+    currentScene,
     messages,
     isStreaming,
     slots,

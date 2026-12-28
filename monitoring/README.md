@@ -32,3 +32,12 @@ through the native `*_file` options:
 - The `smtp_smarthost` / `smtp_from` / channel names in
   `monitoring/alertmanager.yml` are plain configuration values and must be
   edited to match the real deployment.
+
+## Log collection contract
+
+`monitoring/promtail-config.yml` ingests JSON lines from `/var/log/gaokao/*.log`
+with the four keys `time` (RFC3339 UTC), `level` (lowercase), `msg`, and
+`logger`. Set `LOG_FILE=/var/log/gaokao/api.log` (or `LOG_FORMAT=json` for
+stdout JSON; default in `APP_ENV=production`) and mount `./logs:/var/log/gaokao`
+on the `api`/`worker` services when enabling the monitoring overlay. See
+`server/logging_config.py`.

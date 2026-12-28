@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 echo "=========================================="
 echo "  Gaobao Advisor - JD Cloud Deployment"
@@ -29,7 +29,7 @@ else
 fi
 
 echo -e "${YELLOW}[3/8] Installing Docker Compose...${NC}"
-if ! command -v docker-compose &> /dev/null; then
+if ! docker compose version &> /dev/null; then
     apt-get install -y docker-compose-plugin
 fi
 
@@ -41,27 +41,29 @@ if [ -d "$PROJECT_DIR" ]; then
     git pull
 else
     echo "Cloning project..."
-    git clone https://github.com/yourname/gaobao-advisor.git "$PROJECT_DIR"
+    git clone https://github.com/Xander-Xai/Gaobao-Advisor.git "$PROJECT_DIR"
     cd "$PROJECT_DIR"
 fi
 
 echo -e "${YELLOW}[5/8] Building frontend...${NC}"
 cd "$PROJECT_DIR/frontend"
-npm install
+npm ci
 npm run build
 
 echo -e "${YELLOW}[6/8] Setting up environment...${NC}"
 cd "$PROJECT_DIR"
 if [ ! -f ".env" ]; then
     cp .env.example .env
-    echo -e "${RED}Please edit .env with your API keys before starting${NC}"
+    chmod 600 .env
+    echo -e "${RED}Please edit .env with required secrets (SESSION_SECRET, CORS_ORIGINS, admin auth) before starting${NC}"
+    exit 1
 fi
 mkdir -p data/reports
 
 echo -e "${YELLOW}[7/8] Starting services...${NC}"
 cd "$PROJECT_DIR/deploy/jdcloud"
-docker-compose down 2>/dev/null || true
-docker-compose up -d --build
+docker compose --env-file "$PROJECT_DIR/.env" down 2>/dev/null || true
+docker compose --env-file "$PROJECT_DIR/.env" up -d --build
 
 echo -e "${YELLOW}[8/8] Health check...${NC}"
 sleep 5
@@ -70,7 +72,7 @@ if curl -sf http://localhost/api/v1/health > /dev/null; then
     echo -e "${GREEN}  API: http://$(curl -s ifconfig.me)/api/v1/health${NC}"
     echo -e "${GREEN}  App: http://$(curl -s ifconfig.me)/${NC}"
 else
-    echo -e "${RED}✗ Health check failed. Check logs: docker-compose logs${NC}"
+    echo -e "${RED}✗ Health check failed. Check logs: docker compose logs${NC}"
     exit 1
 fi
 
@@ -80,6 +82,6 @@ echo -e "${GREEN}  Deployment Complete!${NC}"
 echo -e "${GREEN}==========================================${NC}"
 echo ""
 echo "Useful commands:"
-echo "  docker-compose logs -f    # View logs"
-echo "  docker-compose ps       # Check status"
-echo "  docker-compose restart   # Restart services"
+echo "  docker compose logs -f    # View logs"
+echo "  docker compose ps         # Check status"
+echo "  docker compose restart    # Restart services"

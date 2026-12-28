@@ -106,6 +106,9 @@ exist and differ on purpose:
 - `nginx.conf` (`docker-compose.prod.yml`, TLS/Let's Encrypt candidate):
   legacy production-style config that proxies directly to FastAPI and does not
   front the Java Gateway.
+- `deploy/jdcloud/nginx.conf` (`deploy/jdcloud/docker-compose.yml`): legacy
+  single-host cloud deployment config fronting FastAPI directly (superseded by
+  `scripts/compose_standard.py` for standard local full-stack runs).
 
 The `/ws` → Python statement applies to the base demo profile only. The standard
 deployment includes the Java overlay and, like the industrial profile, closes it.

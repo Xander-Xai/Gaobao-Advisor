@@ -4,13 +4,54 @@ Notable changes are recorded here. Unreleased changes are not a release and do
 not imply production validation. The application version is maintained in
 `server/__init__.py`; published tags and GitHub Releases are tracked separately.
 
-## v3.4.4 — V5.1 closeout candidate (UNRELEASED; no remote tag)
+## v3.4.4 — unreleased closeout line (no remote tag; latest Release is v3.4.3)
 
-Candidate only. Version metadata and source/tests/docs are prepared locally in an
-isolated worktree; **no tag, GitHub Release, image or production deployment was
-created**. Publishing requires Owner authorization and the remote verification
-steps in `docs/governance/v51-release-candidate-20261211.md`. Production remains
-**HOLD**.
+Merged on `master` through `5d52525` (PRs `#275`–`#283`), plus 18-dimension
+engineering closeout remediation on `closeout/engineering-delivery-20261228`
+(pending PR merge and exact-SHA CI). **No `v3.4.4` tag, GitHub Release, image
+or production deployment was created.** Production remains **HOLD**.
+
+### Engineering closeout (2026-12-28, branch `closeout/engineering-delivery-20261228`)
+
+- Security (P0): escaped untrusted student fields in `server/report/cover.py`,
+  added restrictive CSP + `nosniff` on `/api/v1/report/*`, blocked CSP nonce
+  stamping on report/explicit-CSP responses, and preserved multi-value headers
+  (`#01`, `a24e37f`).
+- Resource cleanup: closed per-call OpenAI clients (`memory_manager.py`,
+  `voice.py`) and Redis queues/clients across `industrial_runtime.py`,
+  `admin/service.py`, `admin/limits.py`, `llm_governor.py`, `rag_cache.py`,
+  `admin/worker.py` (`#02`, `#04`).
+- Architecture & SQL: inverted `quality/judge/judge_router.py` → `server.*` via
+  DI while keeping `F06` judge governance (`#03`); eliminated N+1 lazy loads,
+  nested dual sessions and 4× rank recomputation in `data_catalog.py` and
+  `legacy/gaokao_data.py` (`#05`).
+- Frontend UX: scene forwarding, `<RouterLink>`, profile/report entry,
+  backend-matched `model_id` regex, `VoiceModal` close/Escape/`wss:`/close-code
+  feedback, responsive `ChatView` sidebars, `admin.ts` 401 notice retention,
+  HTTP error `detail` propagation, and `degraded.message` / `RAG_DISABLED` /
+  `RAG_ERROR` badges (`#06`, `#07`).
+- Supply chain, observability, deploy & docs: SHA-pinned all 11 `uses:` in
+  `release.yml` (`#09`), added stdlib JSON logging matching Promtail's schema
+  with handler-close cleanup (`#10`, `a24e37f`), hardened `quick-start.sh` and
+  `deploy/jdcloud/` (`#11`), and synced `FAQ-TROUBLESHOOTING.md`, `INDEX.md`,
+  architecture ownership docs, `PRIVACY.md`, `PROJECT_STATUS.md` and
+  `README.md` (`#12`, `#08`).
+
+### Merged on `master` after `v3.4.3` (`5828036`..`5d52525`)
+
+- Legacy & frontend maintenance (`#280`–`#283`): removed unshipped legacy
+  Streamlit dashboard/`pillow` lockfile (`D-1` Option B, `#281`) and dead
+  `legacy/agent.py` with live slot test migration (`#283`); bumped `vite`
+  8.3.6→8.4.4 (`#280`) and `semver` 7.8.4→7.8.6 (`#282`).
+- Dependency security (`#278`, `#279`): replaced `orjson` with `meteorjson` via
+  `langsmith==0.16.12` / `langgraph-sdk==0.4.17` in both runtime and research
+  worker locks; raised minimum supported Python to `3.11`.
+- V4 (`#275`) & V4.1 (`#276`): SSE heartbeat/disconnect/bound, embedding
+  fallback attribution & re-embed CLI, voice first-frame auth, Redis client
+  close (`T-20-A`), atomic publish-count arbitration (`T-20-D`), real-MySQL
+  vault cascade & prune CLI (`T-12`/`T-19`).
+
+### V5.1 closeout (`#277`, merged as `b8a0792`)
 
 - LLM resource governance: chat rewrite, memory summarizer, embeddings and voice
   now pass the shared `model_call`/`amodel_call` governor and task budget;

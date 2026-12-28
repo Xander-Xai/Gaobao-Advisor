@@ -71,8 +71,14 @@ class CSPMiddleware(BaseHTTPMiddleware):
         if "text/html" not in content_type:
             return response
 
-        # Guard: response may be a streaming response without a .body attribute
-        if not hasattr(response, "body"):
+        # Respect explicit CSP opt-outs and never nonce-stamp report exports
+        # (they may contain user-controlled content).
+        if response.headers.get("content-security-policy"):
+            return response
+        if request.url.path.startswith("/api/v1/report/"):
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'"
+            )
             return response
 
         # Build CSP header with nonce
@@ -81,8 +87,21 @@ class CSPMiddleware(BaseHTTPMiddleware):
         # Add CSP header
         response.headers["Content-Security-Policy"] = csp_header
 
+        # Extract body whether the response is buffered or streaming.
+        if hasattr(response, "body"):
+            raw_body = response.body
+            is_streaming = False
+        elif hasattr(response, "body_iterator"):
+            chunks = []
+            async for chunk in response.body_iterator:
+                chunks.append(chunk.encode("utf-8") if isinstance(chunk, str) else chunk)
+            raw_body = b"".join(chunks)
+            is_streaming = True
+        else:
+            return response
+
         # Inject nonce into HTML (for inline scripts/styles)
-        body = response.body.decode("utf-8")
+        body = raw_body.decode("utf-8")
 
         # Add nonce to <script> tags without src
         body = re.sub(
@@ -96,8 +115,29 @@ class CSPMiddleware(BaseHTTPMiddleware):
         # attributes). Case-insensitive HTML is valid, so match it explicitly.
         body = re.sub(r"<style\b([^>]*)>", f'<style\\1 nonce="{nonce}">', body, flags=re.IGNORECASE)
 
+        encoded = body.encode("utf-8")
+        if is_streaming:
+            from starlette.responses import Response as StarletteResponse
+
+            raw_headers = [
+                (name, value)
+                for name, value in getattr(response, "raw_headers", [])
+                if name.lower() not in {b"content-length", b"content-security-policy"}
+            ]
+            res = StarletteResponse(
+                content=encoded,
+                status_code=response.status_code,
+                background=response.background,
+            )
+            res.raw_headers = [
+                *raw_headers,
+                (b"content-security-policy", csp_header.encode("latin-1")),
+                (b"content-length", str(len(encoded)).encode("latin-1")),
+            ]
+            return res
+
         # Update response body
-        response.body = body.encode("utf-8")
+        response.body = encoded
         response.headers["content-length"] = str(len(response.body))
 
         return response

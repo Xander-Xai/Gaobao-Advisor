@@ -10,7 +10,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2 text-xs">
-          <a href="/" class="rounded-md border border-slate-300 px-3 py-1.5 text-slate-600 hover:bg-slate-50">返回对话</a>
+          <RouterLink to="/" class="rounded-md border border-slate-300 px-3 py-1.5 text-slate-600 hover:bg-slate-50">返回对话</RouterLink>
           <template v-if="admin.isAuthenticated">
             <span class="rounded-full bg-slate-100 px-3 py-1.5 text-slate-700" data-testid="admin-user">
               {{ admin.user?.username }} · {{ roleLabel }}

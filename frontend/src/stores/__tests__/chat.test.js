@@ -166,6 +166,24 @@ describe('chat stream integrity', () => {
     expect(store.lastError).toBeNull()
   })
 
+  it('preserves the degraded.message detail instead of only a boolean', async () => {
+    const store = useChatStore()
+    store.createSession()
+
+    chatAPI.send.mockImplementationOnce(
+      mockSend([
+        { type: 'token', content: '模板答复' },
+        { type: 'degraded', message: '未配置 LLM Key' },
+        { type: 'done', session_id: 'session-degraded', session_token: 'tok-degraded' },
+      ])
+    )
+    await store.sendMessage('你好')
+
+    const last = store.messages.at(-1)
+    expect(last.degraded).toBe(true)
+    expect(last.degradedMessage).toBe('未配置 LLM Key')
+  })
+
   it('records a network failure as lastError instead of silently succeeding', async () => {
     const store = useChatStore()
     store.createSession()

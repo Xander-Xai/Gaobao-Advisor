@@ -442,9 +442,13 @@ def search_scores(
     school = session.query(School).filter(School.name == school_name).first()
     if school is None:
         return {"items": [], "next_cursor": None, "has_more": False}
-    query = session.query(AdmissionScore).filter(
-        AdmissionScore.school_id == school.id,
-        AdmissionScore.province == province,
+    query = (
+        session.query(AdmissionScore)
+        .options(joinedload(AdmissionScore.major))
+        .filter(
+            AdmissionScore.school_id == school.id,
+            AdmissionScore.province == province,
+        )
     )
     if year:
         query = query.filter(AdmissionScore.year == year)
@@ -494,7 +498,11 @@ def search_plans(
     school = session.query(School).filter(School.name == school_name).first()
     if school is None:
         return {"items": [], "next_cursor": None, "has_more": False}
-    query = session.query(EnrollmentPlan).filter(EnrollmentPlan.school_id == school.id)
+    query = (
+        session.query(EnrollmentPlan)
+        .options(joinedload(EnrollmentPlan.major))
+        .filter(EnrollmentPlan.school_id == school.id)
+    )
     if province:
         query = query.filter(EnrollmentPlan.province == province)
     if year:

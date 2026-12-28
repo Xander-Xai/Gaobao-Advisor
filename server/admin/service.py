@@ -30,6 +30,17 @@ def _inline_allowed(mode: str) -> bool:
     return mode == "auto" and os.getenv("APP_ENV", "development").strip().lower() != "production"
 
 
+def _close_queue(queue) -> None:
+    if queue is None:
+        return
+    close = getattr(queue, "close", None)
+    if callable(close):
+        try:
+            close()
+        except Exception:
+            pass
+
+
 def _publish_with_session(session: Session, job_id: int, queue) -> bool:
     rows = repository.pending_outbox(session, job_id=job_id)
     if not rows:
@@ -91,30 +102,36 @@ def create_quality_job(
                 "queue_state": "UNAVAILABLE",
                 "warning": "REDIS_URL 未配置，任务已安全落库但尚未投递；配置 Redis 与 Worker 后会由 Outbox 重试",
             }
-        if _publish_with_session(session, job.id, queue):
+        try:
+            if _publish_with_session(session, job.id, queue):
+                return {
+                    "job": repository.serialize_job(job),
+                    "replayed": False,
+                    "queue_state": "DISPATCHED",
+                    "warning": None,
+                }
             return {
                 "job": repository.serialize_job(job),
                 "replayed": False,
-                "queue_state": "DISPATCHED",
-                "warning": None,
+                "queue_state": "UNAVAILABLE",
+                "warning": "Redis 暂不可用，任务保持 PENDING 并进入 Outbox 重试；未返回成功状态",
             }
-        return {
-            "job": repository.serialize_job(job),
-            "replayed": False,
-            "queue_state": "UNAVAILABLE",
-            "warning": "Redis 暂不可用，任务保持 PENDING 并进入 Outbox 重试；未返回成功状态",
-        }
+        finally:
+            _close_queue(queue)
 
     # auto / inline
     queue = get_queue()
-    if mode == "auto" and queue is not None and queue.ping():
-        if _publish_with_session(session, job.id, queue):
-            return {
-                "job": repository.serialize_job(job),
-                "replayed": False,
-                "queue_state": "DISPATCHED",
-                "warning": None,
-            }
+    try:
+        if mode == "auto" and queue is not None and queue.ping():
+            if _publish_with_session(session, job.id, queue):
+                return {
+                    "job": repository.serialize_job(job),
+                    "replayed": False,
+                    "queue_state": "DISPATCHED",
+                    "warning": None,
+                }
+    finally:
+        _close_queue(queue)
 
     if not _inline_allowed(mode):
         return {
@@ -233,7 +250,10 @@ def system_status(session: Session) -> dict[str, Any]:
     dialect = bind.dialect.name if bind is not None else "unknown"
     mode = task_mode()
     queue = get_queue() if mode != "disabled" else None
-    state = queue_state(queue) if queue is not None else "DISABLED"
+    try:
+        state = queue_state(queue) if queue is not None else "DISABLED"
+    finally:
+        _close_queue(queue)
     hint = {
         "auto": "优先 Redis 异步；开发环境 Redis 不可用时显式内联降级",
         "async": "仅 Redis 异步；队列不可用时任务保持 PENDING",

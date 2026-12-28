@@ -96,4 +96,7 @@ metadata; it does not itself prove legal authorization or source authenticity.
 
 A removed database remains accessible in an older public Git object, as
 documented in [SECURITY.md](SECURITY.md) and Issue #58. The repository did not
-rewrite published history; current-tree removal is not a history purge.
+rewrite published history; current-tree removal is not a history purge. In a
+live check on 2026-11-28, the previously documented commit/blob API paths and
+raw-content URL returned 404, and the default branch did not contain the
+removed path; this does not prove that external caches or backups were purged.

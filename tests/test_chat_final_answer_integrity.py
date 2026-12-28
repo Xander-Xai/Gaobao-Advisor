@@ -441,7 +441,7 @@ def test_unscored_judge_does_not_emit_fake_metrics_or_quality_record(monkeypatch
         def evaluate_sync(self, query, reply, context):
             return unscored
 
-    monkeypatch.setattr(judge_node, "QualityJudge", lambda: StubJudge())
+    monkeypatch.setattr(judge_node, "QualityJudge", lambda *args, **kwargs: StubJudge())
     monkeypatch.setattr(metrics, "record_judge_score", lambda *args: calls.append(args))
     monkeypatch.setattr(database, "SessionLocal", lambda: (_ for _ in ()).throw(AssertionError("unexpected DB")))
     result = judge_node.quality_judge_node({"reply": "暂无可验证依据", "input_text": "问题", "session_id": "fake"})

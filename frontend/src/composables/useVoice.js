@@ -6,14 +6,17 @@ export function useVoice(wsUrl) {
   const phase = ref('idle')
   const liveUserText = ref('')
   const liveAssistantText = ref('')
+  const errorMessage = ref('')
   const ws = ref(null)
 
   function connect(sessionId, scene, token) {
     // The session token is NOT placed in the URL (proxy/access logs). The
     // backend reads an explicit auth frame before processing any business
     // frame; see server/routes/voice.py.
+    errorMessage.value = ''
     const params = new URLSearchParams({ session_id: sessionId, scene })
-    const url = wsUrl || `ws://${location.host}/ws/call?${params.toString()}`
+    const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const url = wsUrl || `${scheme}//${location.host}/ws/call?${params.toString()}`
     ws.value = new WebSocket(url)
     ws.value.binaryType = 'arraybuffer'
 
@@ -22,9 +25,19 @@ export function useVoice(wsUrl) {
       isConnected.value = true
       phase.value = 'listening'
     }
-    ws.value.onclose = () => {
+    ws.value.onerror = () => {
+      errorMessage.value = '语音连接异常，请稍后重试'
+    }
+    ws.value.onclose = (event) => {
       isConnected.value = false
       phase.value = 'idle'
+      if (event?.code === 4001) {
+        errorMessage.value = '语音认证失败，请重新建立会话后重试'
+      } else if (event?.code === 1008) {
+        errorMessage.value = '语音功能当前未启用'
+      } else if (event?.code && event.code !== 1000) {
+        errorMessage.value = `语音连接已断开（${event.code}）`
+      }
     }
 
     ws.value.onmessage = (event) => {
@@ -67,6 +80,7 @@ export function useVoice(wsUrl) {
     phase,
     liveUserText,
     liveAssistantText,
+    errorMessage,
     connect,
     sendAudio,
     disconnect,

@@ -405,7 +405,14 @@ async def get_report_html(report_id: str, authorization: str | None = Header(Non
     """Return the full HTML report page (owner only)."""
     report = _load_owned_report(report_id, authorization)
     html = ReportExporter.to_html(report)
-    return Response(content=html, media_type="text/html")
+    return Response(
+        content=html,
+        media_type="text/html",
+        headers={
+            "Content-Security-Policy": "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/report/{report_id}/cover.svg")
@@ -413,4 +420,11 @@ async def get_report_cover_svg(report_id: str, authorization: str | None = Heade
     """Return the SVG cover image for a report (owner only)."""
     report = _load_owned_report(report_id, authorization)
     svg = CoverGenerator.generate_svg(report)
-    return Response(content=svg, media_type="image/svg+xml")
+    return Response(
+        content=svg,
+        media_type="image/svg+xml",
+        headers={
+            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

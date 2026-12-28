@@ -62,13 +62,29 @@ class QualityJudge:
     协调维度评分和幻觉检测，输出完整的评估结果。
     """
 
-    def __init__(self, model_name: str | None = None) -> None:
+    def __init__(
+        self,
+        model_name: str | None = None,
+        *,
+        call_guard: Any | None = None,
+        observe_usage: Any | None = None,
+        provider_labeler: Any | None = None,
+    ) -> None:
         """初始化评估器。
 
         Args:
             model_name: 评分使用的 LLM 模型名称。为 None 时从配置加载。
+            call_guard: Optional provider admission guard injected by the server
+                layer. Standalone quality usage falls back to a no-op guard.
+            observe_usage: Optional usage observation callable.
+            provider_labeler: Optional provider-label resolver.
         """
-        self._router = JudgeRouter(model_name=model_name)
+        self._router = JudgeRouter(
+            model_name=model_name,
+            call_guard=call_guard,
+            observe_usage=observe_usage,
+            provider_labeler=provider_labeler,
+        )
         self._hallucination_detector = HallucinationDetector()
 
     async def evaluate(

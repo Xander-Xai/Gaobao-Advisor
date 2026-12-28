@@ -116,6 +116,11 @@ class RagCache:
                 self._redis.ping()
                 logger.info("Connected to Redis at %s", urlsplit(redis_url).hostname or "redis")
             except Exception as e:
+                if self._redis is not None:
+                    try:
+                        self._redis.close()
+                    except Exception:
+                        pass
                 logger.warning("Failed to connect to Redis (%s) — using in-memory cache", type(e).__name__)
                 self._redis = None
 

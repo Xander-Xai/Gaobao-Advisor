@@ -239,18 +239,32 @@ def execute_job(
             db.close()
 
 
+def _close_queue(queue: Any) -> None:
+    close = getattr(queue, "close", None)
+    if callable(close):
+        try:
+            close()
+        except Exception:
+            pass
+
+
 def run_once(*, timeout: int = 2, queue=None, db: Session | None = None) -> dict[str, Any]:
     """Dispatch due outbox rows, then process at most one queued job."""
+    owns_queue = queue is None
     active_queue = queue or get_queue()
     if active_queue is None:
         raise QueueUnavailable("REDIS_URL is not configured; the worker has no queue")
-    dispatch_outbox(limit=20, queue=active_queue)
-    job_id = active_queue.dequeue(timeout=timeout)
-    if job_id is None:
-        return {"job_id": None, "status": "IDLE"}
-    if db is not None:
-        return execute_job(job_id, session=db)
-    return execute_job(job_id)
+    try:
+        dispatch_outbox(limit=20, queue=active_queue)
+        job_id = active_queue.dequeue(timeout=timeout)
+        if job_id is None:
+            return {"job_id": None, "status": "IDLE"}
+        if db is not None:
+            return execute_job(job_id, session=db)
+        return execute_job(job_id)
+    finally:
+        if owns_queue:
+            _close_queue(active_queue)
 
 
 def run_forever(*, timeout: int = 2) -> None:
@@ -291,15 +305,18 @@ def run_forever(*, timeout: int = 2) -> None:
         delivery_lease,
         recovery_interval,
     )
-    _worker_loop(
-        queue=queue,
-        timeout=timeout,
-        stop=stop,
-        stale_lease=stale_lease,
-        delivery_lease=delivery_lease,
-        recovery_interval=recovery_interval,
-    )
-    logger.info("quality worker stopped")
+    try:
+        _worker_loop(
+            queue=queue,
+            timeout=timeout,
+            stop=stop,
+            stale_lease=stale_lease,
+            delivery_lease=delivery_lease,
+            recovery_interval=recovery_interval,
+        )
+        logger.info("quality worker stopped")
+    finally:
+        _close_queue(queue)
 
 
 def _prune_snapshots() -> None:
@@ -355,10 +372,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=2, help="BRPOP timeout seconds")
     parser.add_argument("--log-level", default="INFO")
     args = parser.parse_args(argv)
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    from server.logging_config import configure_logging
+
+    configure_logging(default_level=args.log_level.upper())
     from server.industrial_runtime import (
         industrial_enabled,
         validate_industrial_config,

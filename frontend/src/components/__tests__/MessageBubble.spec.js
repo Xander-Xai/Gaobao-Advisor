@@ -71,4 +71,44 @@ describe('MessageBubble', () => {
     })
     expect(wrapper.text()).toContain('连接中断')
   })
+
+  it('renders RAG_DISABLED as an explicit degraded indicator', () => {
+    const wrapper = mount(MessageBubble, {
+      props: {
+        message: {
+          role: 'assistant',
+          content: '模板答复',
+          ragStatus: { state: 'RAG_DISABLED', reason: 'ENABLE_RAG_KB is false' },
+        },
+      },
+    })
+    expect(wrapper.text()).toContain('RAG_DISABLED')
+  })
+
+  it('renders RAG_ERROR as an explicit failure indicator', () => {
+    const wrapper = mount(MessageBubble, {
+      props: {
+        message: {
+          role: 'assistant',
+          content: '模板答复',
+          ragStatus: { state: 'RAG_ERROR', reason: 'corpus missing' },
+        },
+      },
+    })
+    expect(wrapper.text()).toContain('RAG_ERROR')
+  })
+
+  it('renders the degraded detail message', () => {
+    const wrapper = mount(MessageBubble, {
+      props: {
+        message: {
+          role: 'assistant',
+          content: '模板答复',
+          degraded: true,
+          degradedMessage: '未配置 LLM Key',
+        },
+      },
+    })
+    expect(wrapper.text()).toContain('未配置 LLM Key')
+  })
 })

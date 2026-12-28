@@ -4,6 +4,8 @@ import json
 import logging
 
 from quality.judge import QualityJudge
+from server.llm_usage import observe_llm_usage, provider_label
+from server.services.llm_call_guard import amodel_call
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +21,11 @@ def quality_judge_node(state: dict) -> dict:
     if not reply or not query:
         return {}
 
-    judge = QualityJudge()
+    judge = QualityJudge(
+        call_guard=amodel_call,
+        observe_usage=observe_llm_usage,
+        provider_labeler=provider_label,
+    )
     # The hallucination detector performs substring containment against the
     # evidence text. Pass one joined evidence string; a list would be compared
     # by element identity, flagging every real entity/number as fabricated.
