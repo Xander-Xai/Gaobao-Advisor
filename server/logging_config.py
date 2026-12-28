@@ -62,9 +62,7 @@ def configure_logging(
     use_json = _should_use_json(cfg, log_file)
 
     formatter: logging.Formatter = (
-        PromtailJsonFormatter()
-        if use_json
-        else logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+        PromtailJsonFormatter() if use_json else logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
     )
 
     handlers: list[logging.Handler] = []

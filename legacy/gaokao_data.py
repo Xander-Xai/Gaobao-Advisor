@@ -1296,15 +1296,15 @@ def generate_volunteer_table(
         )
 
         # 复用已算出的 user_rank，避免每个策略重复查询一分一段表
-        chong_schools = query_match_schools_v2(
-            score, province, subject_type, "冲", year, _user_rank=user_rank
-        )[:chong_count]
-        wen_schools = query_match_schools_v2(
-            score, province, subject_type, "稳", year, _user_rank=user_rank
-        )[:wen_count]
-        bao_schools = query_match_schools_v2(
-            score, province, subject_type, "保", year, _user_rank=user_rank
-        )[:bao_count]
+        chong_schools = query_match_schools_v2(score, province, subject_type, "冲", year, _user_rank=user_rank)[
+            :chong_count
+        ]
+        wen_schools = query_match_schools_v2(score, province, subject_type, "稳", year, _user_rank=user_rank)[
+            :wen_count
+        ]
+        bao_schools = query_match_schools_v2(score, province, subject_type, "保", year, _user_rank=user_rank)[
+            :bao_count
+        ]
 
         # 标注 group
         for s in chong_schools:

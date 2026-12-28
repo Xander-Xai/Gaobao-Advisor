@@ -51,10 +51,7 @@ def catalog_factory(tmp_path):
         )
         session.add(school)
         session.flush()
-        majors = [
-            Major(name=f"测试专业{i:02d}（合成）", category="工学", sub_category="测试类")
-            for i in range(20)
-        ]
+        majors = [Major(name=f"测试专业{i:02d}（合成）", category="工学", sub_category="测试类") for i in range(20)]
         session.add_all(majors)
         session.flush()
         session.add_all(
@@ -111,9 +108,7 @@ def test_search_scores_query_count_is_bounded(catalog_factory):
             ),
         )
     assert len(result["items"]) == 20
-    assert {item["major"] for item in result["items"]} == {
-        f"测试专业{i:02d}（合成）" for i in range(20)
-    }
+    assert {item["major"] for item in result["items"]} == {f"测试专业{i:02d}（合成）" for i in range(20)}
     assert len(statements) <= 3, f"expected <=3 queries, got {len(statements)}"
 
 
@@ -131,9 +126,7 @@ def test_search_plans_query_count_is_bounded(catalog_factory):
             ),
         )
     assert len(result["items"]) == 20
-    assert {item["major"] for item in result["items"]} == {
-        f"测试专业{i:02d}（合成）" for i in range(20)
-    }
+    assert {item["major"] for item in result["items"]} == {f"测试专业{i:02d}（合成）" for i in range(20)}
     assert len(statements) <= 3, f"expected <=3 queries, got {len(statements)}"
 
 
@@ -163,9 +156,7 @@ def _instrument_legacy_sessions(monkeypatch, factory):
 def test_query_match_schools_v2_uses_single_db_session(legacy_factory, monkeypatch):
     factory, _engine = legacy_factory
     calls = _instrument_legacy_sessions(monkeypatch, factory)
-    result = gaokao_data.query_match_schools_v2(
-        600, "示例省·甲", "物理", "稳", year=gaokao_data.DATA_YEAR
-    )
+    result = gaokao_data.query_match_schools_v2(600, "示例省·甲", "物理", "稳", year=gaokao_data.DATA_YEAR)
     assert isinstance(result, list)
     assert len(calls) == 1, f"expected 1 DB session, got {len(calls)}"
 
@@ -173,9 +164,7 @@ def test_query_match_schools_v2_uses_single_db_session(legacy_factory, monkeypat
 def test_query_schools_by_major_uses_single_db_session(legacy_factory, monkeypatch):
     factory, _engine = legacy_factory
     calls = _instrument_legacy_sessions(monkeypatch, factory)
-    result = gaokao_data.query_schools_by_major(
-        "计算机", "示例省·甲", 600, "物理类", year=gaokao_data.DATA_YEAR
-    )
+    result = gaokao_data.query_schools_by_major("计算机", "示例省·甲", 600, "物理类", year=gaokao_data.DATA_YEAR)
     assert result["major_name"]
     assert len(calls) == 1, f"expected 1 DB session, got {len(calls)}"
 
@@ -191,9 +180,7 @@ def test_generate_volunteer_table_computes_rank_once(legacy_factory, monkeypatch
         return original(*args, **kwargs)
 
     monkeypatch.setattr(gaokao_data, "query_yi_fen_yi_duan", _counting_rank)
-    table = gaokao_data.generate_volunteer_table(
-        600, "示例省·甲", "物理", year=gaokao_data.DATA_YEAR
-    )
+    table = gaokao_data.generate_volunteer_table(600, "示例省·甲", "物理", year=gaokao_data.DATA_YEAR)
     assert table["rank"] is not None
     assert len(rank_calls) == 1, f"expected 1 rank computation, got {len(rank_calls)}"
 
@@ -204,22 +191,14 @@ def test_legacy_school_queries_load_school_in_bounded_queries(legacy_factory, mo
 
     eligible, eligible_statements = _count_queries(
         engine,
-        lambda: gaokao_data.query_eligible_schools(
-            600, "示例省·甲", "物理", year=gaokao_data.DATA_YEAR
-        ),
+        lambda: gaokao_data.query_eligible_schools(600, "示例省·甲", "物理", year=gaokao_data.DATA_YEAR),
     )
     assert len(eligible) >= 2
-    assert len(eligible_statements) <= 2, (
-        f"query_eligible_schools expected <=2 queries, got {len(eligible_statements)}"
-    )
+    assert len(eligible_statements) <= 2, f"query_eligible_schools expected <=2 queries, got {len(eligible_statements)}"
 
     plans, plan_statements = _count_queries(
         engine,
-        lambda: gaokao_data.query_enrollment_plan(
-            "北辰示例科技大学（合成）", "示例省·甲", year=gaokao_data.DATA_YEAR
-        ),
+        lambda: gaokao_data.query_enrollment_plan("北辰示例科技大学（合成）", "示例省·甲", year=gaokao_data.DATA_YEAR),
     )
     assert len(plans) >= 2
-    assert len(plan_statements) <= 4, (
-        f"query_enrollment_plan expected <=4 queries, got {len(plan_statements)}"
-    )
+    assert len(plan_statements) <= 4, f"query_enrollment_plan expected <=4 queries, got {len(plan_statements)}"

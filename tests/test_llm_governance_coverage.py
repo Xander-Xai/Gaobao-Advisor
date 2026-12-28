@@ -147,9 +147,7 @@ async def test_judge_calls_go_through_governor(monkeypatch):
         lambda **kwargs: _FakeJudgeClient(_fake_response('{"score": 90, "reason": "ok"}')),
     )
 
-    result = judge_node.quality_judge_node(
-        {"reply": "答案", "input_text": "问题", "defer_quality_persistence": True}
-    )
+    result = judge_node.quality_judge_node({"reply": "答案", "input_text": "问题", "defer_quality_persistence": True})
 
     assert result["quality_scored"] is True
     assert spy.acquires == [("fake", "judge")] * len(DIMENSION_WEIGHTS)
@@ -184,9 +182,7 @@ async def test_judge_quota_rejection_skips_provider(monkeypatch):
 
     monkeypatch.setattr(judge_router, "AsyncOpenAI", lambda **kwargs: _CountingJudgeClient())
 
-    result = judge_node.quality_judge_node(
-        {"reply": "答案", "input_text": "问题", "defer_quality_persistence": True}
-    )
+    result = judge_node.quality_judge_node({"reply": "答案", "input_text": "问题", "defer_quality_persistence": True})
 
     assert result["quality_scored"] is False
     assert reject.attempts == len(DIMENSION_WEIGHTS)
