@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_dedicated_sandbox_image_does_not_copy_app_or_secrets():
     dockerfile = (ROOT / "Dockerfile.sandbox").read_text(encoding="utf-8")
     active = "\n".join(line for line in dockerfile.splitlines() if not line.lstrip().startswith("#"))
-    assert re.search(r"^FROM python:3[.]11-slim$", active, re.MULTILINE)
+    assert re.search(r"^FROM python:3[.]11-slim@sha256:[0-9a-f]{64}$", active, re.MULTILINE)
     assert not re.search(r"^(COPY|ADD|ARG|RUN|EXPOSE|VOLUME)\b", active, re.MULTILINE)
     assert "USER 65534:65534" in active
     assert "WORKDIR /workspace" in active
