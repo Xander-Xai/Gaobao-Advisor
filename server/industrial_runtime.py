@@ -82,6 +82,7 @@ def validate_industrial_config(env: Mapping[str, str]) -> None:
 
 
 def redis_ready() -> bool:
+    queue = None
     try:
         from server.admin.queue import get_queue
 
@@ -89,6 +90,12 @@ def redis_ready() -> bool:
         return queue is not None and queue.ping()
     except Exception:
         return False
+    finally:
+        if queue is not None:
+            try:
+                queue.close()
+            except Exception:
+                pass
 
 
 def validate_industrial_governor() -> None:

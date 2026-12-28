@@ -285,11 +285,17 @@ def _connect_redis() -> tuple[Any | None, str]:
         import redis
     except Exception:
         return None, "redis_client_missing"
+    client = None
     try:
         client = redis.Redis.from_url(url, decode_responses=True, socket_connect_timeout=1, socket_timeout=1)
         client.ping()
         return client, ""
     except Exception:
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
         return None, "redis_unreachable"
 
 

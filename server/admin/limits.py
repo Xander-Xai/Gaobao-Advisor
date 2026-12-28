@@ -125,17 +125,24 @@ class RedisSlidingWindowLimiter:
             import redis
         except ImportError as exc:  # pragma: no cover - optional dependency
             raise SecurityBackendUnavailable("redis package is not installed") from exc
+        client = None
         try:
-            self._client = redis.Redis.from_url(
+            client = redis.Redis.from_url(
                 self.url,
                 decode_responses=True,
                 socket_connect_timeout=1,
                 socket_timeout=1,
             )
-            self._client.ping()
+            client.ping()
         except Exception as exc:
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
             self._client = None
             raise SecurityBackendUnavailable("Redis security backend is unreachable") from exc
+        self._client = client
         return self._client
 
     def check(self, key: str) -> tuple[bool, int]:
@@ -152,7 +159,7 @@ class RedisSlidingWindowLimiter:
                 member,
             )
         except Exception as exc:
-            self._client = None
+            self.reset()
             raise SecurityBackendUnavailable("Redis security backend failed") from exc
         try:
             allowed, retry_after = int(result[0]), int(result[1])
