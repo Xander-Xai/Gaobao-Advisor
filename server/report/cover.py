@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+
 from server.report.models import Report
 
 
@@ -45,11 +47,11 @@ class CoverGenerator:
         """Generate an SVG cover string for the given report."""
         parts: list[str] = []
         if report.student_name:
-            parts.append(report.student_name)
+            parts.append(html.escape(str(report.student_name), quote=True))
         if report.province:
-            parts.append(report.province)
+            parts.append(html.escape(str(report.province), quote=True))
         if report.score:
-            parts.append(f"{report.score}分")
+            parts.append(html.escape(f"{report.score}分", quote=True))
 
         if parts:
             info_text = " · ".join(parts)
