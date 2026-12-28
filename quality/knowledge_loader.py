@@ -7,8 +7,11 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 # ── 旧系统（fallback） ────────────────────────────────────────
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -133,8 +136,8 @@ def load_contextual_knowledge(
             result = kb_retriever.search(user_msg, slots or {})
             if result.group_chunks:
                 return "\n\n".join(c.text for c in result.group_chunks[: max_files * 3])
-        except Exception:
-            pass  # 降级到旧系统
+        except Exception as exc:
+            logger.warning("KbRetriever search failed, falling back to keyword loader: %s", exc)
 
     # ── 旧系统：关键词触发 ──
     combined_text = user_msg.lower()

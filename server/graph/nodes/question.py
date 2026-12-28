@@ -13,10 +13,13 @@ The soul query engine is preferred because it:
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from server.soul_query import OPTIONAL_QUESTIONS, REQUIRED_QUESTIONS, QueryState, SoulQueryEngine
 from server.user_profile import UserProfile, load_profile
+
+logger = logging.getLogger(__name__)
 
 # Static question bank (fallback when soul query is not available)
 QUESTION_BANK: dict[str, dict[str, str]] = {
@@ -93,8 +96,8 @@ def question_generate_node(state: dict[str, Any]) -> dict[str, Any]:
                         "trace": trace,
                         "_query_state": query_state_update,
                     }
-        except Exception:
-            pass  # Fall through to static bank
+        except Exception as exc:
+            logger.warning("Soul query question generation failed, falling back to static bank: %s", exc)
 
     # Static fallback
     bank = QUESTION_BANK.get(scene, QUESTION_BANK["general"])
