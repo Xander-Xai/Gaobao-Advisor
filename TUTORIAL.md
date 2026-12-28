@@ -7,8 +7,8 @@
 准备 Docker，然后在终端执行：
 
 ```bash
-git clone https://github.com/Xander-Xai/gaobao-advisor.git
-cd gaobao-advisor
+git clone https://github.com/Xander-Xai/Gaobao-Advisor.git
+cd Gaobao-Advisor
 docker build -t gb-advisor .
 docker run --rm -p 8000:8000 gb-advisor
 ```
@@ -59,8 +59,8 @@ curl -N -X POST http://localhost:8000/api/v1/chat \
 ## 方式二：本地开发（Python 3.11+ + Node.js）
 
 ```bash
-git clone https://github.com/Xander-Xai/gaobao-advisor.git
-cd gaobao-advisor
+git clone https://github.com/Xander-Xai/Gaobao-Advisor.git
+cd Gaobao-Advisor
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
@@ -87,7 +87,7 @@ ruff check . && ruff format --check .
 cd frontend && npm ci && npx vitest run && npm run build
 ```
 
-可在 [GitHub Actions](https://github.com/Xander-Xai/gaobao-advisor/actions/workflows/ci.yml) 查看最新版 CI 结果。
+可在 [GitHub Actions](https://github.com/Xander-Xai/Gaobao-Advisor/actions/workflows/ci.yml) 查看最新版 CI 结果。
 
 ## 可复现演示脚本
 
