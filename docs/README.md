@@ -13,6 +13,8 @@ live state.
 - [Main README](../README.md) — project overview, architecture, tested setup paths
   and capability boundaries.
 - [Tutorial](../TUTORIAL.md) — command-line no-key demo and local development.
+- [Code of Conduct](../CODE_OF_CONDUCT.md) — contributor covenant v2.1.
+- [Scripts Index](../scripts/README.md) — lifecycle index for tracked scripts.
 - [FAQ / troubleshooting](FAQ-TROUBLESHOOTING.md)
 - [Project status](PROJECT_STATUS.md) — the single current status ledger for
   implementation, integration, verification and external acceptance.
