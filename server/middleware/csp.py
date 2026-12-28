@@ -119,9 +119,6 @@ class CSPMiddleware(BaseHTTPMiddleware):
         if is_streaming:
             from starlette.responses import Response as StarletteResponse
 
-            headers = {
-                key: value for key, value in response.headers.items() if key.lower() != "content-length"
-            }
             raw_headers = [
                 (name, value)
                 for name, value in getattr(response, "raw_headers", [])
