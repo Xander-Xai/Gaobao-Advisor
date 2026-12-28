@@ -47,22 +47,25 @@ class VoiceService:
                     api_key=self.chat_api_key,
                     base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
                 )
-                response = client.chat.completions.create(
-                    model=self.chat_model,
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": VOICE_RENDER_SYSTEM_PROMPT + f"\n语气风格：{style}",
-                        },
-                        {
-                            "role": "user",
-                            "content": f"请将以下规划结论改写为电话中直接说出来的口语：\n\n{text}",
-                        },
-                    ],
-                    temperature=0.7,
-                    max_tokens=500,
-                )
-                call.settle(getattr(response, "usage", None))
+                try:
+                    response = client.chat.completions.create(
+                        model=self.chat_model,
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": VOICE_RENDER_SYSTEM_PROMPT + f"\n语气风格：{style}",
+                            },
+                            {
+                                "role": "user",
+                                "content": f"请将以下规划结论改写为电话中直接说出来的口语：\n\n{text}",
+                            },
+                        ],
+                        temperature=0.7,
+                        max_tokens=500,
+                    )
+                    call.settle(getattr(response, "usage", None))
+                finally:
+                    client.close()
             return response.choices[0].message.content.strip()
         except Exception:
             return text  # Fallback: return original text if rendering fails

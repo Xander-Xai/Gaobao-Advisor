@@ -209,12 +209,12 @@ class DefaultMemoryManager(MemoryManager):
             estimated_input_tokens=estimated_input_tokens,
             reserved_output_tokens=500,
         ) as call:
-            client = AsyncOpenAI(api_key=cfg["api_key"], base_url=cfg["base_url"])
-            response = await client.chat.completions.create(
-                model=cfg["model"],
-                messages=messages,
-                temperature=0.3,
-                max_tokens=500,
-            )
+            async with AsyncOpenAI(api_key=cfg["api_key"], base_url=cfg["base_url"]) as client:
+                response = await client.chat.completions.create(
+                    model=cfg["model"],
+                    messages=messages,
+                    temperature=0.3,
+                    max_tokens=500,
+                )
             call.settle(getattr(response, "usage", None))
         return response.choices[0].message.content or ""
