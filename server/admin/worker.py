@@ -372,10 +372,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=2, help="BRPOP timeout seconds")
     parser.add_argument("--log-level", default="INFO")
     args = parser.parse_args(argv)
-    logging.basicConfig(
-        level=getattr(logging, args.log_level.upper(), logging.INFO),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    from server.logging_config import configure_logging
+
+    configure_logging(default_level=args.log_level.upper())
     from server.industrial_runtime import (
         industrial_enabled,
         validate_industrial_config,

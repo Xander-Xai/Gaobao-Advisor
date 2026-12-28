@@ -79,8 +79,10 @@ async def lifespan(app: FastAPI):
     # closed) — it must never be reported as healthy.
     import logging
 
+    from server.logging_config import configure_logging
     from server.services import rag as rag_service
 
+    configure_logging()
     _logger = logging.getLogger(__name__)
     if rag_service.initialize_default():
         _logger.info("RAG ready: %s", rag_service.status())
