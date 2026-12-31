@@ -46,6 +46,12 @@ CHAT_ROUTE = Counter(
     ["path"],
 )
 
+CHAT_ROUTE_SOURCE = Counter(
+    "chat_route_source_total",
+    "Chat routing decisions by source",
+    ["source"],
+)
+
 HTTP_REQUEST_DURATION = Histogram(
     "http_request_duration_seconds",
     "HTTP request duration in seconds",
@@ -394,6 +400,11 @@ async def metrics():
 def record_chat_route(path: str) -> None:
     """Record the effective chat routing path for one turn."""
     CHAT_ROUTE.labels(path=path or "UNKNOWN").inc()
+
+
+def record_chat_route_source(source: str) -> None:
+    """Record which routing layer produced the turn decision."""
+    CHAT_ROUTE_SOURCE.labels(source=source or "UNKNOWN").inc()
 
 
 def record_governor_decision(provider: str, decision: str, detail: str = "") -> None:

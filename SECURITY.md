@@ -49,6 +49,13 @@ OS sandbox certification.
   images, build contexts, URLs, browser code, logs or artifacts.
 - Do not enable external model calls without explicit authorization, an
   operator-controlled credential and an understood provider data/cost policy.
+  TypeSafe Jev routing is default-on when `TYPESAFE_API_KEY` is configured
+  (`GAOBAO_ROUTING_JEV_ENABLED=false` disables it) and sends only the user
+  message and a whitelisted scene label to `api.typesafe.ai`; it is disabled in
+  the industrial profile and without a key, goes through the shared
+  governor/turn budget, and falls back to deterministic routing on any failure or
+  gate rejection. Review TypeSafe's data/cost terms before configuring a key for
+  real user data.
 - Treat user input, model/tool output, imported data and persistent state as
   untrusted. Enforce permissions, scope, budgets and execution boundaries
   outside model prompts.

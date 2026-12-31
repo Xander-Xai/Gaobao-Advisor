@@ -78,6 +78,19 @@ approval. Provider retention, residency, training use, deletion and security
 terms are outside this repository's control; review them before transmitting
 personal or restricted data.
 
+TypeSafe Jev semantic routing (default-on when configured): when
+`TYPESAFE_API_KEY` is configured (and `GAOBAO_ROUTING_JEV_ENABLED` is not set to
+`false`), every eligible chat message sends the raw user message text and a
+whitelisted scene label (`gaokao` / `kaoyan` / `career` / `general`) to
+TypeSafe's Jev endpoint (`https://api.typesafe.ai/v1/systemone`).
+No session id, token, conversation history or profile fields are sent; raw text
+is not logged. The feature is disabled in the industrial profile and without a
+key, bounded by the shared LLM governor and turn budget, and never bypasses the
+deterministic evidence or research-approval gates. Operators not wanting this
+processing can set `GAOBAO_ROUTING_JEV_ENABLED=false`. TypeSafe's retention,
+residency and training terms are outside this repository's control; review them
+before enabling it for personal or restricted data.
+
 Sentry is optional and only active when explicitly configured by the deployer.
 No repository analytics endpoint or default telemetry credential is shipped.
 Operators must review the configured SDK capture and redaction behavior before
