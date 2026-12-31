@@ -36,6 +36,7 @@ Evidence-Grounded AI Advisor & Governed Research Agent — 面向中国高考志
 | 能力 | 设计与边界 |
 |---|---|
 | **确定性优先咨询** | 录取数字来自结构化 SQL；政策/规则答案来自带引用的检索证据；模型草稿被硬证据门拒绝时退回确定性模板，而不是继续改写。 |
+| **语义路由（Jev）** | 配置 `TYPESAFE_API_KEY` 后默认首轮语义分类（TypeSafe Jev `Choice`/`Noul`/`Score` + 代码门控）；超时/异常/低置信/配额拒绝回退确定性七路径，`REFUSE`/`CLARIFY`、Evidence Gate 与研究授权不被覆盖；详见 [路由设计](docs/architecture/jev-routing.md)。 |
 | **Evidence Gate** | 子句级数字/实体/来源/结论矛盾校验，具备否定感知；它不是通用语义蕴含，开放结论仍需 Judge/HITL。 |
 | **受控复杂研究** | 结构化研究表单 → 服务端确定性自动授权（低风险）或独立运营审批（高风险）→ 私有 Journal / 租约 / CAS → Deep Agents → 受限 Sandbox → 宿主独立 Oracle → 会话所有者私有报告。 |
 | **LLM 资源治理** | Redis Lua 共享 RPM/TPM/并发 + TTL 租约 + 任务预算 + usage 观测；所有启用路径经统一 admission seam，预算/配额拒绝时不发起供应商调用。 |
@@ -56,7 +57,7 @@ flowchart LR
     Gateway -->|普通 API / SSE| API[FastAPI]
     Gateway -->|Catalog 与导入治理| Catalog[Java Catalog]
     Nginx -->|/ws| Closed[404]
-    API --> Route{classify_request}
+    API --> Route["classify_chat_request<br/>Jev → deterministic fallback"]
     Route -->|确定性六类| Graph[LangGraph 咨询准备图]
     Route -->|DYNAMIC_RESEARCH| Gate{research_gate}
     Graph --> SQL[结构化 SQL] --> Evidence[Evidence Gate]
@@ -72,7 +73,28 @@ flowchart LR
     API --> Redis[(Redis)]
 ```
 
-### 七条互斥路由路径
+### Request Routing（请求路由）
+
+路由由三层构成：**Jev 语义首轮分类 → 确定性七路径 fallback → 代码硬门禁**。设计、请求契约、故障矩阵与运维手册见 [Semantic Request Routing](docs/architecture/jev-routing.md)；决策记录见 [ADR-011](docs/superpowers/adr/ADR-011-default-jev-semantic-routing.md)。
+
+```mermaid
+flowchart LR
+    Request[POST /api/v1/chat] --> Middleware[Injection scan / sanitize]
+    Middleware --> Decide{classify_chat_request}
+    Decide -->|no key / disabled / industrial| Rules[classify_request<br/>七路径确定性规则]
+    Decide -->|key configured, default-on| Jev["TypeSafe Jev<br/>Choice + Noul + Score"]
+    Jev -->|gated pass| Route[Effective route]
+    Jev -->|timeout / error / low confidence / quota| Fallback[Fallback]
+    Fallback --> Rules
+    Rules --> Route
+    Route -->|DYNAMIC_RESEARCH| Research[research_gate → structured form]
+    Route -->|other six| Graph[LangGraph consultation prep]
+    Graph --> Reconcile[Post-graph deterministic reclassify + hard gates]
+    Reconcile --> Done[SSE done: route + route_source]
+    Research --> Done
+```
+
+**七条互斥路径**
 
 | 路径 | 调度行为 | 说明 |
 |---|---|---|
@@ -83,6 +105,26 @@ flowchart LR
 | `DYNAMIC_RESEARCH` | **改变调度** | 命中复杂研究时进入 `research_gate` 与结构化表单 |
 | `CLARIFY` | 确定性咨询图 | 由真实缺失槽位驱动追问（政策问题不强制追问） |
 | `REFUSE` | **抑制模型草稿** | RAG 无证据时走 `REFUSE`，不升级为研究 |
+
+**门禁与降级（Guarantees）**
+
+- Jev 只能提交 `SQL_FACT` / `POLICY_RAG` / `DETERMINISTIC_STAT` / `PERSONALIZED_GRAPH` / `DYNAMIC_RESEARCH` 或 `none`；`CLARIFY` / `REFUSE` 由确定性状态与证据门拥有，模型不可选择。
+- 代码侧门控：`confidence ≥ 0.85`、`fit ≥ 0.70`、`clarity ≥ 1.0`、超时 `2.5s`；任一不满足、异常、畸形响应、配额/预算拒绝或熔断开路，一律回退确定性路由并标记 `route_source=jev_fallback`。
+- 图后硬门禁：确定性 `REFUSE`/`CLARIFY` 终态；语义 `POLICY_RAG` 必须有已核验 RAG 证据，否则 `REFUSE`；语义 `DYNAMIC_RESEARCH` 不在图后引入；研究 gate、安全扫描、授权生命周期与 Evidence Gate 不变。
+- Jev 不调用工具、模型或沙箱，不创建 TaskRun，不授予任何权限。调用经 `amodel_call`（`provider=typesafe`, `operation=chat_routing`）与 consultation `TaskBudget` 治理；仅发送用户消息文本与白名单 `scene`，不含 session/token/历史/画像。
+- 可观测：SSE `done` 返回 `route`、`route_reason`、`route_source`（`deterministic` / `jev` / `jev_fallback`）；指标 `chat_route_total{path}` 与 `chat_route_source_total{source}`；日志不记录原文、Key 或响应体。
+
+**配置（Configuration）**
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `TYPESAFE_API_KEY` | 未设置 | 设置后 Jev 默认启用；未设置时零外部调用 |
+| `GAOBAO_ROUTING_JEV_ENABLED` | `true` | 显式设为 `false`/`0`/`no`/`off` 关闭；industrial profile 强制禁用 |
+| `GAOBAO_ROUTING_JEV_MODEL` | `jev-1.16.0` | 钉住模型版本 |
+| `GAOBAO_ROUTING_JEV_TIMEOUT_SECONDS` | `2.5` | 单次请求超时（0.5–10 秒） |
+| `GAOBAO_ROUTING_JEV_MIN_CONFIDENCE` | `0.85` | `Choice.confidence` 下限 |
+| `GAOBAO_ROUTING_JEV_MIN_FIT` | `0.70` | companion `Noul` 下限 |
+| `GAOBAO_ROUTING_JEV_MIN_CLARITY` | `1.0` | `Score` 清晰度下限 |
 
 > Java/工业 profile 的 `/ws` 故意关闭返回 `404`（语音默认 `OFF`），详见 [架构文档](docs/architecture/README.md)。
 
@@ -157,6 +199,8 @@ uvicorn server.main:app --reload
 
 前端另开终端 `cd frontend && npm ci && npm run dev`。复杂研究使用独立 `RESEARCH_LLM_*` 变量。**不要把 Key 写入 shell 历史、截图、日志或仓库。**
 
+> 语义路由：本地 `.env` 配置 `TYPESAFE_API_KEY` 后 Jev 默认生效（仅发送消息文本与白名单 scene）；不需要时保持为空，或显式设置 `GAOBAO_ROUTING_JEV_ENABLED=false`。
+
 ### 3. 研究契约回归测试（无外部模型调用）
 
 ```bash
@@ -189,6 +233,7 @@ python -m pytest tests/test_research_default_governance.py tests/test_chat_resea
 | | [`docs/evaluation/INDEX.md`](docs/evaluation/INDEX.md) | 单一指标/证据索引（当前 vs 历史回执） |
 | | [`TUTORIAL.md`](TUTORIAL.md) · [`docs/FAQ-TROUBLESHOOTING.md`](docs/FAQ-TROUBLESHOOTING.md) | 零密钥上手教程与故障排查 |
 | **Architecture & Contracts** | [`docs/architecture/README.md`](docs/architecture/README.md) · [`formal-vs-labs.md`](docs/architecture/formal-vs-labs.md) | 架构、模块职责与正式/实验边界 |
+| | [`docs/architecture/jev-routing.md`](docs/architecture/jev-routing.md) | Jev 语义路由设计：请求契约、门控/降级矩阵、可观测性与回滚 |
 | | [`docs/admissions-research-taskrun.md`](docs/admissions-research-taskrun.md) · [`docs/java-microservices.md`](docs/java-microservices.md) | 复杂研究 TaskRun 与 Java 微服务契约 |
 | | [`docs/architecture/industrial-release-contract.md`](docs/architecture/industrial-release-contract.md) | 工业部署候选合同与发布门禁 |
 | **Operations & Release** | [`scripts/README.md`](scripts/README.md) · [`CHANGELOG.md`](CHANGELOG.md) | 50 个脚本生命周期索引与版本变更记录 |

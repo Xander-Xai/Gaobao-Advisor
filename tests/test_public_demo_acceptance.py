@@ -466,7 +466,11 @@ class TestExcludedAssetsAbsent:
         # 1050 (2026-12-10 closeout added the T-12..T-20 risk register, R03
         # idempotency tests, the report-cover test, CLAUDE.md and sanitized
         # evaluation receipts) and the reviewed byte ceiling moves to 13MiB.
-        # The path, corpus, attribution and binary-data gates below remain intact.
+        # 2026-12-31 semantic routing round adds the default-on TypeSafe Jev
+        # router, its deterministic-fallback tests, ADR-011 and the routing
+        # design doc (+5 bounded source/test/doc files), so the reviewed file
+        # ceiling moves to 1055. The path, corpus, attribution and byte gates
+        # below remain intact.
         result = subprocess.run(
             ["git", "ls-tree", "-r", "-l", "-z", "HEAD"],
             cwd=REPO_ROOT,
@@ -474,7 +478,7 @@ class TestExcludedAssetsAbsent:
             check=True,
         )
         entries = [entry for entry in result.stdout.split(b"\x00") if entry]
-        assert 50 < len(entries) <= 1050
+        assert 50 < len(entries) <= 1055
         sizes = []
         for entry in entries:
             metadata, _ = entry.split(b"\t", 1)

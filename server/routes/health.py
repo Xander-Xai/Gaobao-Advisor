@@ -16,8 +16,8 @@ import asyncio
 import json
 import logging
 
+import anyio
 from fastapi import APIRouter, Response
-from starlette.concurrency import run_in_threadpool
 
 from db.database import is_db_connected
 from server import __version__
@@ -33,9 +33,13 @@ _PROBE_TIMEOUT = 3.0
 
 
 async def _bounded(call, default, timeout: float = _PROBE_TIMEOUT):
-    """Run a blocking probe off-loop, respecting a hard timeout."""
+    """Run a blocking probe off-loop, respecting a hard timeout.
+
+    ``abandon_on_cancel=True`` lets the request return at the deadline even if
+    the blocked worker thread cannot be interrupted immediately.
+    """
     try:
-        return await asyncio.wait_for(run_in_threadpool(call), timeout=timeout)
+        return await asyncio.wait_for(anyio.to_thread.run_sync(call, abandon_on_cancel=True), timeout=timeout)
     except Exception as exc:
         logger.debug("Health probe failed or timed out: %s", type(exc).__name__)
         return default

@@ -25,6 +25,7 @@ live state.
 
 - [Architecture](architecture/README.md) — routes, module ownership, data flow,
   deployment topology and source map.
+- [Semantic request routing (Jev)](architecture/jev-routing.md) — default-on-when-keyed first-pass semantic routing, deterministic fallback, hard gates, failure matrix, observability and rollback runbook.
 - [Product capabilities and architecture boundaries](architecture/product-capabilities-and-boundaries.md) —
   consultation, approved research, evidence, Context, Sandbox, and release boundaries.
 - [Module responsibilities and engineering acceptance](architecture/module-responsibilities-and-acceptance.md) —

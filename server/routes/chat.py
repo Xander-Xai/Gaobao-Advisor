@@ -15,6 +15,7 @@ from starlette.background import BackgroundTask
 from config.loader import load_llm_config
 from db.database import get_session
 from db.models import Highlight
+from server.agent.jev_routing import classify_chat_request, reconcile_post_graph_decision
 from server.agent.task_budget import TaskBudget, use_task_budget
 from server.auth import create_session_token, require_session_auth, verify_session_token
 from server.graph.graph import get_chat_preparation_graph as get_advisor_graph
@@ -25,7 +26,7 @@ from server.graph.nodes.memory import memory_node
 from server.graph.nodes.post_check import quality_post_check_node
 from server.graph.nodes.render import _DISCLAIMER
 from server.graph.nodes.source_attribution import source_attribution_node
-from server.metrics import record_chat_route
+from server.metrics import record_chat_route, record_chat_route_source
 from server.quality.chat_repair import chat_rewrite_enabled, generate_chat_rewrite
 from slots.persistence import extract_query_state, flatten_slots
 
@@ -549,13 +550,18 @@ async def _sse_generator(
     # One authoritative routing decision per turn. The path is carried into
     # state/trace, counted as a metric, and echoed on the final event so the
     # seven-path policy is observable rather than computed and discarded.
-    route = classify_request(message)
+    turn_budget = TaskBudget(profile="consultation")
+    with use_task_budget(turn_budget):
+        route_decision = await classify_chat_request(message, scene=scene)
+    route = route_decision.route
+    route_source = route_decision.source
     initial_state["route_path"] = route.path
     initial_state["route_reason"] = route.reason
     research_intent = route.path == DYNAMIC_RESEARCH
     try:
         if research_intent:
             record_chat_route(route.path)
+            record_chat_route_source(route_source)
             # Reuse the existing security gate, then go directly to the
             # approval-form prompt. Do not run SQL/RAG preparation, a provider
             # model, or the paid quality judge on this routing turn.
@@ -596,9 +602,19 @@ async def _sse_generator(
                     knowledge_query=bool(result.get("knowledge_query")),
                     rag_evidence=result.get("rag_evidence"),
                 )
-                result["route_path"] = effective.path
-                result["route_reason"] = effective.reason
+                effective_decision = reconcile_post_graph_decision(
+                    effective,
+                    route_decision,
+                    knowledge_query=bool(result.get("knowledge_query")),
+                    rag_evidence=result.get("rag_evidence"),
+                )
+                result["route_path"] = effective_decision.route.path
+                result["route_reason"] = effective_decision.route.reason
+                route_source = effective_decision.source
+            if route_source == "jev" and result.get("route_path") != route.path:
+                route_source = "jev_fallback"
             record_chat_route(result["route_path"])
+            record_chat_route_source(route_source)
     except Exception:
         logger.exception("Chat preparation failed")
         yield f"data: {json.dumps({'type': 'error', 'code': 'GRAPH_FAILED', 'message': '服务暂时不可用，请稍后重试'})}\n\n"
@@ -613,7 +629,7 @@ async def _sse_generator(
         refusal = result["reply"]
         for i in range(0, len(refusal), 20):
             yield f"data: {json.dumps({'type': 'token', 'content': refusal[i : i + 20]})}\n\n"
-        yield f"data: {json.dumps({'type': 'done', 'session_id': session_id, 'message_id': f'{session_id}-response', 'session_token': create_session_token(session_id)})}\n\n"
+        yield f"data: {json.dumps({'type': 'done', 'session_id': session_id, 'message_id': f'{session_id}-response', 'session_token': create_session_token(session_id), 'route_source': route_source})}\n\n"
         return
 
     if research_intent:
@@ -651,7 +667,6 @@ async def _sse_generator(
     degraded_message = ""
     deterministic_path = False
     refused = not industrial_enabled() and _refusal_required(result)
-    turn_budget = TaskBudget(profile="consultation")
 
     if refused:
         # REFUSE is terminal: it never spends a model call and always serves
@@ -787,6 +802,7 @@ async def _sse_generator(
         "session_token": create_session_token(session_id),
         "route": final.get("route_path"),
         "route_reason": final.get("route_reason"),
+        "route_source": route_source,
         "path": path,
         "engine": "deterministic_template"
         if refused

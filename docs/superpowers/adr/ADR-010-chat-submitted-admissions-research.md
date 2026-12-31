@@ -7,6 +7,11 @@
   supervisor were added. The amendment was merged as PR #250 (squash `1aa7b17`)
   and was not published as a release tag; it does not change the production or
   real-data verdict.
+- **Amended:** 2026-12-31 — a default-on-when-keyed, fail-closed TypeSafe Jev
+  semantic layer is the first-pass classifier per
+  [ADR-011](ADR-011-default-jev-semantic-routing.md), with deterministic
+  `classify_request` as fallback and hard-gate owner. The evidence/research
+  gates remain authoritative.
 - **Context:** Issue #204 asked for Deep Agents research to be reachable from the
   formal consultation experience. The architecture freeze keeps ordinary chat
   deterministic and prevents a user turn from silently triggering model spend,
@@ -69,9 +74,12 @@ lifecycle is introduced.
 - The in-process supervisor executes only approved runs, in bounded batches,
   using the existing lease and execution path; operator CLI/dispatcher remain
   available for controlled runs.
-- Request classification is deterministic and rule/policy-based, not an LLM
-  classifier. Ambiguous free-text requests are never converted into task
-  specifications; the caller must provide the explicit supported scope.
+- The fallback request classification is deterministic and rule/policy-based.
+  A default-on-when-keyed, fail-closed Jev semantic layer is governed by ADR-011,
+  falls back to deterministic rules, and cannot bypass the deterministic
+  evidence gates, research capability gate or authorization lifecycle. Ambiguous
+  free-text requests are never converted into task specifications; the caller
+  must provide the explicit supported scope.
 - Real-data authorization, provider budget approval, privacy review, and
   production deployment remain separate release gates. The capability is on by
   default only when configured; production remains HOLD.

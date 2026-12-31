@@ -28,7 +28,7 @@ legacy surfaces, deployment profiles and dependency direction are summarised in
 
 **目标边界（非已上线）**：简单咨询 → 确定性业务图；复杂研究 → 经批准的 Deep Agents 执行 → 只读 SQL/分析沙箱 → 独立证据核验 → 报告。Deep Agents 的 InMemorySaver 不等于持久图恢复；受控研究 journal 持久化任务生命周期、身份/审批和执行回执，过期任务不自动重放，不建立平行生产队列。原生 Harness、合成实验、旧 benchmark 保留用于对照或回归，不为每条路径重复增设功能。
 
-**Chat 请求接入（ADR-010，2026-12-04 更新）**：`POST /api/v1/chat` 通过 `server/agent/research_routing.py` 的七路径策略（`SQL_FACT` / `POLICY_RAG` / `PERSONALIZED_GRAPH` / `DETERMINISTIC_STAT` / `DYNAMIC_RESEARCH` / `CLARIFY` / `REFUSE`）选择唯一权威路径；只有 `DYNAMIC_RESEARCH` 进入研究入口，RAG 无证据时走 `REFUSE` 而不升级为研究。命中后保留安全扫描、绕过咨询图与 SQL/RAG 查询，并跳过自由文本模型生成和付费 Judge 调用，改为结构化研究入口提示。`server/agent/research_capability.py` 在请求时给出可用性和显式缺失原因；在完成授权数据/模型/固定 Sandbox 镜像/审批策略配置的标准运行时默认开放，industrial profile 启动时要求主开关为 `false`。Chat 页面提供显式研究表单，`POST /api/v1/chat/research-runs` 以当前 session capability 建立同一私有 TaskRun；`research_authorization.py` 对低风险范围确定性自动授权并在同一事务写审计，高风险保持独立运营审批。检测不抽取院校/专业范围、不自动创建 TaskRun、不授权付费调用；简单事实查询仍走确定性业务图。进程内 Supervisor 只消费已批准任务。SSE 是 TaskRun journal 状态的流式投影，不表示未记录的百分比或模型内部步骤。生产及真实数据验收仍未完成。
+**Chat 请求接入（ADR-010，2026-12-04 更新）**：`POST /api/v1/chat` 通过 `server/agent/research_routing.py` 的七路径策略（`SQL_FACT` / `POLICY_RAG` / `PERSONALIZED_GRAPH` / `DETERMINISTIC_STAT` / `DYNAMIC_RESEARCH` / `CLARIFY` / `REFUSE`）选择唯一权威路径；只有 `DYNAMIC_RESEARCH` 进入研究入口，RAG 无证据时走 `REFUSE` 而不升级为研究。`server/agent/jev_routing.py` 在配置 `TYPESAFE_API_KEY` 后默认作为 Chat 首轮语义分类器：每条咨询消息调用一次带置信度/适用度/清晰度门控的 Jev 分类（Choice + Noul + Score），任何失败/低置信回退确定性 `classify_request`；`GAOBAO_ROUTING_JEV_ENABLED=false` 可显式关闭，industrial profile 强制禁用。门控后的语义路线可替换确定性标签，但 `REFUSE`/`CLARIFY` 始终终态，图后 `POLICY_RAG` 必须有已核验 RAG 证据，研究 gate 与授权流程不得绕过。命中后保留安全扫描、绕过咨询图与 SQL/RAG 查询，并跳过自由文本模型生成和付费 Judge 调用，改为结构化研究入口提示。完整路由设计、请求契约、故障矩阵与运维手册见 [Semantic Request Routing (Jev)](jev-routing.md)。`server/agent/research_capability.py` 在请求时给出可用性和显式缺失原因；在完成授权数据/模型/固定 Sandbox 镜像/审批策略配置的标准运行时默认开放，industrial profile 启动时要求主开关为 `false`。Chat 页面提供显式研究表单，`POST /api/v1/chat/research-runs` 以当前 session capability 建立同一私有 TaskRun；`research_authorization.py` 对低风险范围确定性自动授权并在同一事务写审计，高风险保持独立运营审批。检测不抽取院校/专业范围、不自动创建 TaskRun、不授权付费调用；简单事实查询仍走确定性业务图。进程内 Supervisor 只消费已批准任务。SSE 是 TaskRun journal 状态的流式投影，不表示未记录的百分比或模型内部步骤。生产及真实数据验收仍未完成。
 
 **架构裁剪门禁**：先确认默认路由、operator 入口、实验入口的调用关系和兼容合同；再做等价状态/失败回归和简单基线对比。没有证据不删除安全检查，不自动开启模型、沙箱、真实数据或付费调用。未完成架构裁剪前暂停新增技术栈和能力缺口扩展。
 
@@ -47,6 +47,7 @@ The integrated research lifecycle entered master in #192/#193/#194; #196 subsequ
 | `server/routes/admissions_research_runs.py` → `admissions_research_taskrun.py` | Operator-only API, private SQLite journal, exact-spec approval and CAS state transitions | Single managed research lifecycle; no HTTP model execution. |
 | `server/routes/chat_research_runs.py` | Explicit session-owned request/status/cancel/report surface backed by the same journal | Default-on when configured; exposes the `authorization-audit` contract and capability state via `/options`, and never starts a model directly. |
 | `server/agent/research_routing.py` | Seven-path deterministic request classifier for public chat | One authoritative path; RAG failure is `REFUSE`, never dynamic research. |
+| `server/agent/jev_routing.py` | Default-on-when-keyed TypeSafe Jev first-pass semantic router for chat messages ([design](jev-routing.md)) | Fail-closed to deterministic `classify_request`; explicit `GAOBAO_ROUTING_JEV_ENABLED=false` disables; only message + whitelisted scene sent; `REFUSE`/`CLARIFY`/research gate remain authoritative; industrial disabled. |
 | `server/agent/research_capability.py` | Request-time capability gate and pre-paid-execution readiness | Master switch, user-entry switch, emergency stop and explicit prerequisite reasons; no fabricated result. |
 | `server/agent/research_authorization.py` | Deterministic low-risk auto-authorization policy | No LLM grants permission; same-transaction audit rows, `auto_policy:v1`; higher risk stays with the operator. |
 | `server/agent/research_supervisor.py` | Bounded in-process consumer of approved TaskRuns | Uses the trusted `execute_approved` path, 1–3 per poll; never creates tasks or bypasses the lease. |
@@ -130,7 +131,8 @@ flowchart LR
     API --> Admin["Admin RBAC workbench<br/>server/admin"]
 
     Chat --> Graph["LangGraph StateGraph<br/>server/graph"]
-    Chat --> Router["Seven-path classifier<br/>research_routing.py"]
+    Chat --> Semantic["classify_chat_request<br/>Jev first pass + deterministic fallback"]
+    Semantic --> Router["Seven-path classifier<br/>research_routing.py"]
     Router -->|DYNAMIC_RESEARCH| Gate["Capability gate<br/>research_capability.py"]
     Gate --> Form["Session-owned research form"]
     Form --> Policy["Deterministic auto-authorization<br/>research_authorization.py"]
@@ -508,6 +510,7 @@ documented outside the FastAPI OpenAPI schema.
 | [ADR-008](../superpowers/adr/ADR-008-mysql-redis-worker.md) | Optional MySQL/Redis/worker profile |
 | [ADR-009](../superpowers/adr/ADR-009-redis-delivery-selection.md) | Keep Redis List + Outbox as delivery mechanism |
 | [ADR-010](../superpowers/adr/ADR-010-chat-submitted-admissions-research.md) | Chat may submit an explicit scope to the existing research lifecycle; default-on when configured, with deterministic low-risk auto-authorization and approval audit |
+| [ADR-011](../superpowers/adr/ADR-011-default-jev-semantic-routing.md) | Default-on-when-keyed, fail-closed TypeSafe Jev first-pass semantic routing; deterministic fallback and evidence/research gates remain authoritative |
 
 ## 11. Boundaries
 
@@ -539,7 +542,8 @@ The four end-to-end paths a new contributor should read, in real call order
 (files exist in this repo; no unimplemented calls are implied):
 
 1. **Ordinary chat** — `server/routes/chat.py` (SSE entry) →
-   `server/agent/research_routing.py` (`classify_request`) →
+   `server/agent/jev_routing.py` (`classify_chat_request`, default-on-when-keyed) →
+   `server/agent/research_routing.py` (`classify_request` baseline/fallback) →
    `server/graph/graph.py` (`build_advisor_graph`) → `server/services/data_query.py`
    + `server/services/rag.py` → `server/routes/answer_gate.py` (Evidence Gate).
 2. **Research** — `server/agent/research_capability.py` (`research_gate`) →

@@ -7,6 +7,18 @@ snapshots as current status.
 
 ## Current status (G04.6 freeze 2026-12-08; demo remediation 2026-12-09; closeout 2026-12-10; V4/V4.1 merged 2026-12-10; V5.1 closeout 2026-12-11; dependency-security remediation merged 2026-12-15; PR #279–#283 merged; 18-dimension closeout + Release v3.4.4 2026-12-28; P2 hygiene & supply-chain hardening PR #286–#290 merged, Release v3.4.5 + post-release/governance PR #291–#292 merged 2026-12-29)
 
+- **Semantic request routing (TypeSafe Jev, 2026-12-31; local working tree, not yet merged):**
+  `server/agent/jev_routing.py` is the default first-pass chat router when
+  `TYPESAFE_API_KEY` is configured (`GAOBAO_ROUTING_JEV_ENABLED=false` disables;
+  industrial profile always disabled), with deterministic seven-path
+  `classify_request` as fail-closed fallback and hard-gate owner. Gated Jev
+  routes may replace deterministic labels; `REFUSE`/`CLARIFY`, post-graph
+  `POLICY_RAG` evidence, research capability/authorization, security scan,
+  `amodel_call` governance and `TaskBudget` remain authoritative. Local
+  verification: `pytest tests/` **2360 passed / 67 skipped / 3 xfailed**,
+  coverage 78.15%; changed Python files pass Ruff 0.16.10. Live TypeSafe
+  evaluation is **`NOT_RUN`** (no key used); production remains **`HOLD`**.
+
 - **Post-release sync & repository governance (2026-12-29, PR `#291`–`#292`):**
   PR `#291` (`3638ca8ef5f2d7d4f9642ad9e2820b3eaa0b0471`, 16/16 checks green;
   `master` [CI `52351706506`](https://github.com/Xander-Xai/Gaobao-Advisor/actions/runs/52351706506)
